@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
@@ -8,7 +9,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Link, useRouter } from '@/i18n/navigation'
 
-import { useAccount, useEntries, useLibraryActions, useUsage, useVocabulary } from '../api/library'
+import {
+  impactQuery,
+  useAccount,
+  useEntries,
+  useLibraryActions,
+  useUsage,
+  useVocabulary,
+} from '../api/library'
 import {
   DISPLAY_APPS,
   EMPTY_FILTERS,
@@ -26,7 +34,7 @@ import {
   type Filters,
 } from '../model/library'
 import { ErrorNote } from './error-note'
-import { MaterialDetail } from './material-detail'
+import { ImpactList, MaterialDetail } from './material-detail'
 
 const selectClass = 'h-8 rounded-lg border border-input bg-transparent px-2 text-sm'
 
@@ -45,10 +53,19 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const account = useAccount()
   const actions = useLibraryActions(csrfToken)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
-  const [checked, setChecked] = useState<string[]>([])
+  const [selectedIds, setChecked] = useState<string[]>([])
 
   const all = useMemo(() => entries.data ?? [], [entries.data])
   const shown = useMemo(() => applyFilters(all, category, filters), [all, category, filters])
+  const pickedIds = new Set(selectedIds)
+  const checked = shown.map((entry) => entry.material.material_id).filter((id) => pickedIds.has(id))
+  const [reviewIds, setReviewIds] = useState<string[]>([])
+  const reviewing =
+    reviewIds.length > 0 &&
+    reviewIds.length === checked.length &&
+    reviewIds.every((id) => checked.includes(id))
+  const impacts = useQueries({ queries: reviewing ? reviewIds.map(impactQuery) : [] })
+  const [deleting, setDeleting] = useState(false)
   const counts = countsByCategory(all)
   const current = all.find((e) => e.material.material_id === selected) ?? null
   const unconfirmed = unconfirmedCount(all)
@@ -56,15 +73,24 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
     router.replace(paths.library(nextCategory, material))
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
 
-  async function bulk(use: string, on: boolean) {
-    await actions.bulk.mutateAsync({ ids: checked, use, on })
-    setChecked([])
+  function bulk(use: string, on: boolean) {
+    actions.bulk.mutate({ ids: checked, use, on }, { onSuccess: () => setChecked([]) })
   }
 
   async function removeChecked() {
-    if (!window.confirm(t('bulkDeleteConfirm', { count: checked.length }))) return
-    for (const id of checked) await actions.remove.mutateAsync({ id })
-    setChecked([])
+    if (deleting || !reviewing || !impacts.every((q) => q.isSuccess && !q.isFetching)) return
+    setDeleting(true)
+    setReviewIds([])
+    try {
+      for (const id of checked) {
+        await actions.remove.mutateAsync({ id })
+        setChecked((ids) => ids.filter((other) => other !== id))
+      }
+    } catch {
+      // The mutation supplies the error for ErrorNote and successful items are already unchecked.
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -151,6 +177,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
       <section aria-label={t('filters')} className="flex flex-wrap items-end gap-2 text-sm">
         <Input
           className="w-40"
+          aria-label={t('filterSubject')}
           placeholder={t('filterSubject')}
           value={filters.subject}
           onChange={(event) => set({ subject: event.target.value })}
@@ -242,9 +269,40 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
               </Button>
             </span>
           ))}
-          <Button type="button" size="xs" variant="destructive" onClick={removeChecked}>
+          <Button
+            type="button"
+            size="xs"
+            variant="destructive"
+            disabled={deleting || reviewing}
+            onClick={() => setReviewIds(checked)}
+          >
             {t('bulkDelete')}
           </Button>
+          {reviewing && (
+            <div className="w-full space-y-2">
+              <p>{t('bulkDeleteConfirm', { count: reviewIds.length })}</p>
+              {impacts.map((q, i) => (
+                <div key={reviewIds[i]}>
+                  <strong>
+                    {shown.find((e) => e.material.material_id === reviewIds[i])?.material.name}
+                  </strong>
+                  {q.data && <ImpactList impact={q.data} />}
+                  <ErrorNote error={q.error} />
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!impacts.every((q) => q.isSuccess && !q.isFetching)}
+                onClick={removeChecked}
+              >
+                {t('confirmDelete')}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setReviewIds([])}>
+                {t('cancelDelete')}
+              </Button>
+            </div>
+          )}
           <ErrorNote error={actions.bulk.error ?? actions.remove.error} />
         </section>
       ) : null}

@@ -9,6 +9,7 @@ import { ErrorNote } from './error-note'
 // 生效；本人点过（开或关）才算同意依据，没点过就不自动展示。
 export function SettingsPanel({ csrfToken }: { csrfToken: string }) {
   const t = useTranslations('library.settings')
+  const shelf = useTranslations('library.shelf')
   const account = useAccount()
   const actions = useLibraryActions(csrfToken)
   const data = account.data
@@ -26,7 +27,18 @@ export function SettingsPanel({ csrfToken }: { csrfToken: string }) {
           <span className="text-muted-foreground block text-xs">{t('defaultDisplayHint')}</span>
         </span>
       </label>
-      {data && !data.seen ? <p className="text-muted-foreground text-xs">{t('notSeen')}</p> : null}
+      {data && !data.seen ? (
+        <div>
+          <p className="text-muted-foreground text-xs">{t('notSeen')}</p>
+          <button
+            type="button"
+            disabled={actions.acknowledge.isPending}
+            onClick={() => actions.acknowledge.mutate({ defaultDisplay: false })}
+          >
+            {shelf('defaultOff')}
+          </button>
+        </div>
+      ) : null}
       <ErrorNote error={account.error ?? actions.acknowledge.error} />
     </section>
   )

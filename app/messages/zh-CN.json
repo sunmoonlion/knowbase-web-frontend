@@ -343,6 +343,8 @@
       "bulkShow": "展示给 {app}",
       "bulkHide": "不再展示给 {app}",
       "bulkDelete": "删",
+      "confirmDelete": "确认删除",
+      "cancelDelete": "取消",
       "bulkDeleteConfirm": "删这 {count} 份？买家、钉住的测试与专家版本照旧能读。",
       "title": "资料",
       "loading": "加载中…",

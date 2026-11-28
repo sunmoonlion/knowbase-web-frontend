@@ -164,6 +164,7 @@ export function usagePercent(used: number, quota: number) {
 // —— 描述表单（接词表各维度，0049 第六节）：表单里一律是字符串 ——
 
 export type Draft = {
+  partialYear?: string
   subject: string
   doc_type: string
   period_start: string
@@ -280,6 +281,11 @@ export function attributesOf(draft: Draft, research: boolean): Record<string, un
 
 const orNull = (value: string) => (value.trim() ? value.trim() : null)
 
+function normalizedSubject(value: string) {
+  const subject = value.trim()
+  return subject.startsWith('org:') ? subject : subject.toUpperCase()
+}
+
 // 改描述的请求体（整份替换）
 export function descriptionBody(
   draft: Draft,
@@ -288,7 +294,7 @@ export function descriptionBody(
 ) {
   const research = isResearch(vocabulary, draft.doc_type)
   return {
-    subject: orNull(draft.subject)?.toUpperCase() ?? null,
+    subject: orNull(normalizedSubject(draft.subject)),
     doc_type: orNull(draft.doc_type),
     period_start: orNull(draft.period_start),
     period_end: orNull(draft.period_end),
@@ -395,13 +401,15 @@ export function recognizedFields(recognition: Recognition | null, prefill: Parti
 export function descriptionKey(d: {
   doc_type: string | null
   subject: string | null
+  period_start: string | null
   period_end: string | null
   disclosed_on: string | null
   edition: string
 }) {
   return [
     d.doc_type ?? '',
-    (d.subject ?? '').toUpperCase(),
+    normalizedSubject(d.subject ?? ''),
+    d.period_start ?? '',
     d.period_end ?? '',
     d.disclosed_on ?? '',
     d.edition,
@@ -412,6 +420,7 @@ export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
   const key = descriptionKey({
     doc_type: orNull(draft.doc_type),
     subject: orNull(draft.subject),
+    period_start: orNull(draft.period_start),
     period_end: orNull(draft.period_end),
     disclosed_on: orNull(draft.disclosed_on),
     edition: draft.edition || 'full',

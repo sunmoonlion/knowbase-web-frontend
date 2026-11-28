@@ -1,11 +1,11 @@
 // 我的数据的页面（features/library）：总栏认 knowmart 带来的地址；上传先识别、高档要勾
 // 「我有权」；直达上传带上来源应用，传完回到原处。
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { LibraryWorkspace, UploadPanel } from '@/features/library'
+import { LibraryWorkspace, SettingsPanel, UploadPanel } from '@/features/library'
 import messages from '@/messages/zh-CN.json'
 
 let search = new URLSearchParams()
@@ -155,6 +155,70 @@ afterEach(() => {
 })
 
 describe('LibraryWorkspace', () => {
+  it('新账号可在设置页直接记录关闭', async () => {
+    const fetcher = routes((url, init) =>
+      url.endsWith('/account')
+        ? json({ ...ACCOUNT, seen: init?.method === 'PUT', displays_by_default: false })
+        : undefined,
+    )
+    vi.stubGlobal('fetch', fetcher)
+    page(<SettingsPanel csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('button', { name: '改为不默认展示' }))
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.some(
+          ([, init]) => init?.body === JSON.stringify({ default_display: false }),
+        ),
+      ).toBe(true),
+    )
+  })
+  it('批量删除显示逐份影响，第二份失败后只重试剩下的资料', async () => {
+    const rows = [entry('m-a', 'uploaded', 'a.txt'), entry('m-b', 'uploaded', 'b.txt')]
+    rows[1].material.description.subject = '000858.SZ'
+    const deleted: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.endsWith('/library/materials')) return json(rows)
+        if (url.endsWith('/impact'))
+          return json({
+            market: false,
+            bound_experts: [],
+            frozen_experts: [],
+            other_holders: 1,
+            active_grants: 0,
+          })
+        if (init?.method === 'DELETE') {
+          deleted.push(url)
+          return deleted.length === 2
+            ? json({ code: 'retry' }, 503)
+            : new Response(null, { status: 204 })
+        }
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'a.txt' }))
+    fireEvent.change(screen.getByLabelText('主体'), { target: { value: '000858' } })
+    expect(screen.getByLabelText('全选')).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: '删' })).toBeNull()
+    fireEvent.change(screen.getByLabelText('主体'), { target: { value: '' } })
+    fireEvent.click(screen.getByLabelText('全选'))
+    const run = async () => {
+      fireEvent.click(screen.getByRole('button', { name: '删' }))
+      const confirm = await screen.findByRole('button', { name: '确认删除' })
+      await waitFor(() => expect(confirm).toBeEnabled())
+      fireEvent.click(confirm)
+    }
+    await run()
+    await waitFor(() => expect(deleted).toHaveLength(2))
+    expect(screen.getByLabelText('a.txt')).not.toBeChecked()
+    expect(screen.getByLabelText('b.txt')).toBeChecked()
+    await run()
+    await waitFor(() =>
+      expect(deleted.map((url) => url.split('/').pop())).toEqual(['m-a', 'm-b', 'm-b']),
+    )
+  })
   it('opens the column and the material that a knowmart link points at', async () => {
     search = new URLSearchParams('category=purchased&material=m-buy')
     vi.stubGlobal('fetch', routes())
@@ -171,6 +235,24 @@ describe('LibraryWorkspace', () => {
     expect(screen.getByText('采集来的、买来的、产出转来的由系统定，不能改。')).toBeInTheDocument()
   })
 
+  it('降低许可时影响清单加载失败不能保存', async () => {
+    const item = entry('m-up', 'uploaded', '资料.pdf')
+    item.material.license = 'sale'
+    search = new URLSearchParams('category=uploaded&material=m-up')
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/library/materials')) return json([item])
+        if (url.endsWith('/impact')) return json({ code: 'request_failed' }, 503)
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const select = await screen.findByDisplayValue('可以出售')
+    fireEvent.change(select, { target: { value: 'self' } })
+    expect(await within(select.closest('section')!).findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '改许可档' })).toBeDisabled()
+  })
   it('asks for the default-display choice the first time', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal(
@@ -254,6 +336,69 @@ describe('UploadPanel', () => {
     )
   })
 
+  it('换文件后恢复自用许可并清空作者确认，报表年份可逐字输入', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => (url.includes('/recognitions') ? json(recognition) : undefined)),
+    )
+    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['A'], 'a.pdf')] } })
+    await screen.findByDisplayValue('中信证券')
+    fireEvent.click(screen.getByLabelText('可以出售'))
+    fireEvent.click(screen.getByLabelText('我有权让这份资料「可以出售」。'))
+    fireEvent.click(screen.getByLabelText(/描述无误，我确认/))
+    fireEvent.change(input, { target: { files: [new File(['B'], 'b.pdf')] } })
+    await screen.findByDisplayValue('中信证券')
+    expect(screen.getByLabelText('可以出售')).not.toBeChecked()
+    expect(screen.getByLabelText(/描述无误，我确认/)).not.toBeChecked()
+    fireEvent.change(screen.getByDisplayValue('公司研究'), { target: { value: 'annual_report' } })
+    const year = screen.getByPlaceholderText('2025')
+    for (const value of ['2', '20', '202', '2025']) {
+      fireEvent.change(year, { target: { value } })
+      expect(year).toHaveValue(value)
+    }
+    expect(screen.getByText(/2025-01-01.*2025-12-31/)).toBeInTheDocument()
+  })
+
+  it('追加同名同描述版本也记入直达来源与引用', async () => {
+    search = new URLSearchParams('from=knowbench&ref=t:9')
+    const sent: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/cross-app/origin'))
+          return json({
+            app: 'knowbench',
+            ref: 't:9',
+            return_url: 'https://knowbench.example/back',
+          })
+        if (url.includes('/recognitions'))
+          return json({
+            ...recognition,
+            description: { ...recognition.description, ...ENTRIES[0].material.description },
+          })
+        if (init?.method === 'POST' && url.includes('/versions?')) {
+          sent.push(url)
+          return json(ENTRIES[0], 201)
+        }
+        return undefined
+      }),
+    )
+    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
+    fireEvent.change(container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['updated'], '我的年报.pdf')] },
+    })
+    fireEvent.click(await screen.findByRole('radio', { name: /我的年报.pdf/ }))
+    fireEvent.click(screen.getByRole('button', { name: '上传' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const request = new URL(sent[0], 'http://test')
+    expect(request.pathname).toMatch(/m-up\/versions$/)
+    expect([request.searchParams.get('from'), request.searchParams.get('ref')]).toEqual([
+      'knowbench',
+      't:9',
+    ])
+  })
   it('a direct upload carries the source app and returns to where it came from', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9&doc_type=annual_report&subject=600519.SH')
     const sent: string[] = []

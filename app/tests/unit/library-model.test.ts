@@ -212,6 +212,10 @@ describe('描述与上传', () => {
       period_end: '2025-12-31',
     }
     expect(duplicatesOf([existing], 'a.pdf', draft)).toEqual([existing])
+    expect(
+      descriptionBody({ ...draft, subject: 'org:kb-stats-bureau' }, vocabulary, true).subject,
+    ).toBe('org:kb-stats-bureau')
+    expect(duplicatesOf([existing], 'a.pdf', { ...draft, period_start: '2025-06-01' })).toEqual([])
     expect(duplicatesOf([existing], 'b.pdf', draft)).toEqual([])
     expect(duplicatesOf([existing], 'a.pdf', { ...draft, edition: 'summary' })).toEqual([])
   })

@@ -148,10 +148,21 @@ function DescriptionSection({
       />
       {editable ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={() => save(true)}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={Boolean(draft.partialYear) || actions.describe.isPending}
+            onClick={() => save(true)}
+          >
             {t('saveConfirm')}
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => save(false)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={Boolean(draft.partialYear) || actions.describe.isPending}
+            onClick={() => save(false)}
+          >
             {t('saveOnly')}
           </Button>
         </div>
@@ -255,6 +266,7 @@ function Readings({ id, versionNo }: { id: string; versionNo: number }) {
   const t = useTranslations('library.readings')
   const renditions = useRenditions(id, versionNo, true)
   if (renditions.isPending) return <p className="text-muted-foreground text-xs">{t('loading')}</p>
+  if (renditions.isError) return <ErrorNote error={renditions.error} />
   const found = renditions.data ?? []
   return (
     <ul className="ml-4 space-y-1 text-xs">
@@ -318,6 +330,7 @@ function DisplaySection({ entry, actions }: { entry: Entry; actions: Actions }) 
           {entry.category === 'purchased' ? t('bindOwnExpert') : t('bindExpert')}
         </span>
         <p className="text-muted-foreground text-xs">{t('bindHint')}</p>
+        <ErrorNote error={experts.error} />
         {experts.data && experts.data.length === 0 ? (
           <p className="text-muted-foreground text-xs">{t('noExperts')}</p>
         ) : null}
@@ -392,7 +405,12 @@ function LicenseSection({ entry, actions }: { entry: Entry; actions: Actions }) 
           <Button
             type="button"
             size="sm"
-            disabled={target === current || (raising && !attest) || actions.setLicense.isPending}
+            disabled={
+              target === current ||
+              (raising && !attest) ||
+              (lowering && (!impact.isSuccess || impact.isFetching)) ||
+              actions.setLicense.isPending
+            }
             onClick={() => actions.setLicense.mutate({ id, license: target, attest })}
           >
             {t('change')}
@@ -402,12 +420,12 @@ function LicenseSection({ entry, actions }: { entry: Entry; actions: Actions }) 
       ) : (
         <p className="text-muted-foreground text-xs">{t('fixed')}</p>
       )}
-      <ErrorNote error={actions.setLicense.error} />
+      <ErrorNote error={actions.setLicense.error ?? (lowering && impact.error)} />
     </section>
   )
 }
 
-function ImpactList({
+export function ImpactList({
   impact,
   lowering = false,
 }: {
@@ -540,6 +558,7 @@ function HistorySection({ id }: { id: string }) {
       <button type="button" className="font-medium" onClick={() => setOpen(!open)}>
         {t('title')} {open ? '▾' : '▸'}
       </button>
+      {open && <ErrorNote error={history.error} />}
       {open ? (
         <ul className="space-y-1 text-xs">
           {(history.data ?? []).map((h, index) => (

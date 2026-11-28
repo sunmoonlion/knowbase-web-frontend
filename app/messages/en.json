@@ -343,6 +343,8 @@
       "bulkShow": "Show to {app}",
       "bulkHide": "Stop showing to {app}",
       "bulkDelete": "Delete",
+      "confirmDelete": "Confirm deletion",
+      "cancelDelete": "Cancel",
       "bulkDeleteConfirm": "Delete these {count}? Buyers, pinned tests and expert versions can still read them.",
       "title": "Materials",
       "loading": "Loading…",

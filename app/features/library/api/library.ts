@@ -146,12 +146,15 @@ export function useReads(id: string, enabled: boolean) {
   })
 }
 
-export function useImpact(id: string, enabled: boolean) {
-  return useQuery({
+export function impactQuery(id: string) {
+  return {
     queryKey: [...keys.entry(id), 'impact'],
     queryFn: () => get(impactSchema, `${material(id)}/impact`),
-    enabled,
-  })
+  }
+}
+
+export function useImpact(id: string, enabled: boolean) {
+  return useQuery({ ...impactQuery(id), enabled })
 }
 
 export function useAccount() {
@@ -221,8 +224,22 @@ export function useUpload(csrfToken: string) {
 export function useAddVersion(csrfToken: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async ({ id, file, process }: { id: string; file: File; process: boolean }) => {
+    mutationFn: async ({
+      id,
+      file,
+      process,
+      source,
+      ref,
+    }: {
+      id: string
+      file: File
+      process: boolean
+      source?: string | null
+      ref?: string | null
+    }) => {
       const query = new URLSearchParams({ name: file.name })
+      if (source) query.set('from', source)
+      if (ref) query.set('ref', ref)
       if (process) query.set('process', 'true')
       return parse(
         entrySchema,

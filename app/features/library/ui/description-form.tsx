@@ -49,7 +49,7 @@ export function DescriptionForm({
         <select
           className={selectClass}
           value={draft.doc_type}
-          onChange={(event) => set({ doc_type: event.target.value })}
+          onChange={(event) => set({ doc_type: event.target.value, partialYear: undefined })}
         >
           <option value="">{t('notSet')}</option>
           {classes.map(([code, item]) => (
@@ -87,16 +87,18 @@ export function DescriptionForm({
           <Input
             inputMode="numeric"
             maxLength={4}
-            value={draft.period_end.slice(0, 4)}
+            value={draft.partialYear ?? draft.period_end.slice(0, 4)}
             placeholder="2025"
-            onChange={(event) =>
-              set(
-                periodForYear(vocabulary, draft.doc_type, event.target.value) ?? {
-                  period_start: '',
-                  period_end: '',
-                },
-              )
-            }
+            onChange={(event) => {
+              const year = event.target.value
+              if (!/^\d{0,4}$/.test(year)) return
+              const period = periodForYear(vocabulary, draft.doc_type, year)
+              set({
+                period_start: period?.period_start ?? '',
+                period_end: period?.period_end ?? '',
+                partialYear: period || !year ? undefined : year,
+              })
+            }}
           />
           {draft.period_start ? (
             <span className="text-muted-foreground block text-xs">

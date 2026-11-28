@@ -78,6 +78,12 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
 
   function choose(next: File | null) {
     setFile(next)
+    setDraft(mergeDraft(prefill, null))
+    setConfirm(false)
+    setLicense('self')
+    setAttest(false)
+    setProcess(false)
+    addVersion.reset()
     setRecognition(null)
     setAsVersionOf(null)
     setTooLarge(false)
@@ -111,7 +117,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
     if (!file) return
     if (asVersionOf) {
       addVersion.mutate(
-        { id: asVersionOf, file, process },
+        { id: asVersionOf, file, process, source, ref },
         { onSuccess: (entry) => done(entry.material.material_id) },
       )
       return
@@ -174,6 +180,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
         <ErrorNote error={recognize.error} />
       </section>
 
+      {file && !tooLarge && <ErrorNote error={vocabulary.error} />}
       {file && !tooLarge && vocabulary.data ? (
         <>
           {duplicates.length ? (
@@ -281,7 +288,11 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
               <Button
                 type="button"
                 onClick={submit}
-                disabled={busy || (attestNeeded && !attest && asVersionOf === null)}
+                disabled={
+                  busy ||
+                  Boolean(draft.partialYear) ||
+                  (attestNeeded && !attest && asVersionOf === null)
+                }
               >
                 {upload.isPending || addVersion.isPending ? t('uploading') : t('submit')}
               </Button>
