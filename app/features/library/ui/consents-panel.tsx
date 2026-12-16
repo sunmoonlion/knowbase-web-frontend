@@ -13,6 +13,7 @@ import {
 } from '../api/library'
 import { paths } from '../model/library'
 import { ErrorNote } from './error-note'
+import { ReadReceipts } from './read-receipts'
 
 // 给平台的授权（0044 第 2.6 节）：knowlab 平台孵化、平台测试、交付审核、自助重跑时留下的，
 // 每次过程一条；在 knowfeed 建订阅时留下的范围同意。每条都能撤，撤了立即停。
@@ -29,6 +30,7 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
 
   return (
     <div className="space-y-8">
+      <ReadReceipts owner={false} />
       <section className="space-y-3">
         <div>
           <h2 className="font-medium">{t('platformTitle')}</h2>

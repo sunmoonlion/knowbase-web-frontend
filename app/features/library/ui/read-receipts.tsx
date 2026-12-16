@@ -1,0 +1,92 @@
+'use client'
+
+import { useFormatter, useTranslations } from 'next-intl'
+import { useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { type ReceiptView, useReads } from '../api/library'
+import { ErrorNote } from './error-note'
+
+export function ReadReceipts(view: ReceiptView) {
+  const t = useTranslations('library.reads')
+  const format = useFormatter()
+  const [open, setOpen] = useState(false)
+  const reads = useReads(view, open)
+  const items = reads.data?.pages.flatMap((page) => page.items)
+  return (
+    <section className="space-y-3 rounded-lg border p-4">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="font-medium"
+        onClick={() => setOpen(!open)}
+      >
+        {t(view.owner ? 'title' : 'mine')} {open ? '▾' : '▸'}
+      </button>
+      {open && (
+        <>
+          <p className="text-muted-foreground text-xs">
+            {t(view.owner ? 'ownerScope' : 'userScope')}
+          </p>
+          {reads.isPending && <p role="status">{t('loading')}</p>}
+          {!reads.isError && items?.length === 0 && <p className="text-sm">{t('none')}</p>}
+          {(!reads.isError || reads.isFetchNextPageError) && (
+            <ul className="divide-y">
+              {items?.map((r) => (
+                <li key={r.receipt_id} className="space-y-1 py-2 text-sm break-words">
+                  <p>
+                    {format.dateTime(new Date(r.at), { dateStyle: 'medium', timeStyle: 'medium' })}
+                    {' · '}
+                    {r.version_no ? t('version', { version: r.version_no }) : t('unverified')}
+                    {' · '}
+                    {t.has(`operation.${r.operation}`)
+                      ? t(`operation.${r.operation}`)
+                      : t('unverified')}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {r.reader_role && ['operator', 'machine', 'system'].includes(r.reader_role)
+                      ? t(`role.${r.reader_role}`)
+                      : t(r.mine ? 'role.self' : 'role.other')}
+                    {' · '}
+                    {r.app ?? t('role.unknown')}
+                  </p>
+                  {!view.id && <p className="break-all">{t('material', { id: r.material_id })}</p>}
+                  {r.purpose && <p>{r.purpose}</p>}
+                  <details className="text-xs break-all">
+                    <summary className="cursor-pointer">
+                      {t('receipt', { id: r.receipt_id })}
+                    </summary>
+                    <p>SHA-256 {r.sha256}</p>
+                    {r.reference && <p>{t('reference', { id: r.reference })}</p>}
+                    {r.grant_id && r.revision && (
+                      <p>{t('grant', { id: r.grant_id, revision: r.revision })}</p>
+                    )}
+                    {r.method_call_id && <p>{t('method', { id: r.method_call_id })}</p>}
+                    {r.function_call_id && <p>{t('call', { id: r.function_call_id })}</p>}
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ErrorNote error={reads.error} />
+          {reads.hasNextPage && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() => void reads.fetchNextPage()}
+              disabled={reads.isFetching}
+            >
+              {t('older')}
+            </Button>
+          )}
+          {reads.isError && !reads.isFetchNextPageError && (
+            <Button type="button" variant="outline" onClick={() => void reads.refetch()}>
+              {t('reload')}
+            </Button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

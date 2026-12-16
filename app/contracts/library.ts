@@ -118,15 +118,27 @@ export const historyEntrySchema = z.object({
   after: z.record(z.string(), z.unknown()),
 })
 
-export const readEventSchema = z.object({
+const readReceipt = z.object({
+  receipt_id: z.uuid(),
+  material_id: z.uuid(),
   at: isoDateTime,
-  reader: z.string(),
+  version_no: z.number().int().positive().nullable(),
   operation: z.string(),
   app: z.string().nullable(),
-  grant_id: z.string().nullable(),
   sha256: z.string(),
-  beneficiary: z.string().nullable(),
   reader_role: z.string().nullable(),
+  mine: z.boolean(),
+  grant_id: z.uuid().nullable(),
+  revision: z.number().int().positive().nullable(),
+  reference: z.string().nullable(),
+  purpose: z.string().nullable(),
+  process: z.string().nullable(),
+  method_call_id: z.uuid().nullable(),
+  function_call_id: z.string().nullable(),
+})
+export const readPageSchema = z.object({
+  items: readReceipt.array(),
+  next_before: z.uuid().nullable(),
 })
 
 export const impactSchema = z.object({
@@ -185,7 +197,6 @@ export type Version = z.infer<typeof versionSchema>
 export type Rendition = z.infer<typeof renditionSchema>
 export type Use = z.infer<typeof useSchema>
 export type HistoryEntry = z.infer<typeof historyEntrySchema>
-export type ReadEvent = z.infer<typeof readEventSchema>
 export type Impact = z.infer<typeof impactSchema>
 export type Account = z.infer<typeof accountSchema>
 export type Expert = z.infer<typeof expertSchema>

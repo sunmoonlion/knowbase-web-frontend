@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { ReadReceipts } from './read-receipts'
 
 import type { Entry, Vocabulary } from '@/contracts/library'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,6 @@ import {
   useHistory,
   useImpact,
   useLibraryActions,
-  useReads,
   useRenditions,
   useVersions,
 } from '../api/library'
@@ -81,7 +81,7 @@ export function MaterialDetail({
       <DisplaySection entry={entry} actions={actions} />
       <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
       {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
-      <ReadsSection id={id} enabled={entry.material.mine} />
+      <ReadReceipts key={id} owner={entry.material.mine} id={id} />
       {entry.material.mine ? <HistorySection id={id} /> : null}
       {entry.material.mine ? (
         <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />
@@ -498,51 +498,6 @@ function ConvertSection({ entry, actions }: { entry: Entry; actions: Actions }) 
       <ErrorNote error={actions.convert.error} />
     </section>
   )
-}
-
-function ReadsSection({ id, enabled }: { id: string; enabled: boolean }) {
-  const t = useTranslations('library.reads')
-  const format = useFormatter()
-  const [open, setOpen] = useState(false)
-  const reads = useReads(id, enabled && open)
-  if (!enabled) return null
-  return (
-    <section className={sectionClass}>
-      <button type="button" className="font-medium" onClick={() => setOpen(!open)}>
-        {t('title')} {open ? '▾' : '▸'}
-      </button>
-      {open ? (
-        reads.data && reads.data.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('none')}</p>
-        ) : (
-          <ul className="space-y-1 text-xs">
-            {(reads.data ?? []).map((r, index) => (
-              <li key={`${r.at}-${index}`}>
-                {format.dateTime(new Date(r.at), { dateStyle: 'medium', timeStyle: 'short' })}
-                {' · '}
-                <ReaderLabel role={r.reader_role} app={r.app} />
-                {' · '}
-                {t.has(`operation.${r.operation}`) ? t(`operation.${r.operation}`) : r.operation}
-                {' · '}
-                <span className="font-mono">{r.sha256.slice(0, 8)}</span>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
-      <ErrorNote error={reads.error} />
-    </section>
-  )
-}
-
-// 平台人员读的、knowfeed 替用户加工读的单独标出（0044 第 2.2 节）
-function ReaderLabel({ role, app }: { role: string | null; app: string | null }) {
-  const t = useTranslations('library.reads.role')
-  if (role === 'operator') return <strong>{t('operator')}</strong>
-  if (role === 'machine') return <strong>{t('machine')}</strong>
-  if (role === 'system') return <strong>{t('system')}</strong>
-  if (app === 'knowbase') return <>{t('self')}</>
-  return <>{app ?? t('unknown')}</>
 }
 
 function HistorySection({ id }: { id: string }) {

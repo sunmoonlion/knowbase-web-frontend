@@ -286,23 +286,37 @@
     },
     "reads": {
       "title": "Who read it",
-      "none": "Nobody has read it yet.",
+      "none": "No matching read receipts found.",
       "operation": {
-        "owner-download": "Owner download",
+        "owner-download": "Download original",
         "content": "Read the original",
         "format": "Format only",
         "check": "Check",
         "rendition": "Read a reading",
-        "process": "Processing",
-        "purchase-copy": "Purchase copy (old)"
+        "process": "Processing"
       },
       "role": {
         "operator": "Platform staff",
         "machine": "Platform rerun",
         "system": "knowfeed processing",
-        "self": "Me (knowbase)",
-        "unknown": "Unknown"
-      }
+        "self": "Me",
+        "unknown": "Unknown",
+        "other": "Another authorized user"
+      },
+      "mine": "My use history",
+      "ownerScope": "Only recorded accesses are shown. Other users’ identities and task details are private.",
+      "userScope": "Only your own read receipts appear here. A past read does not grant current access.",
+      "loading": "Looking up receipts…",
+      "version": "Version {version}",
+      "unverified": "Unverified",
+      "receipt": "Receipt {id}",
+      "material": "Material {id}",
+      "reference": "Task or use {id}",
+      "grant": "Grant {id} · Revision {revision}",
+      "method": "Last method in path {id}",
+      "call": "Read operation {id}",
+      "older": "Show earlier reads",
+      "reload": "Try again"
     },
     "history": {
       "title": "Change log",

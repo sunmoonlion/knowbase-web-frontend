@@ -286,23 +286,37 @@
     },
     "reads": {
       "title": "谁读过",
-      "none": "还没有人读过。",
+      "none": "未查到对应的读取回执。",
       "operation": {
-        "owner-download": "本人下载",
+        "owner-download": "下载原件",
         "content": "读原件",
         "format": "只看格式",
         "check": "核对",
         "rendition": "读读法",
-        "process": "加工",
-        "purchase-copy": "成交复制（旧）"
+        "process": "加工"
       },
       "role": {
         "operator": "平台人员",
         "machine": "平台重跑",
         "system": "knowfeed 加工",
-        "self": "本人（knowbase）",
-        "unknown": "未知"
-      }
+        "self": "本人",
+        "unknown": "未知",
+        "other": "其他获准使用者"
+      },
+      "mine": "我的使用记录",
+      "ownerScope": "只列已记录的访问。其他使用者的身份和任务详情不公开。",
+      "userScope": "只列与你有关的读取回执。历史回执不代表现在仍可访问。",
+      "loading": "正在查找读取回执…",
+      "version": "第 {version} 版",
+      "unverified": "待核实",
+      "receipt": "回执 {id}",
+      "material": "资料 {id}",
+      "reference": "关联任务或用途 {id}",
+      "grant": "授权 {id} · 修订 {revision}",
+      "method": "调用路径末项 {id}",
+      "call": "读取操作 {id}",
+      "older": "查看更早记录",
+      "reload": "重新查询"
     },
     "history": {
       "title": "改动留痕",

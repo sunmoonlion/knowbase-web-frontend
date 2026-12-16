@@ -1,7 +1,7 @@
 'use client'
 
 // 我的数据的取数：同源 /api/web/v1/library，凭本人会话；改动带 CSRF。答复一律过 zod。
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { z } from 'zod'
 
 import {
@@ -12,7 +12,7 @@ import {
   historyEntrySchema,
   impactSchema,
   platformConsentSchema,
-  readEventSchema,
+  readPageSchema,
   recognitionSchema,
   renditionSchema,
   subscriptionSchema,
@@ -138,10 +138,19 @@ export function useHistory(id: string, enabled: boolean) {
   })
 }
 
-export function useReads(id: string, enabled: boolean) {
-  return useQuery({
-    queryKey: [...keys.entry(id), 'reads'],
-    queryFn: () => get(readEventSchema.array(), `${material(id)}/reads`),
+export type ReceiptView = { owner: true; id: string } | { owner: false; id?: string }
+export function useReads(view: ReceiptView, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...keys.all, 'reads', view.owner, view.id],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const url = view.owner ? `${material(view.id)}/reads` : `${BASE}/my-reads`
+      const params = new URLSearchParams()
+      if (!view.owner && view.id) params.set('material_id', view.id)
+      if (pageParam) params.set('before', pageParam)
+      return get(readPageSchema, params.size ? `${url}?${params}` : url)
+    },
+    getNextPageParam: (page) => page.next_before,
     enabled,
   })
 }

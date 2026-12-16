@@ -155,6 +155,64 @@ afterEach(() => {
 })
 
 describe('LibraryWorkspace', () => {
+  it.each(['uploaded', 'purchased'])(
+    '按身份查原版读取回执，翻页沿用原范围 %s',
+    async (category) => {
+      const id = crypto.randomUUID()
+      const item = entry(id, category, '资料.pdf')
+      const owner = category === 'uploaded'
+      const path = owner ? `/library/materials/${id}/reads` : `/library/my-reads?material_id=${id}`
+      const first = crypto.randomUUID()
+      const second = crypto.randomUUID()
+      const receipt = {
+        receipt_id: first,
+        material_id: id,
+        at: '2026-12-16T12:00:00Z',
+        version_no: 2,
+        operation: 'content',
+        app: 'knowbench',
+        sha256: 'a'.repeat(64),
+        mine: !owner,
+        reader_role: 'app',
+        grant_id: null,
+        revision: null,
+        reference: null,
+        purpose: null,
+        process: null,
+        method_call_id: null,
+        function_call_id: null,
+      }
+      search = new URLSearchParams({ category, material: id })
+      const urls: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        routes((url) => {
+          if (url.endsWith('/library/materials')) return json([item])
+          if (url.includes('reads')) {
+            urls.push(url)
+            if (url.endsWith(path)) return json({ items: [receipt], next_before: first })
+            if (url.endsWith(path + (owner ? '?' : '&') + 'before=' + first))
+              return json({
+                items: [{ ...receipt, receipt_id: second, version_no: 1 }],
+                next_before: null,
+              })
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const t = messages.library.reads
+      const open = await screen.findByRole('button', { name: new RegExp(owner ? t.title : t.mine) })
+      expect(urls).toHaveLength(0)
+      fireEvent.click(open)
+      expect(await screen.findByText('回执 ' + first)).toBeVisible()
+      expect(screen.getByText((owner ? t.role.other : t.role.self) + ' · knowbench')).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: t.older }))
+      expect(await screen.findByText('回执 ' + second)).toBeVisible()
+      expect(screen.getAllByText('回执 ' + first)).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: t.older })).toBeNull()
+      expect(urls).toHaveLength(2)
+    },
+  )
   it('新账号可在设置页直接记录关闭', async () => {
     const fetcher = routes((url, init) =>
       url.endsWith('/account')
