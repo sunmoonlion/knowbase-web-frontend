@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { DisplayChange } from './display-change'
 import { ReadReceipts } from './read-receipts'
 
 import type { Entry, Vocabulary } from '@/contracts/library'
@@ -16,10 +17,10 @@ import {
   useImpact,
   useLibraryActions,
   useRenditions,
+  useMaterialUses,
   useVersions,
 } from '../api/library'
 import {
-  DISPLAY_APPS,
   LICENSES,
   canAddVersion,
   canChangeLicense,
@@ -187,6 +188,7 @@ function VersionsSection({
   const format = useFormatter()
   const id = entry.material.material_id
   const versions = useVersions(id)
+  const displays = useMaterialUses(id)
   const addVersion = useAddVersion(csrfToken)
   const [open, setOpen] = useState<number | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -195,6 +197,7 @@ function VersionsSection({
   return (
     <section className={sectionClass}>
       <h3 className="font-medium">{t('contentVersions')}</h3>
+      <ErrorNote error={displays.error} />
       <p className="text-muted-foreground text-xs">{t('versionsHint')}</p>
       <ul className="divide-y text-sm">
         {(versions.data ?? []).map((v) => (
@@ -229,6 +232,15 @@ function VersionsSection({
                 </button>
               ) : null}
             </div>
+            {displays.isSuccess && (
+              <DisplayChange
+                rows={[{ material_id: id, version_no: v.version_no, name: entry.material.name }]}
+                csrfToken={csrfToken}
+                visibleTo={displays.data
+                  .filter((u) => u.version_no === v.version_no && u.use.startsWith('app:'))
+                  .map((u) => u.use.slice(4))}
+              />
+            )}
             {open === v.version_no ? <Readings id={id} versionNo={v.version_no} /> : null}
           </li>
         ))}
@@ -297,21 +309,6 @@ function DisplaySection({ entry, actions }: { entry: Entry; actions: Actions }) 
   return (
     <section className={sectionClass}>
       <h3 className="font-medium">{t('title')}</h3>
-      {DISPLAY_APPS.map((app) => (
-        <label key={app} className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isShownTo(entry, `app:${app}`)}
-            onChange={() => toggle(`app:${app}`)}
-          />
-          <span>
-            {t('toApp', { app })}
-            {app === 'knowbench' ? (
-              <span className="text-muted-foreground block text-xs">{t('knowbenchHint')}</span>
-            ) : null}
-          </span>
-        </label>
-      ))}
       {canHandToMarket(entry) ? (
         <label className="flex items-start gap-2 text-sm">
           <input

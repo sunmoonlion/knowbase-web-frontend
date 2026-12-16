@@ -7,6 +7,10 @@ import type { z } from 'zod'
 import {
   accountSchema,
   entriesSchema,
+  type DisplayRequest,
+  type DisplayPreview,
+  displayPreviewSchema,
+  displayReceiptSchema,
   entrySchema,
   expertSchema,
   historyEntrySchema,
@@ -116,6 +120,82 @@ export function useEntry(id: string | null) {
     queryKey: keys.entry(id ?? ''),
     queryFn: () => get(entrySchema, material(id ?? '')),
     enabled: id !== null,
+  })
+}
+
+export function useMaterialUses(id: string) {
+  return useQuery({
+    queryKey: [...keys.all, 'uses', id],
+    queryFn: () => get(useSchema.array(), material(id) + '/uses'),
+  })
+}
+
+export function useDisplayChange(csrfToken: string) {
+  const refresh = useRefresh()
+  const preview = useMutation({
+    mutationFn: async (request: DisplayRequest) => {
+      const data = parse(
+        displayPreviewSchema,
+        await requestJson<unknown>(BASE + '/display/preview', {
+          method: 'POST',
+          body: request,
+          csrfToken,
+        }),
+      )
+      if (
+        data.request.app !== request.app ||
+        data.request.visible !== request.visible ||
+        data.request.targets.length !== request.targets.length ||
+        data.request.targets.some(
+          (pin, i) =>
+            pin.material_id !== request.targets[i].material_id ||
+            pin.version_no !== request.targets[i].version_no,
+        )
+      )
+        throw new LibraryContractError()
+      return data
+    },
+  })
+  const save = useMutation({
+    retry: false,
+    mutationFn: async ({ current, operation }: { current: DisplayPreview; operation: string }) => {
+      const body = {
+        operation_id: operation,
+        request: current.request,
+        revision: current.revision,
+        preview_id: current.preview_id,
+      }
+      const result = parse(
+        displayReceiptSchema,
+        await requestJson<unknown>(BASE + '/display/decisions', {
+          method: 'POST',
+          body,
+          csrfToken,
+        }),
+      )
+      if (
+        result.operation_id !== operation ||
+        result.preview.preview_id !== current.preview_id ||
+        result.preview.revision !== current.revision
+      )
+        throw new LibraryContractError()
+      return result
+    },
+    onSettled: refresh,
+  })
+  return { preview, save }
+}
+
+export function useDisplayReceipt(id: string | null) {
+  return useQuery({
+    queryKey: [...keys.all, 'display-decision', id],
+    enabled: Boolean(id),
+    retry: false,
+    queryFn: async () => {
+      const result = await get(displayReceiptSchema, BASE + '/display/decisions/' + seg(id ?? ''))
+      if (result.operation_id !== id) throw new LibraryContractError()
+      return result
+    },
   })
 }
 
@@ -356,11 +436,6 @@ export function useLibraryActions(csrfToken: string) {
       send(null, `${material(id)}/uses?${new URLSearchParams({ use })}`, 'DELETE'),
     onSuccess: refresh,
   })
-  const bulk = useMutation({
-    mutationFn: ({ ids, use, on }: { ids: string[]; use: string; on: boolean }) =>
-      send(null, `${BASE}/uses/bulk`, 'POST', { material_ids: ids, use, on }),
-    onSuccess: refresh,
-  })
   const remove = useMutation({
     mutationFn: ({ id }: { id: string }) => send(null, material(id), 'DELETE'),
     onSuccess: refresh,
@@ -399,7 +474,6 @@ export function useLibraryActions(csrfToken: string) {
     setLicense,
     show,
     hide,
-    bulk,
     remove,
     convert,
     process,

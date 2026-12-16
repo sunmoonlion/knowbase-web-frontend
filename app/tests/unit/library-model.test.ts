@@ -57,7 +57,6 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
       current_version: 1,
       created_at: '2026-10-29T08:00:00+00:00',
       deleted: false,
-      legacy_app: null,
       ...patch,
     },
     holding: { basis: 'upload', license: 'self', version_no: null },

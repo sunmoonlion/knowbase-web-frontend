@@ -45,7 +45,6 @@ export const entrySchema = z.object({
     current_version: z.number().int(),
     created_at: isoDateTime,
     deleted: z.boolean(),
-    legacy_app: z.string().nullable(),
     provenance: z.record(z.string(), z.unknown()).nullable().optional(),
   }),
   holding: z.object({
@@ -181,6 +180,31 @@ const affectedGrantSchema = z.object({
   reader_role: z.string(),
   expires_at: isoDateTime,
 })
+
+const displayTargetSchema = z.object({
+  material_id: z.string().uuid(),
+  version_no: z.number().int().positive(),
+})
+const displayRequestSchema = z.object({
+  app: z.enum(['knowbench', 'knowlab']),
+  visible: z.boolean(),
+  targets: z.array(displayTargetSchema).min(1).max(200),
+})
+export const displayPreviewSchema = z.object({
+  request: displayRequestSchema,
+  revision: z.string().uuid(),
+  preview_id: z.string().uuid(),
+  changes: displayTargetSchema.array(),
+  unchanged_grants: affectedGrantSchema.array(),
+})
+export const displayReceiptSchema = z.object({
+  operation_id: z.string().uuid(),
+  preview: displayPreviewSchema,
+  effective_at: isoDateTime,
+})
+export type DisplayRequest = z.infer<typeof displayRequestSchema>
+export type DisplayPreview = z.infer<typeof displayPreviewSchema>
+export type DisplayReceipt = z.infer<typeof displayReceiptSchema>
 
 export const platformPreviewSchema = platformConsentSchema
   .pick({ app: true, kind: true, ref: true })

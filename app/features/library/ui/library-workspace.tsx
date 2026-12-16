@@ -33,6 +33,7 @@ import {
   yearsOf,
   type Filters,
 } from '../model/library'
+import { DisplayChange, ResumeDisplay } from './display-change'
 import { ErrorNote } from './error-note'
 import { ImpactList, MaterialDetail } from './material-detail'
 
@@ -56,9 +57,24 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const [selectedIds, setChecked] = useState<string[]>([])
 
   const all = useMemo(() => entries.data ?? [], [entries.data])
-  const shown = useMemo(() => applyFilters(all, category, filters), [all, category, filters])
+  const shown = useMemo(() => {
+    const entries = applyFilters(all, category, filters)
+    return [
+      ...new Map(
+        entries.map((e) => [e.material.material_id + ':' + e.version.version_no, e]),
+      ).values(),
+    ]
+  }, [all, category, filters])
   const pickedIds = new Set(selectedIds)
-  const checked = shown.map((entry) => entry.material.material_id).filter((id) => pickedIds.has(id))
+  const rowKey = (entry: (typeof shown)[number]) =>
+    entry.material.material_id + ':' + entry.version.version_no
+  const selectedRows = shown.filter((e) => pickedIds.has(rowKey(e)))
+  const checked = [...new Set(selectedRows.map((e) => e.material.material_id))]
+  const targets = selectedRows.map((e) => ({
+    material_id: e.material.material_id,
+    version_no: e.version.version_no,
+    name: e.material.name,
+  }))
   const [reviewIds, setReviewIds] = useState<string[]>([])
   const reviewing =
     reviewIds.length > 0 &&
@@ -73,10 +89,6 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
     router.replace(paths.library(nextCategory, material))
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
 
-  function bulk(use: string, on: boolean) {
-    actions.bulk.mutate({ ids: checked, use, on }, { onSuccess: () => setChecked([]) })
-  }
-
   async function removeChecked() {
     if (deleting || !reviewing || !impacts.every((q) => q.isSuccess && !q.isFetching)) return
     setDeleting(true)
@@ -84,7 +96,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
     try {
       for (const id of checked) {
         await actions.remove.mutateAsync({ id })
-        setChecked((ids) => ids.filter((other) => other !== id))
+        setChecked((ids) => ids.filter((other) => !other.startsWith(id + ':')))
       }
     } catch {
       // The mutation supplies the error for ErrorNote and successful items are already unchecked.
@@ -95,6 +107,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
 
   return (
     <div className="space-y-5">
+      <ResumeDisplay />
       {usage.data ? (
         <section aria-label={t('space')} className="space-y-1">
           <div className="flex justify-between text-xs">
@@ -253,22 +266,12 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
 
       {checked.length ? (
         <section className="bg-muted flex flex-wrap items-center gap-2 rounded-lg p-2 text-sm">
-          <span>{t('checked', { count: checked.length })}</span>
-          {DISPLAY_APPS.map((app) => (
-            <span key={app} className="inline-flex gap-1">
-              <Button type="button" size="xs" onClick={() => bulk(`app:${app}`, true)}>
-                {t('bulkShow', { app })}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={() => bulk(`app:${app}`, false)}
-              >
-                {t('bulkHide', { app })}
-              </Button>
-            </span>
-          ))}
+          <span>{t('checked', { count: selectedRows.length })}</span>
+          <DisplayChange
+            rows={targets}
+            key={selectedRows.map(rowKey).join(',')}
+            csrfToken={csrfToken}
+          />
           <Button
             type="button"
             size="xs"
@@ -303,7 +306,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
               </Button>
             </div>
           )}
-          <ErrorNote error={actions.bulk.error ?? actions.remove.error} />
+          <ErrorNote error={actions.remove.error} />
         </section>
       ) : null}
 
@@ -324,11 +327,9 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
                     <input
                       type="checkbox"
                       aria-label={t('checkAll')}
-                      checked={checked.length > 0 && checked.length === shown.length}
+                      checked={selectedRows.length > 0 && selectedRows.length === shown.length}
                       onChange={(event) =>
-                        setChecked(
-                          event.target.checked ? shown.map((e) => e.material.material_id) : [],
-                        )
+                        setChecked(event.target.checked ? shown.map(rowKey) : [])
                       }
                     />
                   </th>
@@ -348,17 +349,20 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
                     ? (vocabulary.data?.doc_types[d.doc_type]?.name ?? d.doc_type)
                     : null
                   return (
-                    <tr key={id} className={`border-t ${id === selected ? 'bg-muted/60' : ''}`}>
+                    <tr
+                      key={rowKey(entry)}
+                      className={`border-t ${id === selected ? 'bg-muted/60' : ''}`}
+                    >
                       <td className="p-2">
                         <input
                           type="checkbox"
                           aria-label={entry.material.name}
-                          checked={checked.includes(id)}
+                          checked={pickedIds.has(rowKey(entry))}
                           onChange={(event) =>
                             setChecked(
                               event.target.checked
-                                ? [...checked, id]
-                                : checked.filter((x) => x !== id),
+                                ? [...selectedIds, rowKey(entry)]
+                                : selectedIds.filter((x) => x !== rowKey(entry)),
                             )
                           }
                         />
@@ -370,7 +374,8 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
                           onClick={() => go(category, id)}
                         >
                           {entry.material.name}
-                        </button>
+                        </button>{' '}
+                        <span className="text-xs">v{entry.version.version_no}</span>
                         <span className="text-muted-foreground block text-xs">
                           {t(`origin.${entry.material.content_origin}`)}
                           {' · '}
@@ -408,7 +413,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
           ) : null}
         </section>
         {current && vocabulary.data ? (
-          <aside className="lg:border-l lg:pl-6">
+          <aside className="min-w-0 lg:border-l lg:pl-6">
             <MaterialDetail
               key={current.material.material_id}
               entry={current}

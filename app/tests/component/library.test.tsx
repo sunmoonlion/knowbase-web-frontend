@@ -82,7 +82,6 @@ function entry(id: string, category: string, name: string) {
       current_version: 1,
       created_at: '2026-10-29T08:00:00+00:00',
       deleted: false,
-      legacy_app: null,
       provenance: null,
     },
     holding: {
@@ -262,6 +261,106 @@ describe('ConsentsPanel', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it.each(['single', 'batch'])('只提交预览中列明的版本，丢包按号查回 %s', async (mode) => {
+    const single = mode === 'single'
+    const id = crypto.randomUUID(),
+      other = crypto.randomUUID()
+    const one = entry(id, 'uploaded', '第一份.pdf'),
+      two = entry(other, 'uploaded', '第二份.pdf')
+    one.version.version_no = 2
+    const scope = {
+      app: 'knowbench',
+      visible: !single,
+      targets: single
+        ? [{ material_id: id, version_no: 1 }]
+        : [
+            { material_id: id, version_no: 2 },
+            { material_id: other, version_no: two.version.version_no },
+          ],
+    }
+    const preview = {
+      request: scope,
+      changes: scope.targets,
+      revision: crypto.randomUUID(),
+      preview_id: crypto.randomUUID(),
+      unchanged_grants: [
+        {
+          grant_id: crypto.randomUUID(),
+          executor_app: 'knowbench',
+          revision: 7,
+          ref: 'signed-run-7',
+          expires_at: '2027-01-01T00:00:00Z',
+          reader_role: 'app',
+        },
+      ],
+    }
+    if (single) search = new URLSearchParams({ material: id })
+    const previews: unknown[] = [],
+      writes: Record<string, unknown>[] = [],
+      lookups: string[] = []
+    const date = '2026-12-16T00:00:00Z'
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.endsWith('/library/materials')) return json([one, two])
+        if (url.endsWith('/versions')) return json([{ ...one.version, version_no: 1 }, one.version])
+        if (url.endsWith('/uses'))
+          return json([
+            {
+              use: 'app:knowbench',
+              version_no: 1,
+              material_id: id,
+              created_via: 'user',
+              created_at: date,
+            },
+          ])
+        if (url.endsWith('/display/preview')) {
+          previews.push(JSON.parse(String(init?.body)))
+          return json(preview)
+        }
+        if (url.endsWith('/display/decisions')) {
+          writes.push(JSON.parse(String(init?.body)))
+          if (single) throw new Error('lost')
+          return json({ operation_id: writes[0].operation_id, preview, effective_at: date })
+        }
+        if (url.includes('/display/decisions/')) {
+          lookups.push(url)
+          return json({ operation_id: writes[0].operation_id, preview, effective_at: date })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    if (!single) {
+      for (const name of ['第一份.pdf', '第二份.pdf'])
+        fireEvent.click(await screen.findByRole('checkbox', { name }))
+    }
+    const t = messages.library.display
+    const show = async () =>
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: (single ? t.hide : t.toApp).replace('{app}', 'knowbench'),
+        }),
+      )
+    await show()
+    expect(await screen.findByText(/signed-run-7/)).toBeDefined()
+    expect(previews).toEqual([scope])
+    fireEvent.click(screen.getByRole('button', { name: t.cancel }))
+    expect(writes).toEqual([])
+    await show()
+    fireEvent.click(await screen.findByRole('button', { name: t.confirm }))
+    await waitFor(() => expect(writes).toHaveLength(1))
+    expect(await screen.findByText(new RegExp(String(writes[0].operation_id)))).toBeDefined()
+    expect(writes[0]).toEqual({
+      request: scope,
+      preview_id: preview.preview_id,
+      revision: preview.revision,
+      operation_id: expect.any(String),
+    })
+    expect(lookups).toHaveLength(single ? 1 : 0)
+    if (single) expect(lookups[0]).toContain(String(writes[0].operation_id))
+    window.history.replaceState(null, '', '/')
+  })
+
   it.each(['uploaded', 'purchased'])(
     '按身份查原版读取回执，翻页沿用原范围 %s',
     async (category) => {
