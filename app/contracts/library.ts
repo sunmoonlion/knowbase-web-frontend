@@ -160,17 +160,74 @@ export const expertSchema = z.object({
   latest_version: z.string().nullable(),
 })
 
-export const platformConsentSchema = z.object({
-  app: z.string(),
-  kind: z.string(),
-  ref: z.string(),
+const platformConsentSchema = z.object({ app: z.string(), kind: z.string(), ref: z.string() })
+export const authorizationKinds = [
+  'display',
+  'expert',
+  'frozen',
+  'market',
+  'processing',
+  'platform',
+  'subscription',
+  'run',
+  'method',
+  'holding',
+] as const
+export const authorizationStates = [
+  'active',
+  'scheduled',
+  'expired',
+  'ended',
+  'unverified',
+] as const
+const optionalText = z.string().nullable()
+const ordinal = z.number().int().positive()
+const authorizationSchema = z.object({
+  key: z.string().min(1),
+  authorization_id: z.string().uuid(),
+  kind: z.enum(authorizationKinds),
+  state: z.enum(authorizationStates),
+  name: optionalText,
+  material_id: z.string().uuid().nullable(),
+  version_no: ordinal.nullable(),
+  app: optionalText,
+  purpose: optionalText,
+  reference: optionalText,
+  basis: optionalText,
+  revision: ordinal.nullable(),
+  scope: optionalText,
+  reader_role: optionalText,
+  starts_at: isoDateTime.nullable(),
+  renditions: z.array(z.object({ kind: z.string().min(1), revision: ordinal })),
   created_at: isoDateTime,
-  until: isoDateTime.nullable(),
-  operator_reads: z.number().int(),
-  items: z.array(
-    z.object({ material_id: z.string().nullable(), version_no: z.number().int().nullable() }),
-  ),
+  expires_at: isoDateTime.nullable(),
+  ended_at: isoDateTime.nullable(),
+  operator_reads: z.number().int().nonnegative().nullable(),
+  method: z
+    .object({
+      task_id: z.string().uuid(),
+      path: z
+        .array(
+          z.object({
+            call_id: z.string().uuid(),
+            method_id: z.string().uuid(),
+            definition_digest: z.string(),
+            version: ordinal.nullable(),
+          }),
+        )
+        .min(1),
+      purpose: z.string(),
+      material_id: z.string().uuid(),
+      version_no: ordinal,
+    })
+    .nullable(),
 })
+export const authorizationPageSchema = z.object({
+  items: z.array(authorizationSchema),
+  checked_at: isoDateTime,
+  next_after: optionalText,
+})
+export type AuthorizationRow = z.infer<typeof authorizationSchema>
 
 const affectedGrantSchema = z.object({
   grant_id: z.string().uuid(),
@@ -206,19 +263,17 @@ export type DisplayRequest = z.infer<typeof displayRequestSchema>
 export type DisplayPreview = z.infer<typeof displayPreviewSchema>
 export type DisplayReceipt = z.infer<typeof displayReceiptSchema>
 
-export const platformPreviewSchema = platformConsentSchema
-  .pick({ app: true, kind: true, ref: true })
-  .extend({
-    revision: z.string().uuid(),
-    preview_id: z.string().uuid(),
-    items: z.array(
-      z.object({ material_id: z.string().uuid(), version_no: z.number().int().positive() }),
-    ),
-    stop: z.array(affectedGrantSchema),
-    independent: z.array(affectedGrantSchema),
-    released: z.number().int().nonnegative(),
-    in_flight: z.number().int().nonnegative(),
-  })
+export const platformPreviewSchema = platformConsentSchema.extend({
+  revision: z.string().uuid(),
+  preview_id: z.string().uuid(),
+  items: z.array(
+    z.object({ material_id: z.string().uuid(), version_no: z.number().int().positive() }),
+  ),
+  stop: z.array(affectedGrantSchema),
+  independent: z.array(affectedGrantSchema),
+  released: z.number().int().nonnegative(),
+  in_flight: z.number().int().nonnegative(),
+})
 
 export const platformReceiptSchema = z.object({
   operation_id: z.string().uuid(),

@@ -97,7 +97,7 @@
     "nav": {
       "library": "我的数据",
       "upload": "上传",
-      "consents": "给平台的授权",
+      "consents": "我的授权",
       "settings": "设置"
     }
   },
@@ -111,8 +111,8 @@
       "lead": "收 PDF、Excel、CSV、文本、Markdown，单份 50 MB，一个账号共 1 GB。"
     },
     "consents": {
-      "title": "给平台的授权",
-      "lead": "核对平台过程的授权和实际读取，查看撤回影响及同步进度。"
+      "title": "我的授权与使用记录",
+      "lead": "核对授出的用途、取得依据和实际读取。按具体版本和工作分别查看。"
     },
     "settings": {
       "title": "设置",
@@ -244,7 +244,8 @@
       "processThis": "交加工",
       "newVersion": "上传新版本",
       "processNew": "交 knowfeed 加工这一版",
-      "uploadVersion": "传新版本"
+      "uploadVersion": "传新版本",
+      "authorizations": "查看本版授权"
     },
     "readings": {
       "loading": "正在取读法…",
@@ -413,9 +414,6 @@
       }
     },
     "consents": {
-      "platformTitle": "我给平台的授权",
-      "platformHint": "knowlab 平台孵化、平台测试、交付审核、自助重跑时留下的：哪次过程、哪几份、到什么时候、平台人员读过几次。",
-      "platformNone": "没有在用的授权。",
       "kind": {
         "incubate": "平台孵化",
         "test": "平台测试",
@@ -427,12 +425,10 @@
       "until": "到 {date}",
       "untilProcess": "到过程结束",
       "operatorReads": "平台人员读过 {count} 次",
-      "subscriptionTitle": "订阅范围同意",
-      "subscriptionHint": "在 knowfeed 建订阅时留下的。撤了就不再生成新的需求。",
-      "subscriptionNone": "没有订阅。",
+      "subscriptionTitle": "原订阅授权",
+      "subscriptionHint": "这里显示本人对该次订阅确认的范围。暂停、续订和取消由原订阅办理。",
+      "subscriptionNone": "未查到此订阅修订的有效依据，请回原订阅核实。",
       "revision": "第 {revision} 次修订",
-      "unsubscribe": "撤回",
-      "unsubscribeConfirm": "撤回后 knowfeed 不再按这条订阅生成新需求。确定？",
       "range": "{start} 至 {end}",
       "by": {
         "description": "按描述订",
@@ -456,12 +452,116 @@
       "lookupFailed": "尚未查到本人的回执。请保留操作号，返回列表不会重发撤回。",
       "backToList": "返回授权列表",
       "changed": "上次预览后有变化。以下是当时的记录，请与下方现状对照。",
-      "current": "现在的影响"
+      "current": "现在的影响",
+      "checkingScope": "正在核实订阅修订…",
+      "olderScope": "这是较早的授权，已有第 {revision} 次修订。",
+      "scopeUnavailable": "暂时无法核实原订阅。",
+      "checkScope": "重新核实",
+      "scopeList": "我的订阅授权"
     },
     "settings": {
       "defaultDisplay": "新数据默认展示给我的全部应用",
       "defaultDisplayHint": "只对「我上传的」「为我采集的」生效；买来的、产出转来的由我自己点。",
       "notSeen": "还没点过：现在不会自动展示。点一下开关就生效。"
+    },
+    "authorizations": {
+      "views": "授权与使用",
+      "issued": "我授出的",
+      "received": "我获得的",
+      "reads": "使用记录",
+      "limited": "当前仅查",
+      "clear": "查看全部",
+      "invalid": "无法识别这条授权或版本链接。",
+      "search": "搜索资料、应用、用途或原单号",
+      "kind": "用途",
+      "state": "状态",
+      "days": "到期时间",
+      "all": "全部",
+      "apply": "筛选",
+      "reset": "重置",
+      "refresh": "重查",
+      "checked": "上次核实于 {date}",
+      "loading": "正在核实授权…",
+      "offline": "暂时无法核实，已暂停办理。请重查。",
+      "noMatch": "未找到匹配项，请重查原记录或调整条件。",
+      "noReceived": "还没有取得记录。上传、购买或引用资料后可在此查看。",
+      "noIssued": "暂无授出记录。你可以从资料详情设置展示，或在原工作中确认需要的授权。",
+      "noDeadline": "依据未规定到期时间",
+      "endedAt": "已于 {date} 结束",
+      "subscription": "查看原订阅授权",
+      "material": "查看资料",
+      "more": "加载更多",
+      "details": "范围与依据",
+      "number": "授权号",
+      "revision": "修订",
+      "reference": "原单或来源",
+      "basis": "依据",
+      "scope": "范围",
+      "role": "使用方",
+      "task": "委托号",
+      "path": "调用路径",
+      "call": "调用号",
+      "original": "仅供上述工作使用，不可转授。补充或收回授权，请回原工作办理。",
+      "displayHint": "仅用于推荐候选。调整展示不会撤销独立的任务授权。",
+      "holdingHint": "取得依据不代表已读取。可用范围以实际访问时的核验结果为准。",
+      "scopeHint": "仅限本项用途。后续访问需再次核实。",
+      "kinds": {
+        "display": "展示候选",
+        "expert": "专家绑定",
+        "frozen": "冻结绑定",
+        "market": "交给市场",
+        "processing": "资料加工",
+        "platform": "平台过程",
+        "subscription": "订阅授权",
+        "run": "运行授权",
+        "method": "方法读取",
+        "holding": "取得依据"
+      },
+      "states": {
+        "active": "有效",
+        "expired": "已到期",
+        "ended": "已结束",
+        "unverified": "待核实",
+        "scheduled": "未生效"
+      },
+      "windows": {
+        "7": "7 天内",
+        "30": "30 天内",
+        "90": "90 天内"
+      },
+      "terms": {
+        "test": "试跑",
+        "delegation": "委托",
+        "session": "会话",
+        "incubation": "孵化",
+        "platform": "平台过程",
+        "processing": "加工",
+        "upload": "本人上传",
+        "collect": "采集入库",
+        "purchase": "购买",
+        "reference": "引用",
+        "output": "工作产出",
+        "convert": "产出转存",
+        "display": "本人选定的展示版本",
+        "frozen_binding": "冻结绑定",
+        "public": "公开原件",
+        "self": "仅限本人",
+        "via_expert": "可随专家使用",
+        "sale": "允许销售",
+        "content": "指定内容和读法",
+        "format": "仅格式",
+        "app": "应用",
+        "operator": "经办人",
+        "machine": "运行器",
+        "system": "系统",
+        "text": "正文",
+        "pages": "按页文字",
+        "table": "表格",
+        "index": "索引",
+        "parse": "解析"
+      },
+      "starts": "生效时间 {date}",
+      "renditions": "指定读法"
     }
   }
 }

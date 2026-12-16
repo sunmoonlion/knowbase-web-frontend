@@ -1,8 +1,8 @@
 'use client'
 
-import { useFormatter, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useState, useRef, useEffect } from 'react'
-import type { PlatformPreview } from '@/contracts/library'
+import { authorizationKinds, authorizationStates, type PlatformPreview } from '@/contracts/library'
 import { ApiClientError } from '@/lib/common/api-client'
 import { useSearchParams } from 'next/navigation'
 import { DecisionPreview, DecisionReceipt } from './platform-decision'
@@ -10,27 +10,107 @@ import { DecisionPreview, DecisionReceipt } from './platform-decision'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/i18n/navigation'
 
-import {
-  useEntries,
-  useLibraryActions,
-  usePlatformConsents,
-  usePlatformDecisions,
-  useSubscriptions,
-} from '../api/library'
+import { useAuthorizations, usePlatformDecisions } from '../api/library'
+import { AuthorizationList } from './authorization-list'
 import { paths } from '../model/library'
 import { ErrorNote } from './error-note'
 import { ReadReceipts } from './read-receipts'
 
-// 给平台的授权（0044 第 2.6 节）：knowlab 平台孵化、平台测试、交付审核、自助重跑时留下的，
-// 本地撤回生效与工坊确认分开显示。
 export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
+  const search = useSearchParams()
+  const t = useTranslations('library.authorizations')
+  const pinned = new URLSearchParams()
+  for (const k of ['material_id', 'version_no']) {
+    if (search.has(k)) pinned.set(k, search.get(k) ?? '')
+  }
+  const view = search.has('withdrawal') ? 'issued' : (search.get('view') ?? 'issued')
+  const nav = ['issued', 'received', 'reads']
+  const href = (tab: string) =>
+    paths.consents + '?' + new URLSearchParams({ ...Object.fromEntries(pinned), view: tab })
+  const id = search.get('material_id')
+  const version = search.get('version_no')
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+  const keys = ['authorization_id', 'kind', 'days', 'state', 'search']
+  const invalid =
+    !nav.includes(view) ||
+    ['material_id', 'version_no', 'view', 'withdrawal', ...keys].some(
+      (k) => search.getAll(k).length > 1,
+    ) ||
+    (view === 'reads' && keys.some((k) => search.has(k))) ||
+    ['material_id', 'authorization_id', 'withdrawal'].some(
+      (k) => search.has(k) && !uuid.test(search.get(k) ?? ''),
+    ) ||
+    (search.has('withdrawal') && search.has('view') && search.get('view') !== 'issued') ||
+    (search.has('kind') &&
+      (view === 'received' ||
+        !authorizationKinds.some((k) => k !== 'holding' && k === search.get('kind')))) ||
+    (search.has('state') && !authorizationStates.some((s) => s === search.get('state'))) ||
+    (search.has('days') && !['7', '30', '90'].includes(search.get('days') ?? '')) ||
+    (search.get('search')?.length ?? 0) > 200 ||
+    (version !== null && (!id || !/^[1-9][0-9]{0,8}$/.test(version)))
+  if (invalid)
+    return (
+      <p role="alert">
+        {t('invalid')}{' '}
+        <Link className="underline" href={paths.consents}>
+          {t('reset')}
+        </Link>
+      </p>
+    )
+  const initial = new URLSearchParams(pinned)
+  initial.set('view', view)
+  for (const key of keys) {
+    if (search.has(key)) initial.set(key, search.get(key) ?? '')
+  }
+  return (
+    <div className="space-y-4 [overflow-wrap:anywhere]">
+      <nav aria-label={t('views')} className="flex flex-wrap gap-2 border-b">
+        {nav.map((k) => (
+          <Link
+            key={k}
+            href={href(k)}
+            aria-current={k === view ? 'page' : undefined}
+            className={
+              'inline-flex min-h-11 items-center border-b-2 px-2 text-sm ' +
+              (k === view
+                ? 'border-primary font-medium'
+                : 'text-muted-foreground border-transparent')
+            }
+          >
+            {t(k)}
+          </Link>
+        ))}
+      </nav>
+      {(id || initial.has('authorization_id')) && (
+        <p className="text-sm">
+          {t('limited')} {initial.get('authorization_id')} {id} {version ? ' v' + version : null}{' '}
+          <Link className="underline" href={paths.consents + '?view=' + view}>
+            {t('clear')}
+          </Link>
+        </p>
+      )}
+      {view === 'reads' ? (
+        <ReadReceipts
+          key={pinned.toString()}
+          owner={false}
+          id={id ?? undefined}
+          version={version ?? undefined}
+          expanded
+        />
+      ) : (
+        <Register key={initial.toString()} csrfToken={csrfToken} initial={initial} />
+      )}
+    </div>
+  )
+}
+
+function Register({ csrfToken, initial }: { csrfToken: string; initial: URLSearchParams }) {
   const t = useTranslations('library.consents')
-  const format = useFormatter()
-  const consents = usePlatformConsents()
-  const subscriptions = useSubscriptions()
-  const entries = useEntries()
-  const actions = useLibraryActions(csrfToken)
-  const { pending, preview, withdraw, lookup } = usePlatformDecisions(csrfToken)
+  const [filters, change] = useState(initial)
+  const received = filters.get('view') === 'received'
+  const consents = useAuthorizations(filters.toString())
+  const [selected, select] = useState<string>()
+  const { pending, preview, withdraw, lookup } = usePlatformDecisions(csrfToken, !received)
   const search = useSearchParams()
   const [prior, setPrior] = useState<PlatformPreview>()
   const [unverified, setUnverified] = useState<string | null>(() => search.get('withdrawal'))
@@ -78,192 +158,115 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
     )
   }
   const nameOf = (id: string | null) =>
-    entries.data?.find((e) => e.material.material_id === id)?.material.name ?? id ?? '—'
-  const when = (value: string) => format.dateTime(new Date(value), { dateStyle: 'medium' })
-
+    consents.data?.pages.flatMap((page) => page.items).find((r) => r.material_id === id)?.name ??
+    id ??
+    '—'
   return (
-    <div className="space-y-8">
-      <ReadReceipts owner={false} />
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-medium">{t('platformTitle')}</h2>
-          <p className="text-muted-foreground text-xs">{t('platformHint')}</p>
-        </div>
-        {unknown && (
-          <div className="space-y-2 text-sm [overflow-wrap:anywhere]" role="status">
-            <p>{t('unverified', { operation: unknown })}</p>
-            {lookup.isError && <p role="alert">{t('lookupFailed')}</p>}
-            <Button disabled={lookup.isPending} onClick={() => find(unknown)}>
-              {t('check')}
-            </Button>
-            {lookup.isError && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  remember(null)
-                  preview.reset()
-                  withdraw.reset()
-                  lookup.reset()
-                  void consents.refetch()
-                }}
-              >
-                {t('backToList')}
+    <div className="space-y-3">
+      {!received && (
+        <>
+          {unknown && (
+            <div className="space-y-2 text-sm [overflow-wrap:anywhere]" role="status">
+              <p>{t('unverified', { operation: unknown })}</p>
+              {lookup.isError && <p role="alert">{t('lookupFailed')}</p>}
+              <Button disabled={lookup.isPending} onClick={() => find(unknown)}>
+                {t('check')}
               </Button>
-            )}
-          </div>
-        )}
-        {saved && (
-          <DecisionReceipt
-            receipt={saved}
-            check={() => find(saved.operation_id)}
-            checking={lookup.isPending}
-          />
-        )}
-        {pending.data
-          ?.filter((row) => row.operation_id !== saved?.operation_id)
-          .map((row) => (
-            <DecisionReceipt
-              key={row.operation_id}
-              receipt={row}
-              check={() => {
-                remember(row.operation_id)
-                withdraw.reset()
-                preview.reset()
-                find(row.operation_id)
-              }}
-              checking={Boolean(unknown) || withdraw.isPending || lookup.isPending}
-            />
-          ))}
-        <ErrorNote error={pending.error ?? (saved ? lookup.error : null)} />
-        {consents.data && consents.data.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('platformNone')}</p>
-        ) : null}
-        <ul className="space-y-3">
-          {(consents.data ?? []).map((c) => (
-            <li
-              key={`${c.app}:${c.kind}:${c.ref}`}
-              className="min-w-0 space-y-2 rounded-lg border p-3 text-sm [overflow-wrap:anywhere]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">
-                  {t.has(`kind.${c.kind}`) ? t(`kind.${c.kind}`) : c.kind} · {c.app} · {c.ref}
-                </span>
+              {lookup.isError && (
                 <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  disabled={
-                    Boolean(unknown) || withdraw.isPending || preview.isPending || lookup.isPending
-                  }
+                  variant="outline"
                   onClick={() => {
-                    if (saved) {
-                      remember(null)
-                      lookup.reset()
-                    }
+                    remember(null)
+                    preview.reset()
                     withdraw.reset()
-                    preview.mutate(c)
+                    lookup.reset()
+                    void consents.refetch()
                   }}
                 >
-                  {t('preview')}
+                  {t('backToList')}
                 </Button>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {t('since', { date: when(c.created_at) })}
-                {' · '}
-                {c.until ? t('until', { date: when(c.until) }) : t('untilProcess')}
-                {' · '}
-                {t('operatorReads', { count: c.operator_reads })}
-              </p>
-              <ul className="list-disc pl-5 text-xs">
-                {c.items.map((item) => (
-                  <li key={`${item.material_id}-${item.version_no}`}>
-                    {item.material_id ? (
-                      <Link href={paths.library(null, item.material_id)} className="underline">
-                        {nameOf(item.material_id)}
-                      </Link>
-                    ) : (
-                      '—'
-                    )}
-                    {item.version_no ? ` v${item.version_no}` : null}
-                  </li>
-                ))}
-              </ul>
-              {preview.data &&
-                preview.data.app === c.app &&
-                preview.data.kind === c.kind &&
-                preview.data.ref === c.ref &&
-                !unknown &&
-                !saved && (
-                  <DecisionPreview
-                    current={preview.data}
-                    prior={
-                      prior?.app === c.app && prior.kind === c.kind && prior.ref === c.ref
-                        ? prior
-                        : undefined
-                    }
-                    nameOf={nameOf}
-                    confirm={confirm}
-                    cancel={preview.reset}
-                    busy={withdraw.isPending}
-                  />
-                )}
-            </li>
-          ))}
-        </ul>
-        <ErrorNote
-          error={consents.error ?? preview.error ?? (!unverified ? withdraw.error : null)}
-        />
-      </section>
-
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-medium">{t('subscriptionTitle')}</h2>
-          <p className="text-muted-foreground text-xs">{t('subscriptionHint')}</p>
-        </div>
-        {subscriptions.data && subscriptions.data.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t('subscriptionNone')}</p>
-        ) : null}
-        <ul className="space-y-3">
-          {(subscriptions.data ?? []).map((s) => (
-            <li
-              key={`${s.subscription_id}@${s.revision}`}
-              className="space-y-1 rounded-lg border p-3 text-sm"
+              )}
+            </div>
+          )}
+          {saved && (
+            <DecisionReceipt
+              receipt={saved}
+              check={() => find(saved.operation_id)}
+              checking={lookup.isPending}
+            />
+          )}
+          {pending.data
+            ?.filter((row) => row.operation_id !== saved?.operation_id)
+            .map((row) => (
+              <DecisionReceipt
+                key={row.operation_id}
+                receipt={row}
+                check={() => {
+                  remember(row.operation_id)
+                  withdraw.reset()
+                  preview.reset()
+                  find(row.operation_id)
+                }}
+                checking={Boolean(unknown) || withdraw.isPending || lookup.isPending}
+              />
+            ))}
+          <ErrorNote error={pending.error ?? (saved ? lookup.error : null)} />
+          <ErrorNote error={preview.error ?? (!unverified ? withdraw.error : null)} />
+        </>
+      )}
+      <AuthorizationList
+        received={received}
+        filters={filters}
+        change={(params) => {
+          preview.reset()
+          select(undefined)
+          change(params)
+        }}
+        result={consents}
+        renderProcess={(c, key) => (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={
+                Boolean(unknown) || withdraw.isPending || preview.isPending || lookup.isPending
+              }
+              onClick={() => {
+                if (saved) {
+                  remember(null)
+                  lookup.reset()
+                }
+                withdraw.reset()
+                select(key)
+                preview.mutate(c)
+              }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">
-                  {s.purpose}{' '}
-                  <span className="text-muted-foreground text-xs">
-                    {t('revision', { revision: s.revision })}
-                  </span>
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  disabled={actions.unsubscribe.isPending}
-                  onClick={() => {
-                    if (window.confirm(t('unsubscribeConfirm')))
-                      actions.unsubscribe.mutate({ id: s.subscription_id, revision: s.revision })
-                  }}
-                >
-                  {t('unsubscribe')}
-                </Button>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                {t('range', { start: s.starts_on, end: s.ends_on })}
-                {' · '}
-                {t.has(`by.${s.by}`) ? t(`by.${s.by}`) : s.by}
-              </p>
-              <p className="text-xs break-all">
-                {[...s.subjects, ...s.doc_types, ...s.urls, s.topic ?? '']
-                  .filter(Boolean)
-                  .join('、')}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <ErrorNote error={subscriptions.error ?? actions.unsubscribe.error} />
-      </section>
+              {t('preview')}
+            </Button>
+            {selected === key &&
+              preview.data &&
+              preview.data.app === c.app &&
+              preview.data.kind === c.kind &&
+              preview.data.ref === c.ref &&
+              !unknown &&
+              !saved && (
+                <DecisionPreview
+                  current={preview.data}
+                  prior={
+                    prior?.app === c.app && prior.kind === c.kind && prior.ref === c.ref
+                      ? prior
+                      : undefined
+                  }
+                  nameOf={nameOf}
+                  confirm={confirm}
+                  cancel={preview.reset}
+                  busy={withdraw.isPending}
+                />
+              )}
+          </>
+        )}
+      />
     </div>
   )
 }

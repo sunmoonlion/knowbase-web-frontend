@@ -15,7 +15,7 @@ import {
   expertSchema,
   historyEntrySchema,
   impactSchema,
-  platformConsentSchema,
+  authorizationPageSchema,
   platformPreviewSchema,
   platformReceiptSchema,
   type PlatformConsent,
@@ -222,15 +222,18 @@ export function useHistory(id: string, enabled: boolean) {
   })
 }
 
-export type ReceiptView = { owner: true; id: string } | { owner: false; id?: string }
+export type ReceiptView =
+  | { owner: true; id: string }
+  | { owner: false; id?: string; version?: string }
 export function useReads(view: ReceiptView, enabled: boolean) {
   return useInfiniteQuery({
-    queryKey: [...keys.all, 'reads', view.owner, view.id],
+    queryKey: [...keys.all, 'reads', view.owner, view.id, view.owner ? null : view.version],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const url = view.owner ? `${material(view.id)}/reads` : `${BASE}/my-reads`
       const params = new URLSearchParams()
       if (!view.owner && view.id) params.set('material_id', view.id)
+      if (!view.owner && view.version) params.set('version_no', view.version)
       if (pageParam) params.set('before', pageParam)
       return get(readPageSchema, params.size ? `${url}?${params}` : url)
     },
@@ -265,20 +268,43 @@ export function useExperts(enabled: boolean) {
   })
 }
 
-export function usePlatformConsents() {
-  return useQuery({
-    queryKey: [...keys.all, 'platform-consents'],
-    queryFn: () => get(platformConsentSchema.array(), `${BASE}/platform-consents`),
+export function useAuthorizations(filters: string) {
+  return useInfiniteQuery({
+    queryKey: [...keys.all, 'authorizations', filters],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const params = new URLSearchParams(filters)
+      if (pageParam) params.set('after', pageParam)
+      const result = await get(authorizationPageSchema, BASE + '/authorizations?' + params)
+      for (const r of result.items) {
+        if (
+          (r.kind === 'holding') !== (params.get('view') === 'received') ||
+          (params.has('material_id') && r.material_id !== params.get('material_id')) ||
+          (params.has('version_no') && r.version_no !== Number(params.get('version_no'))) ||
+          (params.has('authorization_id') &&
+            r.authorization_id !== params.get('authorization_id')) ||
+          (r.method &&
+            (r.method.material_id !== r.material_id || r.method.version_no !== r.version_no))
+        )
+          throw new LibraryContractError()
+      }
+      return result
+    },
+    getNextPageParam: (last) => last.next_after,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
   })
 }
 
-const platformPath = ({ app, kind, ref }: Pick<PlatformConsent, 'app' | 'kind' | 'ref'>) =>
+const platformPath = ({ app, kind, ref }: PlatformConsent) =>
   `${BASE}/platform-consents/${seg(app)}/${seg(kind)}/${seg(ref)}`
 
-export function usePlatformDecisions(csrfToken: string) {
+export function usePlatformDecisions(csrfToken: string, enabled: boolean) {
   const refresh = useRefresh()
   const pending = useQuery({
     queryKey: [...keys.all, 'platform-withdrawals'],
+    enabled,
     queryFn: () => get(platformReceiptSchema.array(), `${BASE}/platform-withdrawals`),
   })
   const preview = useMutation({
@@ -337,6 +363,9 @@ export function usePlatformDecisions(csrfToken: string) {
 export function useSubscriptions() {
   return useQuery({
     queryKey: [...keys.all, 'subscriptions'],
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
     queryFn: () => get(subscriptionSchema.array(), `${BASE}/subscriptions`),
   })
 }
@@ -464,11 +493,6 @@ export function useLibraryActions(csrfToken: string) {
       send(accountSchema, `${BASE}/account`, 'PUT', { default_display: defaultDisplay }),
     onSuccess: refresh,
   })
-  const unsubscribe = useMutation({
-    mutationFn: ({ id, revision }: { id: string; revision: number }) =>
-      send(null, `${BASE}/subscriptions/${seg(id)}/revisions/${revision}`, 'DELETE'),
-    onSuccess: refresh,
-  })
   return {
     describe,
     setLicense,
@@ -478,6 +502,5 @@ export function useLibraryActions(csrfToken: string) {
     convert,
     process,
     acknowledge,
-    unsubscribe,
   }
 }

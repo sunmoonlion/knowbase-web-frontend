@@ -14,9 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title'), robots: { index: false, follow: false } }
 }
 
-const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
-
-// 给平台的授权与订阅范围同意（SDD 0044 第 2.6 节）
 export default async function Page({
   params,
   searchParams,
@@ -25,11 +22,10 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const [{ locale }, query] = await Promise.all([params, searchParams])
-  // 没登录先去登录，登录完回到这一页，参数还在（直达上传的 from、ref 与预填都要留着）
+  // 保留重复的参数，让授权页在登录后也能识别相互冲突的范围。
   const next = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    const first = one(value)
-    if (first !== undefined) next.set(key, first)
+    for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) next.append(key, v)
   }
   const tail = next.toString()
   const session = await requireBrowserSession(

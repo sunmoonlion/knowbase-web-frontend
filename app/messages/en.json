@@ -97,7 +97,7 @@
     "nav": {
       "library": "My data",
       "upload": "Upload",
-      "consents": "Platform consents",
+      "consents": "Permissions",
       "settings": "Settings"
     }
   },
@@ -111,8 +111,8 @@
       "lead": "PDF, Excel, CSV, text and Markdown; up to 50 MB each and 1 GB per account."
     },
     "consents": {
-      "title": "Platform consents",
-      "lead": "Review process consent, actual reads, withdrawal impact and synchronization."
+      "title": "Permissions and usage",
+      "lead": "Review what you granted, what you received and which versions were read."
     },
     "settings": {
       "title": "Settings",
@@ -244,7 +244,8 @@
       "processThis": "Process",
       "newVersion": "Upload a new version",
       "processNew": "Hand this version to knowfeed for processing",
-      "uploadVersion": "Upload version"
+      "uploadVersion": "Upload version",
+      "authorizations": "Permissions for this version"
     },
     "readings": {
       "loading": "Loading readings…",
@@ -413,9 +414,6 @@
       }
     },
     "consents": {
-      "platformTitle": "Consents I gave the platform",
-      "platformHint": "Left during knowlab platform incubation, tests, delivery reviews and reruns: which process, which items, until when, and how often platform staff read them.",
-      "platformNone": "No consents in use.",
       "kind": {
         "incubate": "Platform incubation",
         "test": "Platform test",
@@ -427,12 +425,10 @@
       "until": "until {date}",
       "untilProcess": "until the process ends",
       "operatorReads": "read {count} times by platform staff",
-      "subscriptionTitle": "Subscription scope consents",
-      "subscriptionHint": "Left when creating subscriptions in knowfeed. Withdrawing stops new requests.",
-      "subscriptionNone": "No subscriptions.",
+      "subscriptionTitle": "Original subscription permission",
+      "subscriptionHint": "This is the scope you confirmed. Pause, renew or cancel in the original subscription.",
+      "subscriptionNone": "No active permission found for this revision. Check the original subscription.",
       "revision": "revision {revision}",
-      "unsubscribe": "Withdraw",
-      "unsubscribeConfirm": "After withdrawing, knowfeed stops creating requests for this subscription. Continue?",
       "range": "{start} to {end}",
       "by": {
         "description": "By description",
@@ -456,12 +452,116 @@
       "lookupFailed": "No receipt verified. Keep the operation ID. Returning will not resubmit the withdrawal.",
       "backToList": "Back to consents",
       "changed": "The impact changed. Compare the previous records here with the current scope below.",
-      "current": "Current impact"
+      "current": "Current impact",
+      "checkingScope": "Checking the subscription revision…",
+      "olderScope": "An updated permission exists for revision {revision}.",
+      "scopeUnavailable": "Unable to check this subscription.",
+      "checkScope": "Check again",
+      "scopeList": "My subscription permissions"
     },
     "settings": {
       "defaultDisplay": "Show new data to all my applications by default",
       "defaultDisplayHint": "Applies only to uploaded and collected data; purchased and converted data needs a click.",
       "notSeen": "Not chosen yet: nothing is shown automatically. Click the switch to decide."
+    },
+    "authorizations": {
+      "views": "Access and usage",
+      "issued": "Granted by me",
+      "received": "Granted to me",
+      "reads": "Usage history",
+      "limited": "Filtered to",
+      "clear": "Show all",
+      "invalid": "This link does not identify a valid scope.",
+      "search": "Search for a material, app, purpose or reference",
+      "kind": "Purpose",
+      "state": "Status",
+      "days": "Expires within",
+      "all": "All",
+      "apply": "Apply",
+      "reset": "Reset",
+      "refresh": "Check again",
+      "checked": "Last checked on {date}",
+      "loading": "Checking permissions…",
+      "offline": "Verification is unavailable. Check again before taking action.",
+      "noMatch": "No matches. Check the original record or adjust the filters.",
+      "noReceived": "Upload, purchase or reference a material to see its source here.",
+      "noIssued": "You can set visibility in material details and approve access in the original task.",
+      "noDeadline": "No end date specified",
+      "endedAt": "Ended on {date}",
+      "subscription": "View original subscription permission",
+      "material": "View material",
+      "more": "Load more",
+      "details": "Scope and source",
+      "number": "Record ID",
+      "revision": "Revision",
+      "reference": "Reference",
+      "basis": "Source",
+      "scope": "Scope",
+      "role": "Used by",
+      "task": "Task ID",
+      "path": "Call path",
+      "call": "Call ID",
+      "original": "For this work only. No onward delegation. Return to the original work to change or withdraw access.",
+      "displayHint": "Visibility affects suggestions only. Task permissions are independent.",
+      "holdingHint": "This source does not prove use. Access is checked at the time of use.",
+      "scopeHint": "Limited to this purpose. Later access is checked again.",
+      "kinds": {
+        "display": "Visibility",
+        "expert": "Expert binding",
+        "frozen": "Frozen binding",
+        "market": "Marketplace submission",
+        "processing": "Processing",
+        "platform": "Platform process",
+        "subscription": "Subscription permission",
+        "run": "Run permission",
+        "method": "Method read",
+        "holding": "Acquisition"
+      },
+      "states": {
+        "active": "Active",
+        "expired": "Expired",
+        "ended": "Ended",
+        "unverified": "Unverified",
+        "scheduled": "Scheduled"
+      },
+      "windows": {
+        "7": "7 days",
+        "30": "30 days",
+        "90": "90 days"
+      },
+      "terms": {
+        "test": "Trial",
+        "delegation": "Task",
+        "session": "Session",
+        "incubation": "Development",
+        "platform": "Platform process",
+        "processing": "Processing",
+        "upload": "My upload",
+        "collect": "Collection",
+        "purchase": "Purchase",
+        "reference": "Reference",
+        "output": "Work output",
+        "convert": "Saved output",
+        "display": "Selected version",
+        "frozen_binding": "Frozen binding",
+        "public": "Public original",
+        "self": "Personal use",
+        "via_expert": "Use through an expert",
+        "sale": "Sale permitted",
+        "content": "Specified content and readings",
+        "format": "Format only",
+        "app": "Application",
+        "operator": "Operator",
+        "machine": "Runner",
+        "system": "System",
+        "text": "Text",
+        "pages": "Pages",
+        "table": "Table",
+        "index": "Index",
+        "parse": "Parse"
+      },
+      "starts": "Effective from {date}",
+      "renditions": "Pinned readings"
     }
   }
 }

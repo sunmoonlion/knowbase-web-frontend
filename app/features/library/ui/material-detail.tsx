@@ -2,6 +2,7 @@
 
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { Link } from '@/i18n/navigation'
 import { DisplayChange } from './display-change'
 import { ReadReceipts } from './read-receipts'
 
@@ -232,6 +233,12 @@ function VersionsSection({
                 </button>
               ) : null}
             </div>
+            <Link
+              className="inline-flex min-h-10 items-center text-sm underline"
+              href={`/consents?material_id=${encodeURIComponent(id)}&version_no=${v.version_no}`}
+            >
+              {t('authorizations')}
+            </Link>
             {displays.isSuccess && (
               <DisplayChange
                 rows={[{ material_id: id, version_no: v.version_no, name: entry.material.name }]}

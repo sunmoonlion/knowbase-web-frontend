@@ -5,7 +5,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ConsentsPanel, LibraryWorkspace, SettingsPanel, UploadPanel } from '@/features/library'
+import {
+  SubscriptionScope,
+  ConsentsPanel,
+  LibraryWorkspace,
+  SettingsPanel,
+  UploadPanel,
+} from '@/features/library'
 import messages from '@/messages/zh-CN.json'
 
 let search = new URLSearchParams()
@@ -195,9 +201,38 @@ describe('ConsentsPanel', () => {
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
-        if (url.endsWith('/platform-consents'))
-          return json(writes.length && mode !== 'changed' ? [] : [item])
-        if (url.endsWith('/subscriptions') || url.endsWith('/platform-withdrawals')) return json([])
+        if (url.includes('/authorizations?'))
+          return json({
+            items:
+              writes.length && mode !== 'changed'
+                ? []
+                : [
+                    {
+                      ...item,
+                      authorization_id: id,
+                      key: 'scope',
+                      kind: 'platform',
+                      purpose: item.kind,
+                      reference: item.ref,
+                      material_id: id,
+                      version_no: 1,
+                      scope: null,
+                      basis: null,
+                      name: 'case',
+                      revision: null,
+                      reader_role: null,
+                      expires_at: null,
+                      ended_at: null,
+                      state: 'active',
+                      method: null,
+                      starts_at: null,
+                      renditions: [],
+                    },
+                  ],
+            checked_at: iso,
+            next_after: null,
+          })
+        if (url.endsWith('/platform-withdrawals')) return json([])
         if (url.endsWith('/case-a/preview'))
           return json(
             writes.length
@@ -257,6 +292,181 @@ describe('ConsentsPanel', () => {
       expect(writes).toHaveLength(1)
     }
     window.history.replaceState(null, '', '/')
+  })
+})
+
+describe('授权清单', () => {
+  const t = messages.library.authorizations
+  const id = crypto.randomUUID()
+  const at = '2026-12-16T02:00:00Z'
+  const row = {
+    key: 'version1',
+    authorization_id: crypto.randomUUID(),
+    material_id: id,
+    name: '演示账表',
+    kind: 'holding',
+    basis: 'purchase',
+    reference: 'order-1',
+    version_no: 1,
+    purpose: 'purchase',
+    scope: 'self',
+    app: null,
+    state: 'active',
+    reader_role: null,
+    created_at: at,
+    expires_at: null,
+    ended_at: null,
+    revision: null,
+    operator_reads: null,
+    method: null,
+    starts_at: null,
+    renditions: [],
+  }
+  it('从本人取得依据按版本续查，翻页只取下一组，异常时不提供原页操作', async () => {
+    search = new URLSearchParams({ view: 'received', material_id: id, version_no: '1' })
+    const urls: string[] = []
+    let fail = false
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        expect(init?.method ?? 'GET').toBe('GET')
+        urls.push(url)
+        if (fail) return json({ code: 'offline' }, 503)
+        if (url.includes('after='))
+          return json({
+            items: [
+              {
+                ...row,
+                key: 'version2',
+                reference: 'order-2',
+                authorization_id: crypto.randomUUID(),
+              },
+            ],
+            checked_at: at,
+            next_after: null,
+          })
+        return json({ items: [row], checked_at: at, next_after: 'version1' })
+      }),
+    )
+    page(<ConsentsPanel csrfToken="test" />)
+    fireEvent.click(await screen.findByRole('button', { name: t.more }))
+    await waitFor(() => expect(screen.getAllByText(t.details)).toHaveLength(2))
+    expect(urls).toHaveLength(2)
+    expect(urls[1]).toContain('after=version1')
+    for (const url of urls) {
+      expect(url).toContain('view=received')
+      expect(url).toContain('material_id=' + id)
+      expect(url).toContain('version_no=1')
+    }
+    expect(screen.queryByText(messages.library.consents.preview)).toBeNull()
+    fail = true
+    fireEvent.click(screen.getByRole('button', { name: t.refresh }))
+    expect(await screen.findByText(t.offline)).toBeVisible()
+    expect(within(screen.getByRole('list')).getAllByText(t.states.unverified)).toHaveLength(2)
+    expect(screen.queryByText(t.material)).toBeNull()
+  })
+  it('清空筛选仍钉住授权号和资料版本，读法按该项回执展开', async () => {
+    search = new URLSearchParams({
+      view: 'issued',
+      authorization_id: row.authorization_id,
+      material_id: id,
+      version_no: '1',
+      state: 'active',
+      search: 'one',
+    })
+    const urls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/platform-withdrawals')) return json([])
+        urls.push(new URL(url, 'https://example.test'))
+        return json({
+          items: [{ ...row, kind: 'run', renditions: [{ kind: 'text', revision: 2 }] }],
+          checked_at: at,
+          next_after: null,
+        })
+      }),
+    )
+    page(<ConsentsPanel csrfToken="test" />)
+    const reset = screen.getByRole('button', { name: t.reset })
+    fireEvent.click(await screen.findByText(t.details))
+    expect(screen.getByText(t.terms.text + ' v2')).toBeVisible()
+    fireEvent.click(reset)
+    await waitFor(() => expect(urls).toHaveLength(2))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    const params = urls[1].searchParams
+    expect(params.get('authorization_id')).toBe(row.authorization_id)
+    expect(params.get('material_id')).toBe(id)
+    expect(params.get('version_no')).toBe('1')
+    expect(params.has('state')).toBe(false)
+    expect(params.has('search')).toBe(false)
+  })
+  it('订阅回原号原修订，旧消息不允许改新版本', async () => {
+    const input = {
+      ...row,
+      kind: 'subscription',
+      purpose: '读报',
+      name: null,
+      basis: null,
+      material_id: null,
+      version_no: null,
+      app: 'knowfeed',
+      reference: 'sub-1',
+      revision: 1,
+    }
+    const network = routes((url) => {
+      if (url.includes('/authorizations?'))
+        return json({ items: [input], checked_at: at, next_after: null })
+      if (url.endsWith('/platform-withdrawals')) return json([])
+      if (url.endsWith('/subscriptions'))
+        return json(
+          [1, 2].map((revision) => ({
+            subscription_id: 'sub-1',
+            revision,
+            by: 'url',
+            purpose: '第' + revision + '期',
+            starts_on: '2026-12-01',
+            ends_on: '2027-01-01',
+            subjects: [],
+            doc_types: [],
+            urls: ['https://example.org'],
+            topic: null,
+            pick_each_round: false,
+            created_at: at,
+          })),
+        )
+    })
+    vi.stubGlobal('fetch', network)
+    const mounted = page(<ConsentsPanel csrfToken="test" />)
+    const a = await screen.findByRole('link', { name: t.subscription })
+    expect(a.getAttribute('href')).toBe('/subscriptions?subscription=sub-1&revision=1')
+    mounted.unmount()
+    search = new URLSearchParams({ subscription: 'sub-1', revision: '1' })
+    page(<SubscriptionScope />)
+    expect(await screen.findByText('第1期')).toBeVisible()
+    expect(screen.queryByText('第2期')).toBeNull()
+    expect(screen.getByText(/已有第 2 次修订/)).toBeVisible()
+    expect(network.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true)
+  })
+  it('资料链接指定本版读取，错误链接不放宽范围', async () => {
+    const urls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        urls.push(url)
+        return json({ items: [], next_before: null })
+      }),
+    )
+    search = new URLSearchParams({ view: 'reads', material_id: id, version_no: '2' })
+    const mounted = page(<ConsentsPanel csrfToken="test" />)
+    await waitFor(() =>
+      expect(urls).toEqual(['/api/web/v1/library/my-reads?material_id=' + id + '&version_no=2']),
+    )
+    mounted.unmount()
+    search.append('material_id', crypto.randomUUID())
+    page(<ConsentsPanel csrfToken="test" />)
+    expect(screen.getByRole('alert')).toHaveTextContent(t.invalid)
+    expect(urls).toHaveLength(1)
   })
 })
 

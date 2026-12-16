@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button'
 import { type ReceiptView, useReads } from '../api/library'
 import { ErrorNote } from './error-note'
 
-export function ReadReceipts(view: ReceiptView) {
+export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
   const t = useTranslations('library.reads')
   const format = useFormatter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(view.expanded ?? false)
   const reads = useReads(view, open)
   const items = reads.data?.pages.flatMap((page) => page.items)
   return (
