@@ -173,6 +173,39 @@ export const platformConsentSchema = z.object({
   ),
 })
 
+const affectedGrantSchema = z.object({
+  grant_id: z.string().uuid(),
+  revision: z.number().int().positive(),
+  executor_app: z.string(),
+  ref: z.string(),
+  reader_role: z.string(),
+  expires_at: isoDateTime,
+})
+
+export const platformPreviewSchema = platformConsentSchema
+  .pick({ app: true, kind: true, ref: true })
+  .extend({
+    revision: z.string().uuid(),
+    preview_id: z.string().uuid(),
+    items: z.array(
+      z.object({ material_id: z.string().uuid(), version_no: z.number().int().positive() }),
+    ),
+    stop: z.array(affectedGrantSchema),
+    independent: z.array(affectedGrantSchema),
+    released: z.number().int().nonnegative(),
+    in_flight: z.number().int().nonnegative(),
+  })
+
+export const platformReceiptSchema = z.object({
+  operation_id: z.string().uuid(),
+  preview: platformPreviewSchema,
+  effective_at: isoDateTime,
+  synced_at: isoDateTime.nullable(),
+})
+
+export type PlatformPreview = z.infer<typeof platformPreviewSchema>
+export type PlatformReceipt = z.infer<typeof platformReceiptSchema>
+
 export const subscriptionSchema = z.object({
   subscription_id: z.string(),
   revision: z.number().int(),

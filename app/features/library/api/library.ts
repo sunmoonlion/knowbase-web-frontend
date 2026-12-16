@@ -12,6 +12,10 @@ import {
   historyEntrySchema,
   impactSchema,
   platformConsentSchema,
+  platformPreviewSchema,
+  platformReceiptSchema,
+  type PlatformConsent,
+  type PlatformPreview,
   readPageSchema,
   recognitionSchema,
   renditionSchema,
@@ -188,6 +192,68 @@ export function usePlatformConsents() {
   })
 }
 
+const platformPath = ({ app, kind, ref }: Pick<PlatformConsent, 'app' | 'kind' | 'ref'>) =>
+  `${BASE}/platform-consents/${seg(app)}/${seg(kind)}/${seg(ref)}`
+
+export function usePlatformDecisions(csrfToken: string) {
+  const refresh = useRefresh()
+  const pending = useQuery({
+    queryKey: [...keys.all, 'platform-withdrawals'],
+    queryFn: () => get(platformReceiptSchema.array(), `${BASE}/platform-withdrawals`),
+  })
+  const preview = useMutation({
+    mutationFn: async (c: PlatformConsent) => {
+      const current = await get(platformPreviewSchema, platformPath(c) + '/preview')
+      if (platformPath(current) !== platformPath(c)) throw new LibraryContractError()
+      return current
+    },
+  })
+  const withdraw = useMutation({
+    retry: false,
+    mutationFn: async ({
+      current,
+      operationId,
+    }: {
+      current: PlatformPreview
+      operationId: string
+    }) => {
+      const receipt = parse(
+        platformReceiptSchema,
+        await requestJson<unknown>(platformPath(current) + '/withdraw', {
+          method: 'POST',
+          csrfToken,
+          body: {
+            operation_id: operationId,
+            revision: current.revision,
+            preview_id: current.preview_id,
+          },
+        }),
+      )
+      if (
+        receipt.operation_id !== operationId ||
+        receipt.preview.preview_id !== current.preview_id ||
+        receipt.preview.revision !== current.revision ||
+        platformPath(receipt.preview) !== platformPath(current)
+      )
+        throw new LibraryContractError()
+      return receipt
+    },
+    onSuccess: refresh,
+  })
+  const lookup = useMutation({
+    mutationFn: async (operationId: string) => {
+      const [first] = await get(
+        platformReceiptSchema.array().length(1),
+        `${BASE}/platform-withdrawals?operation_id=${seg(operationId)}`,
+      )
+      if (!first || first.operation_id !== operationId) throw new LibraryContractError()
+      return first
+    },
+    onSuccess: refresh,
+  })
+  return { pending, preview, withdraw, lookup }
+}
+
 export function useSubscriptions() {
   return useQuery({
     queryKey: [...keys.all, 'subscriptions'],
@@ -323,11 +389,6 @@ export function useLibraryActions(csrfToken: string) {
       send(accountSchema, `${BASE}/account`, 'PUT', { default_display: defaultDisplay }),
     onSuccess: refresh,
   })
-  const withdrawPlatform = useMutation({
-    mutationFn: ({ app, kind, ref }: { app: string; kind: string; ref: string }) =>
-      send(null, `${BASE}/platform-consents/${seg(app)}/${seg(kind)}/${seg(ref)}`, 'DELETE'),
-    onSuccess: refresh,
-  })
   const unsubscribe = useMutation({
     mutationFn: ({ id, revision }: { id: string; revision: number }) =>
       send(null, `${BASE}/subscriptions/${seg(id)}/revisions/${revision}`, 'DELETE'),
@@ -343,7 +404,6 @@ export function useLibraryActions(csrfToken: string) {
     convert,
     process,
     acknowledge,
-    withdrawPlatform,
     unsubscribe,
   }
 }

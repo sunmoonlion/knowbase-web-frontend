@@ -112,7 +112,7 @@
     },
     "consents": {
       "title": "给平台的授权",
-      "lead": "我给平台过程留下的授权、在 knowfeed 建订阅时的范围同意。每条都能撤，撤了立即停。"
+      "lead": "核对平台过程的授权和实际读取，查看撤回影响及同步进度。"
     },
     "settings": {
       "title": "设置",
@@ -211,7 +211,10 @@
       "topics_invalid": "事项不在词表里。",
       "subscription_not_found": "这条订阅已经撤了。",
       "contract_invalid": "后端回来的内容对不上，请刷新。",
-      "request_failed": "没连上，请重试。"
+      "request_failed": "没连上，请重试。",
+      "preview_changed": "资料或依赖已变化，本次未撤回。请重新查看影响。",
+      "decision_conflict": "已有决定或操作号冲突，请重查原操作。",
+      "platform_consent_not_found": "当前授权不可用，请核对原过程。"
     },
     "categories": {
       "uploaded": "我上传的",
@@ -406,8 +409,7 @@
         "review": "交付审核",
         "rerun": "自助重跑"
       },
-      "withdraw": "撤回",
-      "withdrawConfirm": "撤回后这次过程立即读不到这些资料。确定？",
+      "withdraw": "确认撤回",
       "since": "{date} 起",
       "until": "到 {date}",
       "untilProcess": "到过程结束",
@@ -423,7 +425,25 @@
         "description": "按描述订",
         "url": "按网址订",
         "topic": "按主题订"
-      }
+      },
+      "preview": "查看撤回影响",
+      "impact": "本次撤回范围",
+      "cancel": "暂不撤回",
+      "processOnly": "仅本次过程授权",
+      "stop": "将停止的运行授权（{count}）",
+      "independent": "同版资料的其他授权（{count}），本次不撤回",
+      "access": "本过程已交付 {sent} 次读取，另有 {pending} 次读取待核实。",
+      "withdrawHint": "撤回后立即停止新的读取。已经交付的内容无法收回，在途结果请查原工作。工坊确认后会更新同步状态。",
+      "unverified": "正在核实操作 {operation}。结果未确认前，请查回原操作。",
+      "pendingSync": "已生效，部分工作待同步",
+      "synced": "撤回已生效，工坊已确认",
+      "check": "查回原操作",
+      "effect": "{at} 生效，已停止 {count} 条运行授权。",
+      "operation": "操作号 {operation}",
+      "lookupFailed": "尚未查到本人的回执。请保留操作号，返回列表不会重发撤回。",
+      "backToList": "返回授权列表",
+      "changed": "上次预览后有变化。以下是当时的记录，请与下方现状对照。",
+      "current": "现在的影响"
     },
     "settings": {
       "defaultDisplay": "新数据默认展示给我的全部应用",

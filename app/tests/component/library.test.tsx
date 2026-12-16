@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { LibraryWorkspace, SettingsPanel, UploadPanel } from '@/features/library'
+import { ConsentsPanel, LibraryWorkspace, SettingsPanel, UploadPanel } from '@/features/library'
 import messages from '@/messages/zh-CN.json'
 
 let search = new URLSearchParams()
@@ -152,6 +152,113 @@ afterEach(() => {
   push.mockReset()
   replace.mockReset()
   leave.mockReset()
+})
+
+describe('ConsentsPanel', () => {
+  it.each(['lost', 'changed', 'confirmed'])('预览、取消和撤回后只查原操作 %s', async (mode) => {
+    const t = messages.library.consents
+    const id = crypto.randomUUID()
+    const iso = '2026-12-16T03:00:00Z'
+    const grant = {
+      grant_id: crypto.randomUUID(),
+      executor_app: 'knowlab',
+      revision: 1,
+      ref: 'review-1',
+      expires_at: iso,
+      reader_role: 'operator',
+    }
+    const item = {
+      app: 'knowlab',
+      kind: 'review',
+      ref: 'case-a',
+      items: [{ material_id: id, version_no: 1 }],
+      created_at: iso,
+      until: iso,
+      operator_reads: 1,
+    }
+    const preview = {
+      ...item,
+      revision: crypto.randomUUID(),
+      preview_id: crypto.randomUUID(),
+      stop: [grant],
+      independent: [{ ...grant, grant_id: crypto.randomUUID(), ref: 'other-2' }],
+      released: 1,
+      in_flight: 2,
+    }
+    const writes: Record<string, string>[] = []
+    const lookups: string[] = []
+    const receipt = () => ({
+      operation_id: writes[0].operation_id,
+      preview,
+      effective_at: iso,
+      synced_at: null,
+    })
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.endsWith('/platform-consents'))
+          return json(writes.length && mode !== 'changed' ? [] : [item])
+        if (url.endsWith('/subscriptions') || url.endsWith('/platform-withdrawals')) return json([])
+        if (url.endsWith('/case-a/preview'))
+          return json(
+            writes.length
+              ? {
+                  ...preview,
+                  preview_id: crypto.randomUUID(),
+                  stop: [{ ...grant, ref: 'new-dependency', grant_id: crypto.randomUUID() }],
+                }
+              : preview,
+          )
+        if (url.endsWith('/case-a/withdraw')) {
+          expect(init?.method).toBe('POST')
+          writes.push(JSON.parse(String(init?.body)))
+          if (mode === 'lost') throw new Error('response lost')
+          if (mode === 'changed') return json({ code: 'preview_changed' }, 409)
+          return json(receipt())
+        }
+        if (url.includes('/platform-withdrawals?')) {
+          lookups.push(url)
+          return json([{ ...receipt(), synced_at: iso }])
+        }
+      }),
+    )
+    page(<ConsentsPanel csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('button', { name: t.preview }))
+    expect(await screen.findByText(/review-1/)).toBeDefined()
+    expect(screen.getByText(/other-2/)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: t.cancel }))
+    expect(writes).toEqual([])
+    fireEvent.click(await screen.findByRole('button', { name: t.preview }))
+    const button = await screen.findByRole('button', { name: t.withdraw })
+    fireEvent.click(button)
+    fireEvent.click(button)
+    await waitFor(() => expect(writes).toHaveLength(1))
+    expect(writes[0]).toEqual({
+      operation_id: expect.any(String),
+      revision: preview.revision,
+      preview_id: preview.preview_id,
+    })
+    if (mode === 'changed') {
+      expect(await screen.findByText(messages.library.errors.preview_changed)).toBeDefined()
+      expect(screen.queryByRole('button', { name: t.withdraw })).toBeNull()
+      expect(lookups).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: t.preview }))
+      expect(await screen.findByText(t.changed)).toBeDefined()
+      expect(screen.getByText(/new-dependency/)).toBeDefined()
+      expect(screen.getByText(/review-1/)).toBeDefined()
+      expect(writes).toHaveLength(1)
+    } else {
+      if (mode === 'confirmed') {
+        expect(await screen.findByText(t.pendingSync)).toBeDefined()
+        fireEvent.click(screen.getByRole('button', { name: t.check }))
+      }
+      expect(await screen.findByText(t.synced)).toBeDefined()
+      expect(lookups).toHaveLength(1)
+      expect(lookups[0]).toContain('operation_id=' + writes[0].operation_id)
+      expect(writes).toHaveLength(1)
+    }
+    window.history.replaceState(null, '', '/')
+  })
 })
 
 describe('LibraryWorkspace', () => {

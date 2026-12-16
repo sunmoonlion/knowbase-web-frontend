@@ -112,7 +112,7 @@
     },
     "consents": {
       "title": "Platform consents",
-      "lead": "Consents I gave to platform processes and the scope consents of my knowfeed subscriptions. Each can be withdrawn and stops at once."
+      "lead": "Review process consent, actual reads, withdrawal impact and synchronization."
     },
     "settings": {
       "title": "Settings",
@@ -211,7 +211,10 @@
       "topics_invalid": "A topic is not in the vocabulary.",
       "subscription_not_found": "This subscription is already withdrawn.",
       "contract_invalid": "The server answer did not match; please refresh.",
-      "request_failed": "Could not reach the server; please retry."
+      "request_failed": "Could not reach the server; please retry.",
+      "preview_changed": "Materials or dependencies changed. Review the impact again before withdrawing.",
+      "decision_conflict": "A decision or operation already exists. Check the original operation.",
+      "platform_consent_not_found": "Consent unavailable. Check the original process."
     },
     "categories": {
       "uploaded": "Uploaded",
@@ -406,8 +409,7 @@
         "review": "Delivery review",
         "rerun": "Rerun"
       },
-      "withdraw": "Withdraw",
-      "withdrawConfirm": "After withdrawing, this process can no longer read the material. Continue?",
+      "withdraw": "Confirm withdrawal",
       "since": "since {date}",
       "until": "until {date}",
       "untilProcess": "until the process ends",
@@ -423,7 +425,25 @@
         "description": "By description",
         "url": "By URL",
         "topic": "By topic"
-      }
+      },
+      "preview": "Review withdrawal",
+      "impact": "Withdrawal scope",
+      "cancel": "Keep consent",
+      "processOnly": "Process consent only",
+      "stop": "Run grants to stop ({count})",
+      "independent": "Other grants for the same versions that stay unchanged ({count})",
+      "access": "This process has {sent} completed reads and {pending} reads awaiting verification.",
+      "withdrawHint": "New reads stop immediately. Data already delivered cannot be recalled. Check the original work for pending results. Sync status updates after KnowLab confirms.",
+      "unverified": "The result for operation {operation} is unconfirmed. Check the original operation.",
+      "pendingSync": "In effect, awaiting sync",
+      "synced": "In effect and confirmed by KnowLab",
+      "check": "Check original operation",
+      "effect": "Effective {at}. Run grants stopped: {count}.",
+      "operation": "Operation {operation}",
+      "lookupFailed": "No receipt verified. Keep the operation ID. Returning will not resubmit the withdrawal.",
+      "backToList": "Back to consents",
+      "changed": "The impact changed. Compare the previous records here with the current scope below.",
+      "current": "Current impact"
     },
     "settings": {
       "defaultDisplay": "Show new data to all my applications by default",
