@@ -16,7 +16,18 @@ const card = z.strictObject({
 const receipt = z.strictObject({ ref: z.uuid(), expires: z.number().int() })
 const sections = ['profile', 'account', 'inbox', 'hall'] as const
 type Section = (typeof sections)[number]
-const allowed = ['category', 'material']
+const allowed = [
+  'authorization_id',
+  'category',
+  'days',
+  'kind',
+  'material',
+  'material_id',
+  'state',
+  'version_no',
+  'view',
+  'withdrawal',
+]
 
 function position(app: string, locale: string) {
   const here = new URL(window.location.href)

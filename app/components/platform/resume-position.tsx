@@ -5,7 +5,18 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { requestJson } from '@/lib/common/api-client'
 
-const allowed = ['category', 'material']
+const allowed = [
+  'authorization_id',
+  'category',
+  'days',
+  'kind',
+  'material',
+  'material_id',
+  'state',
+  'version_no',
+  'view',
+  'withdrawal',
+]
 const locationSchema = z.strictObject({
   page: z.string().regex(/^[a-zA-Z0-9-]+(?:\/[a-zA-Z0-9-]+)*$/),
   locale: z.enum(['en', 'zh-CN']),
