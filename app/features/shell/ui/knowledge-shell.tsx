@@ -12,6 +12,7 @@ const NAV = [
   { href: '/library', key: 'library' },
   { href: '/upload', key: 'upload' },
   { href: '/consents', key: 'consents' },
+  { href: '/subscriptions', key: 'subscriptions' },
   { href: '/settings', key: 'settings' },
 ] as const
 
@@ -34,7 +35,10 @@ export function KnowledgeShell({
     >
       <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <span className="mr-3 text-sm font-semibold">{t('brand')}</span>
-        <nav aria-label={t('navigation')} className="order-last flex w-full flex-wrap gap-1 text-sm md:order-none md:w-auto">
+        <nav
+          aria-label={t('navigation')}
+          className="order-last flex w-full flex-wrap gap-1 text-sm md:order-none md:w-auto"
+        >
           {NAV.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
             return (
@@ -42,7 +46,7 @@ export function KnowledgeShell({
                 key={item.key}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`rounded-md px-2 py-1 ${active ? 'bg-muted font-medium' : ''}`}
+                className={`inline-flex min-h-11 items-center rounded-md px-2 py-1 ${active ? 'bg-muted font-medium' : ''}`}
               >
                 {t(`nav.${item.key}`)}
               </Link>

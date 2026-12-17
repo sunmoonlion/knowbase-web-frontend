@@ -1,4 +1,60 @@
 {
+  "subscriptions": {
+    "title": "我的订阅",
+    "views": {
+      "active": "当前有效",
+      "expiring": "14 天内到期",
+      "attention": "待核",
+      "history": "历史"
+    },
+    "loading": "正在核对本人订阅…",
+    "refresh": "重新核对",
+    "first": "回到首页重查",
+    "next": "下一页",
+    "changed": "原记录已变更，请回列表重新核对。",
+    "missing": "未找到对应修订，请回列表核对。",
+    "down": "暂时无法核实",
+    "empty": "当前范围内暂无订阅记录。",
+    "version": "第 {number} 版",
+    "expires": "截止至 {time}",
+    "inspect": "查看原记录",
+    "apps": {
+      "knowbench": "工作台",
+      "knowfeed": "数据供给"
+    },
+    "states": {
+      "active": "有效",
+      "scheduled": "待生效",
+      "paused": "已暂停",
+      "expired": "已到期",
+      "cancelled": "已取消",
+      "disabled": "已停用",
+      "permission": "交付许可待核",
+      "unverified": "暂时无法核实交付许可",
+      "awaiting_output": "等待确认交付方式",
+      "problem": "需回项目核对",
+      "archived": "已归档"
+    },
+    "kind": {
+      "description": "按对象和资料类型",
+      "topic": "按主题",
+      "url": "按网址",
+      "project": "周期委托"
+    },
+    "interval": "每 {hours} 小时",
+    "window": "下一窗口 {time}",
+    "noWindow": "暂无可核实的下一窗口",
+    "latest": "最近一轮 {result}",
+    "noRound": "暂无可核实的轮次",
+    "results": {
+      "in_progress": "进行中",
+      "finished": "已结束",
+      "limited": "达到上限",
+      "pending": "待核",
+      "stopped": "已停止"
+    },
+    "list": "返回订阅列表"
+  },
   "meta": {
     "title": "knowbase",
     "description": "我的数据：上传、描述、展示给我的应用。",
@@ -98,6 +154,7 @@
       "library": "我的数据",
       "upload": "上传",
       "consents": "我的授权",
+      "subscriptions": "我的订阅",
       "settings": "设置"
     }
   },

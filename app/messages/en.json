@@ -1,4 +1,60 @@
 {
+  "subscriptions": {
+    "title": "My subscriptions",
+    "views": {
+      "active": "Active",
+      "expiring": "Expires within 14 days",
+      "attention": "Needs attention",
+      "history": "History"
+    },
+    "loading": "Checking your subscriptions…",
+    "refresh": "Check again",
+    "first": "Check from first page",
+    "next": "Next page",
+    "changed": "The record has changed. Check the list again.",
+    "missing": "Revision unavailable. Check the list again.",
+    "down": "Temporarily unavailable",
+    "empty": "No subscriptions in this view.",
+    "version": "Revision {number}",
+    "expires": "Ends {time}",
+    "inspect": "View original",
+    "apps": {
+      "knowbench": "Workbench",
+      "knowfeed": "Data supply"
+    },
+    "states": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "paused": "Paused",
+      "expired": "Expired",
+      "cancelled": "Cancelled",
+      "disabled": "Disabled",
+      "permission": "Delivery permission needs review",
+      "unverified": "Delivery permission unavailable",
+      "awaiting_output": "Output confirmation pending",
+      "problem": "Check the project",
+      "archived": "Archived"
+    },
+    "kind": {
+      "description": "By subject and document type",
+      "topic": "By topic",
+      "url": "By URL",
+      "project": "Recurring work"
+    },
+    "interval": "Every {hours} h",
+    "window": "Next window {time}",
+    "noWindow": "No confirmed next window",
+    "latest": "Latest round {result}",
+    "noRound": "No confirmed round",
+    "results": {
+      "in_progress": "In progress",
+      "finished": "Finished",
+      "limited": "Limit reached",
+      "pending": "Pending",
+      "stopped": "Stopped"
+    },
+    "list": "Back to subscriptions"
+  },
   "meta": {
     "title": "knowbase",
     "description": "My data: upload, describe and show it to my applications.",
@@ -98,6 +154,7 @@
       "library": "My data",
       "upload": "Upload",
       "consents": "Permissions",
+      "subscriptions": "My subscriptions",
       "settings": "Settings"
     }
   },

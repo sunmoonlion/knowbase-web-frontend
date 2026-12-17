@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 
-import { SubscriptionScope } from '@/features/library'
+import { SubscriptionOrders } from '@/features/library'
 import { KnowledgeShell } from '@/features/shell'
 import { requireBrowserSession } from '@/lib/server/auth-session'
 
@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('library.consents')
-  return { title: t('subscriptionTitle'), robots: { index: false, follow: false } }
+  const t = await getTranslations('subscriptions')
+  return { title: t('title'), robots: { index: false, follow: false } }
 }
 
 export default async function Page({
@@ -36,7 +36,7 @@ export default async function Page({
     <KnowledgeShell csrfToken={session.csrf_token} locale={locale}>
       <div className="mx-auto w-full max-w-3xl px-6 py-8">
         <Suspense>
-          <SubscriptionScope />
+          <SubscriptionOrders owner={session.user.actor_id} locale={locale} />
         </Suspense>
       </div>
     </KnowledgeShell>

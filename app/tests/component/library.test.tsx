@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   SubscriptionScope,
+  SubscriptionOrders,
   ConsentsPanel,
   LibraryWorkspace,
   SettingsPanel,
@@ -447,6 +448,47 @@ describe('授权清单', () => {
     expect(screen.queryByText('第2期')).toBeNull()
     expect(screen.getByText(/已有第 2 次修订/)).toBeVisible()
     expect(network.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true)
+  })
+  it('查订阅原单不显示其他人或其他修订，许可仍单独核对', async () => {
+    const order = {
+      item_id: id,
+      version: 2,
+      kind: 'topic',
+      state: 'active',
+      name: '本人的原订阅',
+      next_at: at,
+      interval_hours: 12,
+      latest_at: null,
+      latest: null,
+      expires_at: null,
+    }
+    const owner = crypto.randomUUID()
+    let actor = owner
+    const network = vi.fn(async (url: string) =>
+      url.endsWith('/subscriptions')
+        ? json([])
+        : json({ actor_id: actor, items: [order], following: null }),
+    )
+    vi.stubGlobal('fetch', network)
+    const mount = () => page(<SubscriptionOrders owner={owner} locale="zh-CN" />)
+    search = new URLSearchParams({ subscription: id, revision: '1' })
+    let view = mount()
+    expect(await screen.findByText('暂时无法核实')).toBeVisible()
+    expect(screen.queryByText(/本人的原订阅/)).toBeNull()
+    view.unmount()
+    search.set('revision', '2')
+    actor = crypto.randomUUID()
+    view = mount()
+    expect(await screen.findByText('暂时无法核实')).toBeVisible()
+    expect(screen.queryByText(/本人的原订阅/)).toBeNull()
+    view.unmount()
+    actor = owner
+    mount()
+    expect(await screen.findByText(/本人的原订阅/)).toBeVisible()
+    expect(network).toHaveBeenCalledWith(
+      '/api/web/v1/library/subscription-orders/' + id + '?revision=2',
+      expect.objectContaining({ method: 'GET' }),
+    )
   })
   it('资料链接指定本版读取，错误链接不放宽范围', async () => {
     const urls: string[] = []
