@@ -6,6 +6,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  SupplyResult,
   SubscriptionScope,
   SubscriptionOrders,
   ConsentsPanel,
@@ -954,5 +955,71 @@ describe('UploadPanel', () => {
     await waitFor(() =>
       expect(leave).toHaveBeenCalledWith('https://knowbench.example/back?ref=t%3A9'),
     )
+  })
+})
+
+describe('供给提醒', () => {
+  const actor_id = crypto.randomUUID()
+  const event = crypto.randomUUID()
+  const now = '2026-12-17T14:40:00Z'
+  const result = {
+    source: 'subscription',
+    subject: crypto.randomUUID(),
+    window: crypto.randomUUID(),
+    event,
+    version: 4,
+    edition: 2,
+    subscription: 'active',
+    checked: now,
+    finished: now,
+    found: 2,
+    limited: 1,
+    demand: crypto.randomUUID(),
+    status: 'ready',
+    total: 1,
+    ready: 1,
+    state: 'queued',
+  }
+  it('提醒待核可看原单，换号后收起旧内容', async () => {
+    let actor = actor_id
+    const network = vi.fn(async () => json({ actor_id: actor, result }))
+    vi.stubGlobal('fetch', network)
+    page(<SupplyResult owner={actor_id} event={event} />)
+    await screen.findByText(result.demand)
+    expect(screen.getByText(messages.supply.queued)).toBeVisible()
+    expect(screen.getByText(messages.supply.ready)).toBeVisible()
+    expect(screen.getByText(messages.supply.open)).toHaveAttribute(
+      'href',
+      '/subscriptions?subscription=' + result.subject + '&revision=2',
+    )
+    actor = crypto.randomUUID()
+    fireEvent.click(screen.getByText(messages.supply.refresh))
+    await screen.findByText(messages.supply.unverified)
+    expect(screen.queryByText(result.demand)).toBeNull()
+    expect(network).toHaveBeenCalledTimes(2)
+    expect(network).toHaveBeenCalledWith(
+      '/api/web/v1/library/supply-results/' + event,
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
+  it('缺少轮次或事件不符均不显示，未核旧版不跳到最新订阅', async () => {
+    for (const patch of [
+      { window: null },
+      { event: crypto.randomUUID() },
+      { edition: null, state: 'history' },
+    ]) {
+      vi.stubGlobal('fetch', async () => json({ actor_id, result: { ...result, ...patch } }))
+      const view = page(<SupplyResult owner={actor_id} event={event} />)
+      await screen.findByText(patch.state ? messages.supply.noEdition : messages.supply.unverified)
+      expect(screen.queryByText(messages.supply.open)).toBeNull()
+      view.unmount()
+    }
+  })
+  it('含额外指令的链接不发起查询', async () => {
+    const network = vi.fn()
+    vi.stubGlobal('fetch', network)
+    page(<SupplyResult owner={actor_id} />)
+    await screen.findByText(messages.supply.gone)
+    expect(network).not.toHaveBeenCalled()
   })
 })
