@@ -19,7 +19,7 @@ test('public route is rendered and indexable', async ({ page }) => {
   expect(response?.status()).toBe(200)
   await expect(
     page.getByRole('heading', {
-      name: 'A dependable foundation for product web applications',
+      name: 'All my data, in one place',
     }),
   ).toBeVisible()
   await expect(page.locator('[data-route-class="public-content"]')).toBeVisible()
@@ -36,7 +36,7 @@ test('anonymous workspace request is redirected by the SSR authorization boundar
   )
   await page.goto('/en/dashboard')
 
-  await expect(page).toHaveURL(/\/api\/auth\/web\/login\?return_to=%2Fen%2Fdashboard$/)
+  await expect(page).toHaveURL(/\/api\/auth\/web\/login\?return_to=%2Fen%2Flibrary$/)
   await expect(page.getByText('SSO authorization started')).toBeVisible()
   await expect(page.locator('[data-route-class="login"]')).toHaveCount(0)
 })
@@ -60,45 +60,33 @@ test('workspace route renders only after the paired backend validates its opaque
   expect(response?.status()).toBe(200)
   expect(response?.headers()['cache-control']).toContain('no-store')
   await expect(page.locator('[data-route-class="authenticated-workspace"]')).toBeVisible()
-  await expect(page.getByText('Signed in as Paired E2E User')).toBeVisible()
+  await expect(page).toHaveURL(/\/en\/library$/)
+  await expect(page.getByRole('heading', { name: 'My data', exact: true })).toBeVisible()
+  const menu = page.getByRole('button', { name: 'Account menu' })
+  await expect(menu).toHaveAccessibleDescription('1 unread reminder')
+  await expect(page.getByRole('button', { name: 'Preferences unavailable. Retry' })).toBeVisible()
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await menu.tap()
+  else await menu.click()
+  await expect(page.getByRole('dialog')).toContainText('Paired E2E User')
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
 })
 
-test('paired unified Backend contract streams, cites, reconciles and accepts HITL', async ({
-  context,
-  page,
-  request,
-}) => {
-  await context.addCookies([
-    {
-      name: 'sunmoonai_knowbase_web_sid',
-      value: 'e2e-session',
-      domain: '127.0.0.1',
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-    },
-  ])
-  await page.goto('/en/dashboard')
-
-  await expect(page.getByText('A streamed FastAPI response fragment.')).toBeVisible()
-  const source = page.getByRole('link', { name: 'FastAPI authorized reference' })
-  await expect(source).toBeVisible()
-  await expect(page.getByTestId('run-status')).toHaveText('Waiting for input')
-
-  const sourceHref = await source.getAttribute('href')
-  if (!sourceHref) throw new Error('citation source href is missing')
-  const anonymousSource = await request.get(sourceHref, { maxRedirects: 0 })
-  expect(anonymousSource.status()).toBe(401)
-  const sourceResponse = await request.get(sourceHref, {
-    headers: { Cookie: 'sunmoonai_knowbase_web_sid=e2e-session' },
-    maxRedirects: 0,
-  })
-  expect(sourceResponse.status()).toBe(302)
-  expect(sourceResponse.headers().location).toContain('/api/web/v1/reference/sources/')
-
-  await page.getByRole('button', { name: 'Confirm and continue' }).click()
-  await expect(page.getByTestId('run-status')).toHaveText('Succeeded')
+test('removed sample runs and intermediate links have no handler', async ({ request }) => {
+  const id = '00000000-0000-5000-8000-000000000001'
+  for (const route of [
+    'runs/' + id,
+    'runs/' + id + '/events',
+    'runs/' + id + '/actions',
+    'reference/sources/' + id,
+    'retrieved-sources/' + id,
+  ]) {
+    const result = await request.fetch('/api/web/v1/' + route, {
+      method: route.endsWith('actions') ? 'POST' : 'GET',
+      headers: { cookie: 'sunmoonai_knowbase_web_sid=e2e-session' },
+      maxRedirects: 0,
+    })
+    expect(result.status()).toBe(404)
+  }
 })
 
 test('unknown route renders a not-found boundary', async ({ page }) => {

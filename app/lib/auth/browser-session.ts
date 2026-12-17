@@ -15,7 +15,6 @@ type LoadBrowserSessionInput = {
   backendUrl: string
   cookieHeader: string
   correlationId: string
-  expectedApp: 'tpl' | 'knowfeed' | 'knowbase' | 'research'
   fetchImpl?: typeof fetch
 }
 
@@ -23,7 +22,6 @@ export async function loadBrowserSession({
   backendUrl,
   cookieHeader,
   correlationId,
-  expectedApp,
   fetchImpl = fetch,
 }: LoadBrowserSessionInput): Promise<BrowserSession | null> {
   let response: Response
@@ -55,7 +53,7 @@ export async function loadBrowserSession({
     throw new WebBackendError('contract_invalid', { cause: error })
   }
   const parsed = browserSessionSchema.safeParse(payload)
-  if (!parsed.success || parsed.data.user.app !== expectedApp) {
+  if (!parsed.success) {
     throw new WebBackendError('contract_invalid', {
       cause: parsed.success ? undefined : parsed.error,
     })

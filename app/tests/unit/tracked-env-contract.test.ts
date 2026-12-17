@@ -10,6 +10,7 @@ describe('tracked runtime environment contract', () => {
     it(`${name} uses the canonical Backend variable`, () => {
       const content = readFileSync(resolve(process.cwd(), name), 'utf8')
 
+      expect(content).toMatch(/^AUTH_APP=knowbase$/m)
       expect(content).toMatch(/^BACKEND_INTERNAL_URL=/m)
       expect(content).not.toMatch(/^(?:ADMIN|WEB)_BACKEND_INTERNAL_URL=/m)
     })

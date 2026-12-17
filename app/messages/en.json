@@ -115,37 +115,6 @@
     "dashboard": "Dashboard",
     "settings": "Settings"
   },
-  "interaction": {
-    "loading": "Loading the reference run...",
-    "loadFailed": "The live workspace could not be loaded",
-    "loadFailedHint": "The paired backend failed or returned an incompatible contract.",
-    "referenceLabel": "Contract reference",
-    "answer": "Answer timeline",
-    "answerPending": "Waiting for streamed output...",
-    "citations": "Citations",
-    "citationsPending": "No verified citations yet.",
-    "citationFallback": "Source {index}",
-    "confirmAction": "Confirm and continue",
-    "submitting": "Submitting...",
-    "actionFailed": "The action was not accepted. Reconcile and try again.",
-    "responseLabel": "Response",
-    "responsePlaceholder": "Enter the requested response",
-    "status": {
-      "queued": "Queued",
-      "running": "Running",
-      "waiting_for_input": "Waiting for input",
-      "succeeded": "Succeeded",
-      "failed": "Failed",
-      "cancelled": "Cancelled"
-    },
-    "stream": {
-      "connecting": "Connecting",
-      "open": "Live",
-      "reconciling": "Reconciling",
-      "offline": "Reconnecting",
-      "closed": "Complete"
-    }
-  },
   "Dashboard": {},
   "shell": {
     "brand": "knowbase",

@@ -51,10 +51,9 @@ Ingress 或受控 Node server 对外提供服务。发布前必须同时记录�
   契约错误 fail closed。浏览器 logout 只使用同源 POST+CSRF，不保存第二份 auth 状态。
 - B2 通过只证明身份内核、DAL/DTO 和受控配对 fixture；真实 Casdoor、双 Pod、滚动与
   回滚资格仍由 B4 验收。
-- B3 增加实现无关的 Run snapshot、typed query、SSE cursor/去重/断档对账、HITL action、
-  browser-safe Citation 和稳定 error adapter。参考 UI 仅在
-  `REFERENCE_UI_ENABLED=true` 时启用；生产默认关闭，fixture 不代表真实 Run 成功。
-- BFF、session/cookie、SSE cursor/reconcile、Citation DTO 和缓存归属以
+- 登录后从个人菜单核对本人未读提醒。消息中心沿原页面引用返回。知识库通过
+  `/api/web/v1/citations/{evidence_id}/source` 按当前用户和资料可见范围读取引用。
+- BFF、session/cookie、Citation DTO 和缓存归属以
   ADR-001/002/004/005/014 为准，不在模板中伪造业务成功。
 - 迁移到 Info、Knowledge、Research 时必须原地替换现有仓库，保留领域页面并按
   迁移前 tag、候选镜像 digest、隔离部署和回滚证据串行执行。

@@ -30,15 +30,19 @@ describe('client environment', () => {
 })
 
 describe('server environment', () => {
-  it('uses the template identity by default outside production', () => {
+  it('uses the library identity by default outside production', () => {
     expect(parseServerEnv({ NODE_ENV: 'development' }).AUTH_APP).toBe('knowbase')
+  })
+
+  it.each(['knowfeed', 'tpl', 'research'])('rejects a different application %s', (app) => {
+    expect(() => parseServerEnv({ NODE_ENV: 'development', AUTH_APP: app })).toThrow()
   })
 
   it('fails closed when production runtime values are missing', () => {
     expect(() =>
       parseServerEnv({
         NODE_ENV: 'production',
-        AUTH_APP: 'knowfeed',
+        AUTH_APP: 'knowbase',
       }),
     ).toThrow(/required at production runtime/)
   })
@@ -66,7 +70,7 @@ describe('server environment', () => {
       parseServerEnv({
         NODE_ENV: 'production',
         DEPLOYMENT_ENV: 'test',
-        AUTH_APP: 'knowfeed',
+        AUTH_APP: 'knowbase',
         APP_ORIGIN: `http://${host}:3008`,
         BACKEND_INTERNAL_URL: 'http://127.0.0.1:18080',
         DEPLOYMENT_ID: 'arch-v2-r2-web-e2e',
@@ -82,7 +86,7 @@ describe('server environment', () => {
       parseServerEnv({
         NODE_ENV: 'production',
         DEPLOYMENT_ENV: 'test',
-        AUTH_APP: 'knowfeed',
+        AUTH_APP: 'knowbase',
         APP_ORIGIN: 'http://web.example.test',
         BACKEND_INTERNAL_URL: 'http://127.0.0.1:18080',
         DEPLOYMENT_ID: 'arch-v2-r2-web-e2e',
@@ -95,7 +99,7 @@ describe('server environment', () => {
       parseServerEnv({
         NODE_ENV: 'production',
         DEPLOYMENT_ENV: 'production',
-        AUTH_APP: 'knowfeed',
+        AUTH_APP: 'knowbase',
         APP_ORIGIN: 'https://knowbase.sunmoonai.com',
         BACKEND_INTERNAL_URL: 'http://knowbase-backend:8000',
         DEPLOYMENT_ID: 'release-42',
@@ -120,7 +124,7 @@ describe('server environment', () => {
       parseServerEnv({
         NODE_ENV: 'production',
         DEPLOYMENT_ENV: 'production',
-        AUTH_APP: 'knowfeed',
+        AUTH_APP: 'knowbase',
         APP_ORIGIN: 'https://knowbase.sunmoonai.com',
         BACKEND_INTERNAL_URL: 'http://knowbase-backend:8000',
         DEPLOYMENT_ID: 'release-42',

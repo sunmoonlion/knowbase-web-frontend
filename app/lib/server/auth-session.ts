@@ -23,7 +23,6 @@ export async function getBrowserSession() {
     backendUrl: serverEnv.BACKEND_INTERNAL_URL,
     cookieHeader,
     correlationId,
-    expectedApp: serverEnv.AUTH_APP,
   })
 }
 

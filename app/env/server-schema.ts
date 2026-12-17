@@ -16,23 +16,18 @@ const httpOrigin = z.url().refine((value) => {
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DEPLOYMENT_ENV: z.enum(['development', 'test', 'production']).optional(),
-  AUTH_APP: z.enum(['tpl', 'knowfeed', 'knowbase', 'research']).optional(),
+  AUTH_APP: z.literal('knowbase').optional(),
   APP_ORIGIN: httpOrigin.optional(),
   BACKEND_INTERNAL_URL: httpOrigin.optional(),
   DEPLOYMENT_ID: z.string().trim().min(1).optional(),
-  REFERENCE_UI_ENABLED: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema> & {
   DEPLOYMENT_ENV: 'development' | 'test' | 'production'
-  AUTH_APP: 'tpl' | 'knowfeed' | 'knowbase' | 'research'
+  AUTH_APP: 'knowbase'
   APP_ORIGIN: string
   BACKEND_INTERNAL_URL: string
   DEPLOYMENT_ID: string
-  REFERENCE_UI_ENABLED: boolean
 }
 
 type ParseServerEnvOptions = {
@@ -46,15 +41,13 @@ export function parseServerEnv(
   const parsed = serverEnvSchema.parse(input)
   const isProductionBuild = options.phase === PHASE_PRODUCTION_BUILD
   const allowLocalDefaults = parsed.NODE_ENV !== 'production' || isProductionBuild
-  const deploymentEnv =
-    parsed.DEPLOYMENT_ENV ?? (allowLocalDefaults ? 'development' : undefined)
+  const deploymentEnv = parsed.DEPLOYMENT_ENV ?? (allowLocalDefaults ? 'development' : undefined)
 
   const appOrigin = parsed.APP_ORIGIN ?? (allowLocalDefaults ? 'http://localhost:3000' : undefined)
   const backendInternalUrl =
     parsed.BACKEND_INTERNAL_URL ?? (allowLocalDefaults ? 'http://127.0.0.1:8000' : undefined)
   const deploymentId = parsed.DEPLOYMENT_ID ?? (allowLocalDefaults ? 'local' : undefined)
   const authApp = parsed.AUTH_APP ?? (allowLocalDefaults ? 'knowbase' : undefined)
-  const referenceUiEnabled = parsed.REFERENCE_UI_ENABLED ?? false
 
   if (!deploymentEnv || !appOrigin || !backendInternalUrl || !deploymentId || !authApp) {
     throw new Error(
@@ -62,7 +55,9 @@ export function parseServerEnv(
     )
   }
   if (deploymentEnv === 'production' && !appOrigin.startsWith('https://')) {
-    throw new Error('Invalid server environment: APP_ORIGIN must use HTTPS in a production deployment')
+    throw new Error(
+      'Invalid server environment: APP_ORIGIN must use HTTPS in a production deployment',
+    )
   }
   if (
     deploymentEnv === 'test' &&
@@ -78,6 +73,5 @@ export function parseServerEnv(
     APP_ORIGIN: appOrigin,
     BACKEND_INTERNAL_URL: backendInternalUrl,
     DEPLOYMENT_ID: deploymentId,
-    REFERENCE_UI_ENABLED: referenceUiEnabled,
   }
 }
