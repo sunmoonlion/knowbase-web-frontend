@@ -9,13 +9,15 @@ import type { Folder, FolderReceipt, Organize } from '@/contracts/library'
 import { ApiClientError } from '@/lib/common/api-client'
 import { libraryLocation } from '@/lib/library-location'
 import { errorCode, useFolders } from '../api/library'
-import { remember } from '../model/library'
+import { remember, type KnowledgeView } from '../model/library'
 
 type Row = { material_id: string; version_no: number; name: string }
 type Action = Organize['action']
 type Draft = { action: Action; folder?: string; destination: string; name: string; rows: Row[] }
 export type FolderDrag = { rows: Row[] } | { folder: string }
 type Props = {
+  mode: KnowledgeView
+  switchMode: (next: KnowledgeView) => void
   csrfToken: string
   active: string | null
   targets: Row[]
@@ -34,8 +36,18 @@ function pathOf(items: Map<string, Folder>, id: string) {
   return path.reverse().join(' / ')
 }
 
-export function LibraryFolders({ csrfToken, active, targets, onSelect, onResult, dragged }: Props) {
+export function LibraryFolders({
+  mode,
+  switchMode,
+  csrfToken,
+  active,
+  targets,
+  onSelect,
+  onResult,
+  dragged,
+}: Props) {
   const t = useTranslations('library.folders')
+  const shelf = useTranslations('library.shelf')
   const search = useSearchParams()
   const [pending, setPending] = useState(() => libraryLocation(search)?.folderOperation ?? null)
   const { tree, lookup, preview, save } = useFolders(csrfToken, pending)
@@ -151,8 +163,28 @@ export function LibraryFolders({ csrfToken, active, targets, onSelect, onResult,
   const destinationNeeded = draft && ['create', 'move', 'add', 'transfer'].includes(draft.action)
   const mustSelect = draft && ['add', 'transfer'].includes(draft.action)
   const blocked = pending !== null || busy || !tree.isSuccess || !!draft
+  const views = (
+    <div role="group" aria-label={shelf('browse')} className="flex flex-wrap gap-2">
+      {(['directory', 'categories'] as const).map((next) => (
+        <Button
+          type="button"
+          key={next}
+          aria-pressed={mode === next}
+          variant={mode === next ? 'secondary' : 'outline'}
+          disabled={!!draft || pending !== null || save.isPending}
+          onClick={() => {
+            if (mode !== next) switchMode(next)
+          }}
+        >
+          {shelf(next)}
+        </Button>
+      ))}
+    </div>
+  )
+  if (mode === 'categories') return views
   return (
     <section aria-label={t('tree')} className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
+      {views}
       <div className="flex flex-wrap gap-1">
         {[{ id: '', path: t('all') }, { id: 'unfiled', path: t('unfiled') }, ...visible].map(
           ({ id, path }) => (

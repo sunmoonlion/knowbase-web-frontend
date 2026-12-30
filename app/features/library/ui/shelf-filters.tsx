@@ -10,6 +10,7 @@ const selectClass = 'h-8 max-w-full rounded-lg border border-input bg-transparen
 type Options = Record<string, string>
 
 export function ShelfFilters({
+  byType,
   filters: f,
   set,
   vocabulary: v,
@@ -18,6 +19,7 @@ export function ShelfFilters({
   category,
   clearCategory,
 }: {
+  byType: boolean
   filters: Filters
   set: (patch: Partial<Filters>) => void
   vocabulary?: Vocabulary
@@ -112,7 +114,7 @@ export function ShelfFilters({
   }
   return (
     <section aria-label={t('filters')} className="min-w-0 space-y-2 text-sm">
-      {classes.length > 0 && row('docClass', classes)}
+      {byType && classes.length > 0 && row('docClass', classes)}
       {f.docClass && row('docType', types)}
       <div className="flex flex-wrap items-center gap-2">
         <Input

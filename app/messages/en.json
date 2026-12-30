@@ -473,6 +473,8 @@
       "defaultExplain": "New items stay private. You can choose which apps see new items from each source.",
       "unconfirmedHint": "{count} materials have unconfirmed descriptions; they are used only after you confirm.",
       "unconfirmedShow": "Confirm them one by one",
+      "browse": "Browse knowledge",
+      "directory": "Folders",
       "categories": "Categories",
       "all": "All",
       "upload": "Upload",

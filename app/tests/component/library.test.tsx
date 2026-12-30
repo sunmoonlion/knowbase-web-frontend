@@ -601,6 +601,7 @@ describe('LibraryWorkspace', () => {
     const create = await screen.findByRole('button', { name: t.create })
     await waitFor(() => expect(create).toBeEnabled())
     fireEvent.click(create)
+    expect(screen.getByRole('button', { name: '分类' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText(t.name), { target: { value: ' 观点 ' } })
     fireEvent.click(screen.getByRole('button', { name: t.preview }))
     expect(await screen.findByText(t.changed)).toBeVisible()
@@ -608,6 +609,7 @@ describe('LibraryWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: t.preview }))
     fireEvent.click(await screen.findByRole('button', { name: t.confirm }))
     expect(await screen.findByRole('button', { name: t.back })).toBeVisible()
+    expect(screen.getByRole('button', { name: '分类' })).toBeDisabled()
     expect(previews).toEqual(
       [2, 3].map((revision) => ({
         action: 'create',
@@ -1444,6 +1446,10 @@ describe('LibraryWorkspace', () => {
       fireEvent.click(await screen.findByRole('button', { name }))
     const set = async (label: string, value: string) =>
       fireEvent.change(await screen.findByLabelText(label), { target: { value } })
+    expect(screen.getByRole('button', { name: '目录' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: '研报' })).toBeNull()
+    await click('分类')
+    expect(screen.queryByRole('button', { name: '未归档' })).toBeNull()
     await click('研报')
     await set('研究员', '林冬')
     await set('披露年份', '2025')
@@ -1473,6 +1479,11 @@ describe('LibraryWorkspace', () => {
     expect(screen.getByLabelText('报告年度')).toHaveValue('')
     expect(screen.queryByLabelText('研究员')).toBeNull()
     expect(screen.getByLabelText('我的年报.pdf')).not.toBeChecked()
+    await click('目录')
+    expect(screen.getByRole('button', { name: '未归档' })).toBeVisible()
+    await waitFor(() => expect(urls.at(-1)?.has('doc_type')).toBe(false))
+    await click('分类')
+    await waitFor(() => expect(urls.at(-1)?.get('doc_type')).toBe('annual_report'))
   })
   it.each(['original', 'wrong version', 'wrong holding', 'revoked', 'ambiguous'])(
     '资料回程只开当前人获准的指定版 %s',

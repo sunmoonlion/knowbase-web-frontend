@@ -473,6 +473,8 @@
       "defaultExplain": "新资料暂不自动展示。你可以按来源选择展示给哪些应用。",
       "unconfirmedHint": "有 {count} 份资料的描述还没确认，确认后才参与解析。",
       "unconfirmedShow": "逐份确认",
+      "browse": "浏览知识",
+      "directory": "目录",
       "categories": "分类",
       "all": "全部",
       "upload": "上传",

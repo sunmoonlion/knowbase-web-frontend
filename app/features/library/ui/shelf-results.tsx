@@ -25,7 +25,7 @@ export function ShelfResults({
   shown: Entry[]
   current: Entry | null
   vocabulary?: Vocabulary
-  dragged: RefObject<FolderDrag | null>
+  dragged: RefObject<FolderDrag | null> | null
   selectedIds: string[]
   setChecked: (ids: string[]) => void
   onOpen: (entry: Entry, trigger: HTMLButtonElement) => void
@@ -78,8 +78,9 @@ export function ShelfResults({
           return (
             <tr
               key={rowKey(entry)}
-              draggable
+              draggable={!!dragged}
               onDragStart={(event) => {
+                if (!dragged) return
                 event.dataTransfer.effectAllowed = 'copyMove'
                 event.dataTransfer.setData('application/x-library', 'selection')
                 dragged.current = {
@@ -89,7 +90,7 @@ export function ShelfResults({
                 }
               }}
               onDragEnd={() => {
-                dragged.current = null
+                if (dragged) dragged.current = null
               }}
               className={`${cards ? 'grid grid-cols-[auto_1fr] content-start rounded-lg border p-2 break-words [&_td:nth-child(n+3)]:col-span-2 [&_td:nth-child(n+3)]:py-1' : 'border-t'} ${current && rowKey(entry) === rowKey(current) ? 'bg-muted/60' : ''}`}
             >

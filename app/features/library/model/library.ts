@@ -86,11 +86,17 @@ export type Filters = {
   unconfirmed: boolean
 }
 
+export type KnowledgeView = 'directory' | 'categories'
 export type AssetPageState = { scope: string; history: string[]; expired: boolean }
 
 // 搜索前只记浏览条件。正文、勾选和待确认的操作均不随返回恢复。
 export type ShelfView = { page: AssetPageState; order: string } & (
-  | { kind: 'knowledge'; filters: Filters; preference: boolean | null }
+  | {
+      kind: 'knowledge'
+      mode: KnowledgeView
+      conditions: Record<KnowledgeView, Filters>
+      preference: boolean | null
+    }
   | { kind: MethodKind; source: string; version?: number; draft: string }
 )
 

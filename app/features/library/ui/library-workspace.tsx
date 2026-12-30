@@ -211,7 +211,10 @@ function KnowledgeShelf({
   const search = useSearchParams()
   const location = libraryLocation(search)
   const category = location?.category ?? null
-  const activeFolder = location?.folder ?? null
+  const [browse, setBrowse] = useState(initial?.mode ?? 'directory')
+  const mode = location?.folderOperation ? 'directory' : browse
+  const byType = mode === 'categories'
+  const activeFolder = byType ? null : (location?.folder ?? null)
   const dragged = useRef<FolderDrag | null>(null)
   const selected = location?.material ?? null
   const version = location?.version ?? null
@@ -220,7 +223,13 @@ function KnowledgeShelf({
   const usage = useUsage()
   const visibility = usePreference()
   const actions = useLibraryActions(csrfToken)
-  const [filters, setFilters] = useState<Filters>(initial?.filters ?? EMPTY_FILTERS)
+  const [conditions, setConditions] = useState(
+    initial?.conditions ?? {
+      directory: EMPTY_FILTERS,
+      categories: EMPTY_FILTERS,
+    },
+  )
+  const filters = conditions[mode]
   const [selectedIds, setChecked] = useState<string[]>([])
 
   const filtered = !!(category || activeFolder || query || Object.values(filters).some(Boolean))
@@ -269,7 +278,8 @@ function KnowledgeShelf({
   const [preference, choose] = useState<boolean | null>(initial?.preference ?? null)
   useImperativeHandle(view, () => ({
     kind: 'knowledge' as const,
-    filters,
+    mode,
+    conditions,
     order,
     preference,
     page: entries.position,
@@ -302,13 +312,13 @@ function KnowledgeShelf({
     holding?: string,
   ) => {
     if (category !== nextCategory) resetSelection()
-    router.replace(paths.library(nextCategory, material, versionNo, activeFolder, holding), {
+    router.replace(paths.library(nextCategory, material, versionNo, location?.folder, holding), {
       scroll: false,
     })
   }
   const set = (patch: Partial<Filters>) => {
     resetSelection()
-    setFilters({ ...filters, ...patch })
+    setConditions({ ...conditions, [mode]: { ...filters, ...patch } })
   }
 
   async function removeChecked() {
@@ -371,6 +381,12 @@ function KnowledgeShelf({
       ) : null}
 
       <LibraryFolders
+        mode={mode}
+        switchMode={(next) => {
+          dragged.current = null
+          resetSelection()
+          setBrowse(next)
+        }}
         csrfToken={csrfToken}
         active={activeFolder}
         targets={targets}
@@ -389,6 +405,7 @@ function KnowledgeShelf({
         }}
       />
       <ShelfFilters
+        byType={byType}
         filters={filters}
         set={set}
         vocabulary={vocabulary.data}
@@ -533,7 +550,7 @@ function KnowledgeShelf({
               shown={shown}
               current={current}
               vocabulary={vocabulary.data}
-              dragged={dragged}
+              dragged={byType ? null : dragged}
               selectedIds={selectedIds}
               setChecked={setChecked}
               onOpen={(entry, trigger) => {
