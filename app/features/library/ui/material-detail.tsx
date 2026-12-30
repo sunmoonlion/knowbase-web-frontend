@@ -5,7 +5,7 @@ import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
-import { OriginalReader } from './original-reader'
+import { VersionReader } from './version-reader'
 import { DisplayChange } from './display-change'
 import { ReadReceipts } from './read-receipts'
 
@@ -78,7 +78,7 @@ export function MaterialDetail({
           {t('close')}
         </Button>
       </header>
-      <OriginalReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken} />
+      <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken} />
       {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
       <DescriptionSection
         key={`${id}:${JSON.stringify(entry.material.description)}`}
@@ -270,7 +270,13 @@ function VersionsSection({
                   .map((u) => u.use.slice(4))}
               />
             )}
-            {open === v.version_no ? <Readings id={id} versionNo={v.version_no} /> : null}
+            {open === v.version_no ? (
+              <Readings
+                id={id}
+                versionNo={v.version_no}
+                holding={location?.version === v.version_no ? location.holding : null}
+              />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -303,9 +309,17 @@ function VersionsSection({
 }
 
 // 一版的读法齐不齐：正文、按页文字、表格、检索索引，哪种就绪、哪种没成及原因
-function Readings({ id, versionNo }: { id: string; versionNo: number }) {
+function Readings({
+  id,
+  versionNo,
+  holding,
+}: {
+  id: string
+  versionNo: number
+  holding: string | null
+}) {
   const t = useTranslations('library.readings')
-  const renditions = useRenditions(id, versionNo, true)
+  const renditions = useRenditions(id, versionNo, holding)
   if (renditions.isPending) return <p className="text-muted-foreground text-xs">{t('loading')}</p>
   if (renditions.isError) return <ErrorNote error={renditions.error} />
   const found = renditions.data ?? []

@@ -360,7 +360,8 @@
       "call": "读取操作 {id}",
       "older": "查看更早记录",
       "reload": "重新查询",
-      "scope": "检索 {count} 行，本次返回原行号 {positions}。"
+      "scope": "检索 {count} 行，本次返回原行号 {positions}。",
+      "pages": "已检索 {count} 页，本次返回原页码 {positions}。"
     },
     "history": {
       "title": "改动留痕",
@@ -696,7 +697,15 @@
       "source": "原件 v{version} · {sheet} · 第 {row} 行 · {column}",
       "raw": "原值「{value}」。未换算。",
       "units": "{label} · 仅绘本页可读数值。单位以原列标注为准，未注明则未知。",
-      "skip": "不绘制"
+      "skip": "不绘制",
+      "method": "读法与修订",
+      "sourceFile": "本版原件",
+      "choose": "选择读法",
+      "failed": "暂时无法核对加工版本。",
+      "unavailable": "本版暂无可核对的在线读法。请在下方核对原件和加工状态。",
+      "pageRange": "v{version} · 检索 {scanned} 个已提供的页面，符合 {count} 页，当前第 {start} 至 {end} 项。",
+      "page": "第 {page} 页 · ",
+      "blankPage": "本页没有提取到文字。"
     }
   },
   "supply": {

@@ -7,7 +7,7 @@ import type { z } from 'zod'
 
 import {
   accountSchema,
-  originalPageSchema,
+  readingPageSchema,
   type ReadWindow,
   folderTreeSchema,
   folderImpactSchema,
@@ -357,11 +357,11 @@ export function useVersions(id: string) {
   })
 }
 
-export function useRenditions(id: string, versionNo: number, enabled: boolean) {
+export function useRenditions(id: string, versionNo: number, holding: string | null) {
   return useQuery({
-    queryKey: [...keys.entry(id), 'renditions', versionNo],
-    queryFn: () => get(renditionSchema.array(), `${material(id)}/versions/${versionNo}/renditions`),
-    enabled,
+    ...currentHolding,
+    queryKey: [...keys.entry(id), 'renditions', versionNo, holding],
+    queryFn: () => get(renditionSchema.array(), pinnedFile(id, versionNo, 'renditions', holding)),
   })
 }
 
@@ -525,7 +525,7 @@ export function useSubscriptions() {
 function pinnedFile(
   id: string,
   versionNo: number,
-  action: 'content' | 'reader',
+  action: 'content' | 'reader' | 'renditions',
   holding?: string | null,
 ) {
   return (
@@ -542,7 +542,7 @@ export function downloadHref(id: string, versionNo: number, holding?: string | n
   return pinnedFile(id, versionNo, 'content', holding)
 }
 
-export function useOriginal(
+export function useReadingPage(
   entry: Entry,
   holding: string | null,
   query: ReadWindow,
@@ -552,10 +552,10 @@ export function useOriginal(
   const { version_no, sha256 } = entry.version
   return useQuery({
     ...currentHolding,
-    queryKey: [...keys.entry(id), 'original', version_no, sha256, holding, query],
+    queryKey: [...keys.entry(id), 'reading', version_no, sha256, holding, query],
     queryFn: async ({ signal }) => {
       const page = parse(
-        originalPageSchema,
+        readingPageSchema,
         await requestJson<unknown>(pinnedFile(id, version_no, 'reader', holding), {
           method: 'POST',
           csrfToken,
@@ -565,6 +565,11 @@ export function useOriginal(
       )
       const width = page.kind === 'table' ? page.columns.length : 1
       if (
+        page.rendition?.kind !== query.rendition?.kind ||
+        page.rendition?.sha256 !== query.rendition?.sha256 ||
+        page.rendition?.rendition_no !== query.rendition?.rendition_no ||
+        (page.kind === 'pages') !== (query.rendition?.kind === 'pages') ||
+        (query.rendition?.kind === 'text' && page.kind !== 'lines') ||
         page.version_no !== version_no ||
         page.sha256 !== sha256 ||
         page.sheet !== query.sheet ||

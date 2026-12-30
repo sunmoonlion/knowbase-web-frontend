@@ -136,12 +136,19 @@ export const historyEntrySchema = z.object({
 
 const rowIndex = z.number().int().positive()
 const position = z.number().int().nonnegative()
+const readingPin = z.object({
+  kind: z.enum(['text', 'pages']),
+  rendition_no: rowIndex,
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+})
+export type ReadingPin = z.infer<typeof readingPin>
 const source = z.object({
-  kind: z.enum(['lines', 'table']),
+  rendition: readingPin.nullish(),
+  kind: z.enum(['lines', 'table', 'pages']),
   sheet: position,
   scanned: position,
 })
-export const originalPageSchema = source.extend({
+export const readingPageSchema = source.extend({
   version_no: rowIndex,
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   sheets: z.array(z.string()).min(1).max(50),
@@ -151,8 +158,9 @@ export const originalPageSchema = source.extend({
     .max(50),
   total: position,
 })
-export type OriginalPage = z.infer<typeof originalPageSchema>
+export type ReadingPage = z.infer<typeof readingPageSchema>
 export type ReadWindow = {
+  rendition?: ReadingPin
   sheet: number
   term: string
   field: number | null

@@ -9,6 +9,7 @@ import { ErrorNote } from './error-note'
 
 export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
   const t = useTranslations('library.reads')
+  const names = useTranslations('library.readings')
   const format = useFormatter()
   const [open, setOpen] = useState(view.expanded ?? false)
   const reads = useReads(view, open)
@@ -58,7 +59,12 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                     </summary>
                     {r.reading && (
                       <p>
-                        {t('scope', {
+                        {r.reading.rendition &&
+                          names(r.reading.rendition.kind) +
+                            ' v' +
+                            r.reading.rendition.rendition_no +
+                            ' · '}
+                        {t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
                           count: r.reading.scanned,
                           positions: r.reading.returned.join(', ') || '—',
                         })}

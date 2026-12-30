@@ -360,7 +360,8 @@
       "call": "Read operation {id}",
       "older": "Show earlier reads",
       "reload": "Try again",
-      "scope": "Searched {count} rows. Returned source rows {positions}."
+      "scope": "Searched {count} rows. Returned source rows {positions}.",
+      "pages": "Searched {count} pages. Returned page numbers {positions}."
     },
     "history": {
       "title": "Change log",
@@ -696,7 +697,15 @@
       "source": "Original v{version} · {sheet} · Row {row} · {column}",
       "raw": "Source value “{value}”. No conversion.",
       "units": "{label} · Numeric values on this page only. Units as stated in the original column, otherwise unknown.",
-      "skip": "Not plotted"
+      "skip": "Not plotted",
+      "method": "Reading and revision",
+      "sourceFile": "Original file",
+      "choose": "Choose a reading",
+      "failed": "Unable to check processed versions.",
+      "unavailable": "No online reading is available for this version. Check the file and processing status below.",
+      "pageRange": "v{version} · Searched {scanned} supplied pages. Showing {start}–{end} of {count} matches.",
+      "page": "Page {page} · ",
+      "blankPage": "No text was extracted for this page."
     }
   },
   "supply": {

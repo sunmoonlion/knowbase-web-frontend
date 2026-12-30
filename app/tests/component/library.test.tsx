@@ -754,6 +754,66 @@ describe('LibraryWorkspace', () => {
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
     expect(screen.getByRole('searchbox')).toHaveValue('')
   })
+  it('选择指定加工修订，保留不连续的原页码，错版不能沿用预览', async () => {
+    const item = entry('doc', 'uploaded', '采集原件.pdf')
+    const t = messages.library.reader
+    const selection = { kind: 'pages', rendition_no: 2, sha256: 'b'.repeat(64) }
+    const meta = {
+      ...selection,
+      processor: 'knowfeed',
+      processor_version: '1',
+      status: 'ready',
+      detail: {},
+      created_at: item.version.created_at,
+      ready_at: item.version.created_at,
+    }
+    search = new URLSearchParams('material=doc&version_no=1')
+    const visited: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/doc?version_no=1')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+        if (url.endsWith('/renditions'))
+          return json([
+            { ...meta, rendition_no: 1, sha256: 'a'.repeat(64) },
+            meta,
+            { ...meta, rendition_no: 3, status: 'failed' },
+          ])
+        if (url.endsWith('/reader')) {
+          const q = JSON.parse(String(init?.body))
+          visited.push(q.rendition)
+          return json({
+            kind: 'pages',
+            rendition: selection,
+            sha256: item.version.sha256,
+            version_no: 1,
+            sheet: 0,
+            sheets: [''],
+            columns: [],
+            rows: [
+              { number: 6, values: ['一箱'] },
+              { number: 8, values: ['一斤'] },
+            ],
+            scanned: 2,
+            total: 2,
+          })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('button', { name: t.open }))
+    const picker = await screen.findByRole('combobox', { name: t.method })
+    expect(visited).toEqual([])
+    expect(within(picker).getAllByRole('option')).toHaveLength(3)
+    fireEvent.change(picker, { target: { value: 'pages-2-' + selection.sha256 } })
+    expect(await screen.findByText('第 8 页 · 一斤')).toBeVisible()
+    expect(visited).toEqual([selection])
+    fireEvent.change(picker, { target: { value: 'pages-1-' + 'a'.repeat(64) } })
+    expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
+    expect(screen.queryByText(/一斤/)).toBeNull()
+  })
   it.each(['revoked', 'wrong-version'])(
     '按成交阅读本版，图表逐项回查，换页 %s 时清空原值和出处',
     async (mode) => {
@@ -769,6 +829,7 @@ describe('LibraryWorkspace', () => {
           if (url.includes('/library/materials?')) return json(shelf([item]))
           if (url.endsWith('/materials/m-only?version_no=1&holding_id=' + pin)) return json(item)
           if (url.endsWith('/versions')) return json([item.version])
+          if (url.endsWith('/versions/1/renditions?holding_id=' + pin)) return json([])
           if (url.endsWith('/versions/1/reader?holding_id=' + pin)) {
             const req = JSON.parse(String(init?.body))
             submitted.push(req)

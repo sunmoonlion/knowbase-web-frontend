@@ -4,8 +4,8 @@ import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { Entry, OriginalPage, ReadWindow } from '@/contracts/library'
-import { useOriginal } from '../api/library'
+import type { Entry, ReadingPage, ReadingPin, ReadWindow } from '@/contracts/library'
+import { useReadingPage, useRenditions } from '../api/library'
 import { ErrorNote } from './error-note'
 
 type Props = { entry: Entry; holding: string | null; csrfToken: string }
@@ -20,32 +20,86 @@ const start: ReadWindow = {
 }
 const select = 'block h-10 max-w-full rounded-lg border px-2 bg-background text-sm'
 
-export function OriginalReader(props: Props) {
+export function VersionReader(props: Props) {
   const t = useTranslations('library.reader')
   const [open, setOpen] = useState(false)
-  const type = props.entry.version.media_type.split(';')[0]
-  if (
-    !type.startsWith('text/') &&
-    type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  )
-    return null
   return (
     <section className="min-w-0 space-y-3">
       <Button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? t('close') : t('open')}
       </Button>
-      {open && <Reader {...props} />}
+      {open && <ChooseReading {...props} />}
     </section>
   )
 }
 
-function Reader({ entry, holding, csrfToken }: Props) {
+function ChooseReading(props: Props) {
+  const t = useTranslations('library.reader')
+  const names = useTranslations('library.readings')
+  const { entry, holding } = props
+  const all = useRenditions(entry.material.material_id, entry.version.version_no, holding)
+  const type = entry.version.media_type.split(';')[0]
+  const raw =
+    type.startsWith('text/') ||
+    type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const [choice, setChoice] = useState(raw ? 'raw' : '')
+  const variants = new Map<string, ReadingPin>()
+  if (all.isSuccess)
+    for (const { status, kind, sha256, rendition_no } of all.data) {
+      if (status === 'ready' && sha256 && (kind === 'pages' || kind === 'text'))
+        variants.set([kind, rendition_no, sha256].join('-'), { kind, sha256, rendition_no })
+    }
+  const pin = variants.get(choice)
+  return (
+    <>
+      {variants.size > 0 && (
+        <label className="block text-sm">
+          {t('method')}
+          <select className={select} value={choice} onChange={(e) => setChoice(e.target.value)}>
+            {raw ? (
+              <option value="raw">{t('sourceFile')}</option>
+            ) : (
+              <option value="">{t('choose')}</option>
+            )}
+            {[...variants].map(([key, v]) => (
+              <option key={key} value={key}>
+                {names(v.kind)} · v{v.rendition_no}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {all.isError && (
+        <p role="status">
+          {t('failed')}{' '}
+          <Button type="button" variant="outline" onClick={() => void all.refetch()}>
+            {t('reload')}
+          </Button>
+        </p>
+      )}
+      {(raw && choice === 'raw') || pin ? (
+        <Reader key={choice} {...props} pin={pin} />
+      ) : all.isPending ? (
+        <p>{t('checking')}</p>
+      ) : !variants.size || choice ? (
+        <p>{t('unavailable')}</p>
+      ) : null}
+    </>
+  )
+}
+
+function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }) {
   const t = useTranslations('library.reader')
   const [query, setQuery] = useState(start)
   const [term, setTerm] = useState('')
   const [field, setField] = useState<number | null>(null)
   const [chart, setChart] = useState<number | null>(null)
-  const result = useOriginal(entry, holding, query, csrfToken)
+  const result = useReadingPage(
+    entry,
+    holding,
+    pin ? { ...query, rendition: pin } : query,
+    csrfToken,
+  )
   if (result.isFetching || result.isPending) return <p role="status">{t('checking')}</p>
   if (result.isError)
     return (
@@ -167,7 +221,7 @@ function Reader({ entry, holding, csrfToken }: Props) {
         </div>
       )}
       <p role="status">
-        {t('range', {
+        {t(page.kind === 'pages' ? 'pageRange' : 'range', {
           version: page.version_no,
           scanned: page.scanned,
           count: page.total,
@@ -180,15 +234,20 @@ function Reader({ entry, holding, csrfToken }: Props) {
           {query.field === null ? t('all') : labels[query.field]} · {query.term}
         </p>
       )}
-      {page.kind === 'lines' ? (
+      {page.kind !== 'table' ? (
         <ol>
           {page.rows.map((row) => (
             <li
               key={row.number}
               value={row.number}
-              className="list-inside list-decimal whitespace-pre-wrap"
+              className={
+                page.kind === 'pages'
+                  ? 'border-b py-3 whitespace-pre-wrap'
+                  : 'list-inside list-decimal whitespace-pre-wrap'
+              }
             >
-              {row.values[0]}
+              {page.kind === 'pages' ? t('page', { page: row.number }) : null}
+              {row.values[0] || (page.kind === 'pages' ? t('blankPage') : null)}
             </li>
           ))}
         </ol>
@@ -229,7 +288,7 @@ function Grid({
   labels,
   chart,
 }: {
-  page: OriginalPage
+  page: ReadingPage
   labels: string[]
   chart: number | null
 }) {
@@ -242,7 +301,7 @@ function Grid({
   const name = (v: string | null) => (v === null ? t('uncomputed') : v.trim() ? v : t('empty'))
   const bars = page.rows.map((row) => numeric(chart === null ? null : row.values[chart]))
   const max = Math.max(...bars.map((n) => Math.abs(n ?? 0)))
-  const cell = (row: OriginalPage['rows'][number], i: number) => (
+  const cell = (row: ReadingPage['rows'][number], i: number) => (
     <button
       type="button"
       className="min-h-10 min-w-10 px-1 underline underline-offset-4"
