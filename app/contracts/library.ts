@@ -493,18 +493,29 @@ const displayRequestSchema = z.object({
   visible: z.boolean(),
   targets: z.array(materialTargetSchema).min(1).max(200),
 })
-export const displayPreviewSchema = z.object({
-  request: displayRequestSchema,
-  revision: z.string().uuid(),
-  preview_id: z.string().uuid(),
-  changes: materialTargetSchema.array(),
-  unchanged_grants: affectedGrantSchema.array(),
-})
-export const displayReceiptSchema = z.object({
-  operation_id: z.string().uuid(),
-  preview: displayPreviewSchema,
-  effective_at: isoDateTime,
-})
+export const displayPreviewSchema = z
+  .object({
+    request: displayRequestSchema,
+    preview_id: z.string().uuid(),
+    checks: z.array(
+      z
+        .object({
+          state: z.enum(['change', 'unchanged', 'unavailable']),
+          revision: z.string().uuid().nullable(),
+        })
+        .refine((c) => (c.state === 'unavailable') === (c.revision === null)),
+    ),
+    unchanged_grants: affectedGrantSchema.array(),
+  })
+  .refine((d) => d.checks.length === d.request.targets.length)
+export const displayReceiptSchema = z
+  .object({
+    operation_id: z.string().uuid(),
+    request: displayRequestSchema,
+    outcomes: z.array(z.enum(['changed', 'unchanged', 'unavailable', 'review', 'pending'])),
+    accepted_at: isoDateTime,
+  })
+  .refine((d) => d.outcomes.length === d.request.targets.length)
 export type DisplayRequest = z.infer<typeof displayRequestSchema>
 export type DisplayPreview = z.infer<typeof displayPreviewSchema>
 export type DisplayReceipt = z.infer<typeof displayReceiptSchema>

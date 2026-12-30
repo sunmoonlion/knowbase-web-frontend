@@ -1439,108 +1439,150 @@ describe('LibraryWorkspace', () => {
     },
   )
 
-  it.each(['single', 'batch'])('只提交预览中列明的版本，丢包按号查回 %s', async (mode) => {
-    const single = mode === 'single'
-    const id = crypto.randomUUID(),
-      other = crypto.randomUUID()
-    const one = entry(id, 'uploaded', '第一份.pdf'),
-      two = entry(other, 'uploaded', '第二份.pdf')
-    one.version.version_no = 2
-    one.material.current_version = 2
-    one.holding.version_no = 2
-    const scope = {
-      app: 'knowbench',
-      visible: !single,
-      targets: single
-        ? [{ material_id: id, version_no: 1 }]
-        : [
-            { material_id: id, version_no: 2 },
-            { material_id: other, version_no: two.version.version_no },
-          ],
-    }
-    const preview = {
-      request: scope,
-      changes: scope.targets,
-      revision: crypto.randomUUID(),
-      preview_id: crypto.randomUUID(),
-      unchanged_grants: [
-        {
-          grant_id: crypto.randomUUID(),
-          executor_app: 'knowbench',
-          revision: 7,
-          ref: 'signed-run-7',
-          expires_at: '2027-01-01T00:00:00Z',
-          reader_role: 'app',
-        },
-      ],
-    }
-    if (single) search = new URLSearchParams({ material: id })
-    const previews: unknown[] = [],
-      writes: Record<string, unknown>[] = [],
-      lookups: string[] = []
-    const date = '2026-12-16T00:00:00Z'
-    vi.stubGlobal(
-      'fetch',
-      routes((url, init) => {
-        if (url.endsWith('/materials/' + one.material.material_id)) return json(one)
-        if (url.includes('/library/materials?')) return json(shelf([one, two]))
-        if (url.endsWith('/versions')) return json([{ ...one.version, version_no: 1 }, one.version])
-        if (url.endsWith('/uses'))
-          return json([
-            {
-              use: 'app:knowbench',
-              version_no: 1,
-              material_id: id,
-              created_via: 'user',
-              created_at: date,
-            },
-          ])
-        if (url.endsWith('/display/preview')) {
-          previews.push(JSON.parse(String(init?.body)))
-          return json(preview)
-        }
-        if (url.endsWith('/display/decisions')) {
-          writes.push(JSON.parse(String(init?.body)))
-          if (single) throw new Error('lost')
-          return json({ operation_id: writes[0].operation_id, preview, effective_at: date })
-        }
-        if (url.includes('/display/decisions/')) {
-          lookups.push(url)
-          return json({ operation_id: writes[0].operation_id, preview, effective_at: date })
-        }
-      }),
-    )
-    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-    if (!single) {
-      for (const name of ['第一份.pdf', '第二份.pdf'])
-        fireEvent.click(await screen.findByRole('checkbox', { name }))
-    }
-    const t = messages.library.display
-    const show = async () =>
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: (single ? t.hide : t.toApp).replace('{app}', 'knowbench'),
+  it.each(['single', 'batch', 'review', 'interrupted'])(
+    '只提交预览中列明的版本，丢包按号查回 %s',
+    async (mode) => {
+      const single = mode === 'single'
+      const id = crypto.randomUUID(),
+        other = crypto.randomUUID()
+      const one = entry(id, 'uploaded', '第一份.pdf'),
+        two = entry(other, 'uploaded', '第二份.pdf')
+      one.version.version_no = 2
+      one.material.current_version = 2
+      one.holding.version_no = 2
+      const scope = {
+        app: 'knowbench',
+        visible: !single,
+        targets: single
+          ? [{ material_id: id, version_no: 1 }]
+          : [
+              { material_id: id, version_no: 2 },
+              { material_id: other, version_no: two.version.version_no },
+            ],
+      }
+      const preview = {
+        request: scope,
+        checks: scope.targets.map(() => ({ state: 'change', revision: crypto.randomUUID() })),
+        preview_id: crypto.randomUUID(),
+        unchanged_grants: [
+          {
+            grant_id: crypto.randomUUID(),
+            executor_app: 'knowbench',
+            revision: 7,
+            ref: 'signed-run-7',
+            expires_at: '2027-01-01T00:00:00Z',
+            reader_role: 'app',
+          },
+        ],
+      }
+      if (single) search = new URLSearchParams({ material: id })
+      const previews: unknown[] = [],
+        writes: Record<string, unknown>[] = [],
+        lookups: string[] = []
+      const continues: string[] = []
+      const result = () => ({
+        operation_id: writes[0].operation_id,
+        request: scope,
+        accepted_at: date,
+        outcomes: single
+          ? ['changed']
+          : [
+              'changed',
+              mode === 'review'
+                ? 'review'
+                : mode === 'interrupted' && !continues.length
+                  ? 'pending'
+                  : 'changed',
+            ],
+      })
+      const date = '2026-12-16T00:00:00Z'
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.endsWith('/materials/' + one.material.material_id)) return json(one)
+          if (url.includes('/library/materials?')) return json(shelf([one, two]))
+          if (url.endsWith('/versions'))
+            return json([{ ...one.version, version_no: 1 }, one.version])
+          if (url.endsWith('/uses'))
+            return json([
+              {
+                use: 'app:knowbench',
+                version_no: 1,
+                material_id: id,
+                created_via: 'user',
+                created_at: date,
+              },
+            ])
+          if (url.endsWith('/display/preview')) {
+            previews.push(JSON.parse(String(init?.body)))
+            return json(preview)
+          }
+          if (url.endsWith('/display/decisions')) {
+            writes.push(JSON.parse(String(init?.body)))
+            if (single || mode === 'interrupted') throw new Error('lost')
+            return json(result())
+          }
+          if (url.endsWith('/continue')) {
+            continues.push(url)
+            expect(init?.body).toBeUndefined()
+            return json(result())
+          }
+          if (url.includes('/display/decisions/')) {
+            lookups.push(url)
+            return json(result())
+          }
         }),
       )
-    await show()
-    expect(await screen.findByText(/signed-run-7/)).toBeDefined()
-    expect(previews).toEqual([scope])
-    fireEvent.click(screen.getByRole('button', { name: t.cancel }))
-    expect(writes).toEqual([])
-    await show()
-    fireEvent.click(await screen.findByRole('button', { name: t.confirm }))
-    await waitFor(() => expect(writes).toHaveLength(1))
-    expect(await screen.findByText(new RegExp(String(writes[0].operation_id)))).toBeDefined()
-    expect(writes[0]).toEqual({
-      request: scope,
-      preview_id: preview.preview_id,
-      revision: preview.revision,
-      operation_id: expect.any(String),
-    })
-    expect(lookups).toHaveLength(single ? 1 : 0)
-    if (single) expect(lookups[0]).toContain(String(writes[0].operation_id))
-    window.history.replaceState(null, '', '/')
-  })
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      if (!single) {
+        for (const name of ['第一份.pdf', '第二份.pdf'])
+          fireEvent.click(await screen.findByRole('checkbox', { name }))
+      }
+      const t = messages.library.display
+      const show = async () =>
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: (single ? t.hide : t.toApp).replace('{app}', 'knowbench'),
+          }),
+        )
+      await show()
+      expect(await screen.findByText(/signed-run-7/)).toBeDefined()
+      expect(previews).toEqual([scope])
+      fireEvent.click(screen.getByRole('button', { name: t.cancel }))
+      expect(writes).toEqual([])
+      await show()
+      fireEvent.click(await screen.findByRole('button', { name: t.confirm }))
+      await waitFor(() => expect(writes).toHaveLength(1))
+      expect(await screen.findByText(new RegExp(String(writes[0].operation_id)))).toBeDefined()
+      expect(writes[0]).toEqual({
+        request: scope,
+        preview_id: preview.preview_id,
+        checks: preview.checks,
+        operation_id: expect.any(String),
+      })
+      expect(lookups).toHaveLength(single || mode === 'interrupted' ? 1 : 0)
+      if (!single) {
+        const selected = (name: string) => screen.getByRole('checkbox', { name })
+        await waitFor(() => expect(selected('第一份.pdf')).not.toBeChecked())
+        if (mode === 'interrupted') {
+          expect(selected('第二份.pdf')).toBeChecked()
+          expect(
+            screen.getByRole('button', { name: t.toApp.replace('{app}', 'knowbench') }),
+          ).toBeDisabled()
+          fireEvent.click(screen.getByRole('button', { name: t.continue }))
+          await waitFor(() => expect(selected('第二份.pdf')).not.toBeChecked())
+          expect(continues).toHaveLength(1)
+        }
+        if (mode === 'review') {
+          expect(selected('第二份.pdf')).toBeChecked()
+          expect(screen.getByText(new RegExp(t.review))).toBeInTheDocument()
+        } else expect(selected('第二份.pdf')).not.toBeChecked()
+        expect(writes).toHaveLength(1)
+      }
+      if (single) expect(lookups[0]).toContain(String(writes[0].operation_id))
+      window.history.replaceState(null, '', '/')
+    },
+  )
 
   it.each(['uploaded', 'purchased'])(
     '按身份查原版读取回执，翻页沿用原范围 %s',

@@ -31,6 +31,7 @@ import {
   shelfPageSchema,
   type DisplayRequest,
   type DisplayPreview,
+  type DisplayReceipt,
   displayPreviewSchema,
   displayReceiptSchema,
   entrySchema,
@@ -291,9 +292,22 @@ export function useFolders(csrfToken: string, operation: string | null) {
   return { tree, lookup, preview, save }
 }
 
-export function useDisplayChange(csrfToken: string) {
-  const refresh = useRefresh()
-  const preview = useMutation({
+function checkDisplay(expected: DisplayRequest, actual: DisplayRequest) {
+  if (
+    actual.app !== expected.app ||
+    actual.visible !== expected.visible ||
+    actual.targets.length !== expected.targets.length ||
+    actual.targets.some(
+      (item, i) =>
+        item.material_id !== expected.targets[i].material_id ||
+        item.version_no !== expected.targets[i].version_no,
+    )
+  )
+    throw new LibraryContractError()
+}
+
+export function useDisplayPreview(csrfToken: string) {
+  return useMutation({
     mutationFn: async (request: DisplayRequest) => {
       const data = parse(
         displayPreviewSchema,
@@ -303,48 +317,49 @@ export function useDisplayChange(csrfToken: string) {
           csrfToken,
         }),
       )
-      if (
-        data.request.app !== request.app ||
-        data.request.visible !== request.visible ||
-        data.request.targets.length !== request.targets.length ||
-        data.request.targets.some(
-          (pin, i) =>
-            pin.material_id !== request.targets[i].material_id ||
-            pin.version_no !== request.targets[i].version_no,
-        )
-      )
-        throw new LibraryContractError()
+      checkDisplay(request, data.request)
       return data
     },
   })
-  const save = useMutation({
+}
+
+export function useSaveDisplay(csrfToken: string) {
+  const refresh = useRefresh()
+  return useMutation({
     retry: false,
-    mutationFn: async ({ current, operation }: { current: DisplayPreview; operation: string }) => {
-      const body = {
-        operation_id: operation,
-        request: current.request,
-        revision: current.revision,
-        preview_id: current.preview_id,
-      }
+    mutationFn: async ({
+      current,
+      operation,
+    }: {
+      current: DisplayPreview | DisplayReceipt
+      operation: string
+    }) => {
+      const body =
+        'checks' in current
+          ? {
+              operation_id: operation,
+              request: current.request,
+              preview_id: current.preview_id,
+              checks: current.checks,
+            }
+          : undefined
       const result = parse(
         displayReceiptSchema,
-        await requestJson<unknown>(BASE + '/display/decisions', {
-          method: 'POST',
-          body,
-          csrfToken,
-        }),
+        await requestJson<unknown>(
+          BASE + '/display/decisions' + (body ? '' : '/' + seg(operation) + '/continue'),
+          {
+            method: 'POST',
+            body,
+            csrfToken,
+          },
+        ),
       )
-      if (
-        result.operation_id !== operation ||
-        result.preview.preview_id !== current.preview_id ||
-        result.preview.revision !== current.revision
-      )
-        throw new LibraryContractError()
+      if (result.operation_id !== operation) throw new LibraryContractError()
+      checkDisplay(current.request, result.request)
       return result
     },
     onSettled: refresh,
   })
-  return { preview, save }
 }
 
 export function useConversion(id: string, version: number, operation: string | null) {

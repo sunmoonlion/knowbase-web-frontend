@@ -1,70 +1,178 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import type { DisplayReceipt, DisplayRequest } from '@/contracts/library'
+import type { DisplayPreview, DisplayReceipt, DisplayRequest } from '@/contracts/library'
 import { Button } from '@/components/ui/button'
 import { libraryLocation } from '@/lib/library-location'
 import { ApiClientError } from '@/lib/common/api-client'
-import { useDisplayChange, useDisplayReceipt } from '../api/library'
-import { DISPLAY_APPS } from '../model/library'
+import { useDisplayPreview, useSaveDisplay, useDisplayReceipt } from '../api/library'
+import { DISPLAY_APPS, remember } from '../model/library'
 import { ErrorNote } from './error-note'
 
-type Row = DisplayRequest['targets'][number] & { name: string }
+type Pin = DisplayRequest['targets'][number]
+type Row = Pin & { name: string }
+const keyOf = (pin: Pin) => pin.material_id + ':' + pin.version_no
+const Submit = createContext<((data: DisplayPreview) => void) | null>(null)
 
-import { remember } from '../model/library'
-function Result({ receipt }: { receipt: DisplayReceipt }) {
+function Versions({ data, rows }: { data: DisplayPreview | DisplayReceipt; rows: Row[] }) {
   const t = useTranslations('library.display')
-  const current = receipt.preview
+  const byVersion = new Map(rows.map((row) => [keyOf(row), row.name]))
   return (
-    <p role="status" className="text-xs [overflow-wrap:anywhere]">
-      {t(current.request.visible ? 'added' : 'removed', {
-        app: current.request.app,
-        count: current.changes.length,
+    <ol className="max-h-52 list-decimal overflow-auto pl-5">
+      {data.request.targets.map((pin, i) => {
+        const state = 'checks' in data ? data.checks[i].state : data.outcomes[i]
+        return (
+          <li key={keyOf(pin)}>
+            {byVersion.get(keyOf(pin)) ?? t('position', { n: i + 1 })} · v{pin.version_no} ·{' '}
+            {t(state)}
+          </li>
+        )
       })}
-      {' · '}
-      {t('receipt', { id: receipt.operation_id })}
-    </p>
+    </ol>
   )
 }
 
-export function ResumeDisplay({
-  operation,
-  onResume,
+// 预览随勾选变化，提交与查回属于整个资料页。列表刷新、勾选变化均不能丢失原号。
+export function DisplaySession({
+  csrfToken,
+  rows,
+  setChecked,
+  children,
 }: {
-  operation?: string
-  onResume?: () => void
+  csrfToken: string
+  rows: Row[]
+  setChecked: Dispatch<SetStateAction<string[]>>
+  children: ReactNode
 }) {
-  const search = useSearchParams()
-  const [saved] = useState(() => libraryLocation(search)?.operation ?? null)
-  const id = operation ?? saved
   const t = useTranslations('library.display')
-  const receipt = useDisplayReceipt(id)
-  if (!id) return null
-  if (receipt.data)
-    return (
-      <div>
-        <Result receipt={receipt.data} />
-        {onResume && (
-          <Button type="button" variant="outline" onClick={onResume}>
-            {t('resume')}
-          </Button>
-        )}
-      </div>
+  const search = useSearchParams()
+  const [lookup, setLookup] = useState(() => libraryLocation(search)?.operation ?? null)
+  const save = useSaveDisplay(csrfToken)
+  const query = useDisplayReceipt(lookup)
+  const receipt = lookup ? query.data : save.data
+  const writing = useRef(false)
+  const applied = useRef('')
+  const note = useRef<HTMLDivElement>(null)
+  const pending = receipt?.outcomes.includes('pending')
+  const review =
+    receipt?.request.targets
+      .filter(
+        (pin, i) =>
+          ['review', 'unavailable'].includes(receipt.outcomes[i]) &&
+          rows.some((row) => keyOf(row) === keyOf(pin)),
+      )
+      .map(keyOf) ?? []
+  const blocked = save.isPending || !!pending || (!!lookup && !receipt)
+  useEffect(() => {
+    if (!receipt) return
+    const key = receipt.operation_id + receipt.outcomes.join()
+    if (key === applied.current) return
+    applied.current = key
+    const done = new Set(
+      receipt.request.targets
+        .filter((_, i) => ['changed', 'unchanged'].includes(receipt.outcomes[i]))
+        .map(keyOf),
     )
+    setChecked((ids) => ids.filter((id) => !done.has(id)))
+    note.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [receipt, setChecked])
+  const submit = (current: DisplayPreview | DisplayReceipt) => {
+    if (writing.current) return
+    const resume = 'operation_id' in current
+    const operation = resume ? current.operation_id : crypto.randomUUID()
+    writing.current = true
+    remember('displayOperation', operation)
+    setLookup(null)
+    save.mutate(
+      { operation, current },
+      {
+        onSettled: (_, err) => {
+          writing.current = false
+          if (!err) return
+          if (
+            !resume &&
+            err instanceof ApiClientError &&
+            [400, 401, 403, 404, 409, 422].includes(err.status)
+          ) {
+            remember('displayOperation', null)
+            return
+          }
+          setLookup(operation)
+        },
+      },
+    )
+  }
   return (
-    <div role="status" className="space-y-1 text-xs [overflow-wrap:anywhere]">
-      <p>{t('unverified', { id })}</p>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={receipt.isFetching}
-        onClick={() => void receipt.refetch()}
-      >
-        {t('check')}
-      </Button>
-    </div>
+    <Submit.Provider value={blocked ? null : submit}>
+      <div className="space-y-5">
+        <div
+          ref={note}
+          role="status"
+          className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]"
+        >
+          {save.isPending ? (
+            t('saving')
+          ) : receipt ? (
+            <>
+              <p>
+                {t(receipt.request.visible ? 'added' : 'removed', {
+                  app: receipt.request.app,
+                  count: receipt.outcomes.filter((s) => s === 'changed').length,
+                })}{' '}
+                · {t('receipt', { id: receipt.operation_id })}
+              </p>
+              <Versions data={receipt} rows={rows} />
+              {lookup && review.length > 0 && !blocked && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setChecked((ids) => [...new Set([...ids, ...review])])}
+                >
+                  {t('selectReview')}
+                </Button>
+              )}
+              {pending && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={query.isFetching || query.isError}
+                  onClick={() => submit(receipt)}
+                >
+                  {t('continue')}
+                </Button>
+              )}
+            </>
+          ) : save.isError && !lookup ? (
+            <ErrorNote error={save.error} />
+          ) : null}
+          {lookup && (!receipt || query.isError) && (
+            <>
+              <p>{t('unverified', { id: lookup })}</p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                {t('check')}
+              </Button>
+            </>
+          )}
+        </div>
+        {children}
+      </div>
+    </Submit.Provider>
   )
 }
 
@@ -78,18 +186,12 @@ export function DisplayChange({
   csrfToken: string
 }) {
   const t = useTranslations('library.display')
-  const { preview, save } = useDisplayChange(csrfToken)
-  const writing = useRef(false)
-  const pending = preview.isPending || save.isPending
+  const preview = useDisplayPreview(csrfToken)
+  const submit = useContext(Submit)
   const data = preview.data
-  const uncertain =
-    save.isError &&
-    !(
-      save.error instanceof ApiClientError &&
-      [400, 401, 403, 404, 409, 422].includes(save.error.status)
-    )
+  const count = data?.checks.filter((c) => c.state === 'change').length ?? 0
+  const pending = preview.isPending || !submit
   const start = (app: DisplayRequest['app'], visible: boolean) => {
-    save.reset()
     preview.mutate({
       app,
       visible,
@@ -97,32 +199,10 @@ export function DisplayChange({
     })
   }
   const confirm = () => {
-    if (!data || pending || writing.current || !data.changes.length) return
-    const operation = crypto.randomUUID()
-    remember('displayOperation', operation)
-    writing.current = true
-    save.mutate(
-      { operation, current: data },
-      {
-        onSettled: (_result, err) => {
-          writing.current = false
-          if (err instanceof ApiClientError && [400, 401, 403, 404, 409, 422].includes(err.status))
-            remember('displayOperation', null)
-          preview.reset()
-        },
-      },
-    )
+    if (!data || !count || !submit) return
+    preview.reset()
+    submit(data)
   }
-  if (uncertain)
-    return (
-      <ResumeDisplay
-        operation={save.variables.operation}
-        onResume={() => {
-          remember('displayOperation', null)
-          save.reset()
-        }}
-      />
-    )
   return (
     <div className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
       <div className="flex flex-wrap gap-2">
@@ -147,17 +227,10 @@ export function DisplayChange({
           <p className="font-medium">
             {t(data.request.visible ? 'previewShow' : 'previewHide', {
               app: data.request.app,
-              count: data.changes.length,
+              count,
             })}
           </p>
-          <ul className="max-h-52 list-disc overflow-auto pl-4">
-            {data.changes.map((pin) => (
-              <li key={pin.material_id + ':' + pin.version_no}>
-                {rows.find((row) => row.material_id === pin.material_id)?.name ?? pin.material_id} ·
-                v{pin.version_no}
-              </li>
-            ))}
-          </ul>
+          <Versions data={data} rows={rows} />
           <p>{t('effect')}</p>
           {data.request.app === 'knowbench' && data.request.visible && <p>{t('knowbenchHint')}</p>}
           {data.unchanged_grants.length > 0 && (
@@ -180,7 +253,7 @@ export function DisplayChange({
             >
               {t('cancel')}
             </Button>
-            {data.changes.length > 0 && (
+            {count > 0 && (
               <Button type="button" disabled={pending} onClick={confirm}>
                 {t('confirm')}
               </Button>
@@ -188,8 +261,7 @@ export function DisplayChange({
           </div>
         </div>
       )}
-      <ErrorNote error={preview.error ?? save.error} />
-      {save.data && <Result receipt={save.data} />}
+      <ErrorNote error={preview.error} />
     </div>
   )
 }

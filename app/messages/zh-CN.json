@@ -336,7 +336,16 @@
       "receipt": "操作号 {id}",
       "unverified": "尚未核实展示操作 {id} 的结果。",
       "check": "查回展示结果",
-      "resume": "返回展示设置"
+      "change": "将更改",
+      "changed": "已生效",
+      "unchanged": "未改变",
+      "unavailable": "无法办理，请核对版本和使用权限",
+      "review": "情况有变，请重新预览",
+      "pending": "尚未办理",
+      "selectReview": "选中本页需核对的资料",
+      "continue": "仅继续尚未办理的项目",
+      "position": "第 {n} 项",
+      "saving": "正在保存展示决定…"
     },
     "impact": {
       "title": "会受影响的：",

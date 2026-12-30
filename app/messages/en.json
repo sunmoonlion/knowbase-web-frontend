@@ -336,7 +336,16 @@
       "receipt": "Operation {id}",
       "unverified": "Display operation {id} has no verified result yet.",
       "check": "Check display result",
-      "resume": "Back to display settings"
+      "change": "Will change",
+      "changed": "Changed",
+      "unchanged": "Unchanged",
+      "unavailable": "Unavailable. Check the version and your access.",
+      "review": "Details changed. Review again.",
+      "pending": "Pending",
+      "selectReview": "Select items to review on this page",
+      "continue": "Continue pending items only",
+      "position": "Item {n}",
+      "saving": "Saving display changes…"
     },
     "impact": {
       "title": "What is affected:",

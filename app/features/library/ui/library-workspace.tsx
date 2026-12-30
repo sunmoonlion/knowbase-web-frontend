@@ -31,7 +31,7 @@ import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf, methodLink } from './method-shelf'
-import { DisplayChange, ResumeDisplay } from './display-change'
+import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
 import { ImpactList, MaterialDetail } from './material-detail'
 
@@ -276,8 +276,7 @@ function KnowledgeShelf({
   }
 
   return (
-    <div className="space-y-5">
-      <ResumeDisplay />
+    <DisplaySession csrfToken={csrfToken} rows={shown.map(targetOf)} setChecked={setChecked}>
       <FavoritePanel csrfToken={csrfToken} initial={location?.favoriteOperation ?? null} />
       {usage.data ? (
         <section aria-label={t('space')} className="space-y-1">
@@ -503,6 +502,6 @@ function KnowledgeShelf({
           </p>
         ) : null}
       </div>
-    </div>
+    </DisplaySession>
   )
 }
