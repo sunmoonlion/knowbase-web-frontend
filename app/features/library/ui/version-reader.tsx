@@ -40,7 +40,7 @@ export function VersionReader({ children, ...props }: Props & { children: ReactN
   const top = useRef<HTMLDivElement>(null)
   return (
     <div data-reader-open={reading || undefined} className="min-w-0 space-y-3">
-      <div ref={top} className="flex scroll-mt-20 flex-wrap items-center gap-2">
+      <div ref={top} className="flex scroll-mt-44 flex-wrap items-center gap-2 lg:scroll-mt-24">
         <Button
           type="button"
           aria-expanded={reading}

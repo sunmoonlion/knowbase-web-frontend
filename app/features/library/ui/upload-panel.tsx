@@ -148,6 +148,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
           <span className="font-medium">{t('pick')}</span>
           <input
             type="file"
+            className="block w-full min-w-0"
             accept={accept}
             disabled={busy}
             onChange={(event) => choose(event.target.files?.[0] ?? null)}

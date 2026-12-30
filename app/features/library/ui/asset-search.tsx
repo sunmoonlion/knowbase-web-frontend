@@ -6,7 +6,7 @@ import { Link } from '@/i18n/navigation'
 import type { MethodKind } from '@/contracts/library'
 import { useEntries, useMethods } from '../api/library'
 import { paths } from '../model/library'
-import { methodLink } from './method-shelf'
+import { methodLink } from '@/lib/library-location'
 
 type Group = MethodKind | 'knowledge'
 type Result = { key: string; name: string; href?: string }

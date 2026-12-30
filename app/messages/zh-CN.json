@@ -109,10 +109,11 @@
     "signupSuccessHint": "注册成功。请使用刚才的账号点击下方「登录」进入本站。"
   },
   "shell": {
-    "brand": "knowbase",
+    "brand": "KnowBase",
+    "menu": "资产菜单",
     "navigation": "knowbase 导航",
     "nav": {
-      "library": "我的知识库",
+      "library": "我的知识",
       "upload": "上传",
       "consents": "我的授权",
       "subscriptions": "我的订阅",

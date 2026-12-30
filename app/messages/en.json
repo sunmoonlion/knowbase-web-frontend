@@ -109,10 +109,11 @@
     "signupSuccessHint": "Sign-up succeeded. Click Login below to enter this app."
   },
   "shell": {
-    "brand": "knowbase",
+    "brand": "KnowBase",
+    "menu": "Assets menu",
     "navigation": "knowbase navigation",
     "nav": {
-      "library": "My knowledge library",
+      "library": "My knowledge",
       "upload": "Upload",
       "consents": "Permissions",
       "subscriptions": "My subscriptions",

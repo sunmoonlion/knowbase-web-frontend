@@ -10,10 +10,10 @@ import {
   SubscriptionScope,
   SubscriptionOrders,
   ConsentsPanel,
-  LibraryWorkspace,
   SettingsPanel,
   UploadPanel,
 } from '@/features/library'
+import { LibraryWorkspace } from '@/app/[locale]/(dashboard)/library/workspace'
 import { FavoritePanel } from '@/features/library/ui/favorite-panel'
 import messages from '@/messages/zh-CN.json'
 
@@ -22,7 +22,10 @@ const push = vi.fn()
 const replace = vi.fn()
 const leave = vi.fn()
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => search }))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => search,
+  useRouter: () => ({ push, replace }),
+}))
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -30,6 +33,7 @@ vi.mock('@/i18n/navigation', () => ({
     </a>
   ),
   useRouter: () => ({ push, replace }),
+  usePathname: () => '/library',
 }))
 vi.mock('@/lib/leave-to', () => ({ leaveTo: (url: string) => leave(url) }))
 
@@ -852,6 +856,23 @@ describe('LibraryWorkspace', () => {
       }),
     )
     page(<LibraryWorkspace csrfToken="csrf" />)
+    expect(within(screen.getByRole('banner')).getByRole('searchbox')).toBeVisible()
+    const menu = screen.getByRole('button', { name: '资产菜单' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    const nav = screen.getByRole('navigation', { name: '资产类型' })
+    expect(within(nav).getByRole('link', { name: '工具方法' })).toHaveAttribute(
+      'href',
+      '/library?method_kind=tool',
+    )
+    expect(within(nav).getByRole('link', { name: '专家方法' })).toHaveAttribute(
+      'href',
+      '/library?method_kind=expert',
+    )
+    fireEvent.keyDown(nav, { key: 'Escape' })
+    expect(menu).toHaveFocus()
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '年报' } })
     fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
     const all = await screen.findByRole('link', { name: '查看全部知识' })

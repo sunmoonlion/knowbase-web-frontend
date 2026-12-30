@@ -7,16 +7,11 @@ import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AssetPages } from './asset-pages'
+import { methodLink } from '@/lib/library-location'
 import type { MethodKind } from '@/contracts/library'
 import { Link } from '@/i18n/navigation'
 
 import { useHeldMethod, useMethods } from '../api/library'
-
-export function methodLink(kind: MethodKind, id?: string) {
-  const params = new URLSearchParams({ method_kind: kind })
-  if (id) params.set('method_holding', id)
-  return '/library?' + params
-}
 
 type Props = { kind: MethodKind; selected: string | null }
 

@@ -30,14 +30,14 @@ import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
-import { MethodShelf, methodLink } from './method-shelf'
+import { MethodShelf } from './method-shelf'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
 import { ImpactList, MaterialDetail } from './material-detail'
 
 const selectClass = 'h-8 rounded-lg border border-input bg-transparent px-2 text-sm'
 
-export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
+export function useLibraryWorkspace(csrfToken: string) {
   const search = useSearchParams()
   const location = libraryLocation(search)
   const t = useTranslations('library.methods')
@@ -57,75 +57,74 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
     if (origin) router.replace(origin)
   }
   const kind = location?.kind
-  return (
-    <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
-      <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
-        <form
-          role="search"
-          className="flex flex-wrap items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const text = draft.trim()
-            if (!text) {
-              clear()
-              return
-            }
-            if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
-            setQuery(text)
-            setGrouped(true)
-          }}
-        >
-          <Input
-            type="search"
-            className="min-w-36 flex-1"
-            maxLength={200}
-            value={draft}
-            onChange={(event) => {
-              const value = event.target.value
-              if (!value && query) clear()
-              else setDraft(value)
-            }}
-            aria-label={t('hint')}
-            placeholder={t('hint')}
-          />
-          <Button type="submit">{t('search')}</Button>
-          {query && (
-            <Button type="button" variant="outline" onClick={clear}>
-              {t('clearSearch')}
-            </Button>
-          )}
-        </form>
-        <nav aria-label={t('assets')} className="flex flex-wrap gap-1">
-          {(['knowledge', 'tool', 'expert'] as const).map((type) => (
-            <Link
-              key={type}
-              href={type === 'knowledge' ? paths.library() : methodLink(type)}
-              onClick={() => setGrouped(false)}
-              aria-current={!grouped && type === (kind ?? 'knowledge') ? 'page' : undefined}
-              className="hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium"
-            >
-              {t(type)}
-            </Link>
-          ))}
-        </nav>
-        {grouped ? (
-          <AssetSearch query={query} open={() => setGrouped(false)} />
-        ) : kind ? (
-          <MethodShelf
-            clearSearch={clearHere}
-            key={kind}
-            kind={kind}
-            query={query}
-            selected={location.method}
-          />
-        ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
-          <p role="alert">{t('missing')}</p>
-        ) : (
-          <KnowledgeShelf clearSearch={clearHere} csrfToken={csrfToken} query={query} />
-        )}
-      </MarkActions>
-    </ReadingOffers>
+  const page = useTranslations('pages.library')
+  const searchBar = (
+    <form
+      role="search"
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const text = draft.trim()
+        if (!text) {
+          clear()
+          return
+        }
+        if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
+        setQuery(text)
+        setGrouped(true)
+      }}
+    >
+      <Input
+        type="search"
+        className="min-w-36 flex-1"
+        maxLength={200}
+        value={draft}
+        onChange={(event) => {
+          const value = event.target.value
+          if (!value && query) clear()
+          else setDraft(value)
+        }}
+        aria-label={t('hint')}
+        placeholder={t('hint')}
+      />
+      <Button type="submit">{t('search')}</Button>
+      {query && (
+        <Button type="button" variant="outline" onClick={clear}>
+          {t('clearSearch')}
+        </Button>
+      )}
+    </form>
   )
+  return {
+    search: searchBar,
+    activeAsset: grouped ? undefined : (kind ?? 'knowledge'),
+    onSwitch: () => setGrouped(false),
+    content: (
+      <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
+        <h1 className="text-xl font-semibold tracking-tight">{page('title')}</h1>
+        <p className="text-muted-foreground mt-1 mb-4 text-sm">{page('lead')}</p>
+        <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
+          <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
+            {grouped ? (
+              <AssetSearch query={query} open={() => setGrouped(false)} />
+            ) : kind ? (
+              <MethodShelf
+                clearSearch={clearHere}
+                key={kind}
+                kind={kind}
+                query={query}
+                selected={location.method}
+              />
+            ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
+              <p role="alert">{t('missing')}</p>
+            ) : (
+              <KnowledgeShelf clearSearch={clearHere} csrfToken={csrfToken} query={query} />
+            )}
+          </MarkActions>
+        </ReadingOffers>
+      </div>
+    ),
+  } as const
 }
 
 function VersionChoices({ id, category }: { id: string; category: string | null }) {
@@ -496,7 +495,7 @@ function KnowledgeShelf({
           <aside
             ref={reader}
             tabIndex={-1}
-            className="min-w-0 scroll-mt-20 group-has-[[data-reader-open]]/asset:border-0 group-has-[[data-reader-open]]/asset:pl-0 lg:border-l lg:pl-6"
+            className="min-w-0 scroll-mt-44 group-has-[[data-reader-open]]/asset:border-0 group-has-[[data-reader-open]]/asset:pl-0 lg:scroll-mt-24 lg:border-l lg:pl-6"
           >
             <MaterialDetail
               key={rowKey(current)}

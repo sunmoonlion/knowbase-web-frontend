@@ -340,8 +340,14 @@ function VersionsSection({
       <ErrorNote error={versions.error ?? actions.process.error} />
       {canAddVersion(entry) ? (
         <div className="space-y-2 border-t pt-3 text-sm">
-          <span className="font-medium">{t('newVersion')}</span>
-          <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <label className="block space-y-2">
+            <span className="font-medium">{t('newVersion')}</span>
+            <input
+              className="block w-full min-w-0"
+              type="file"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
           <label className="flex items-center gap-2">
             <input
               type="checkbox"

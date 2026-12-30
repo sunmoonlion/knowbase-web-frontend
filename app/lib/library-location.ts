@@ -1,4 +1,11 @@
+import type { MethodKind } from '@/contracts/library'
 import fields from './auth/return-fields.json'
+
+export function methodLink(kind: MethodKind, id?: string) {
+  const params = new URLSearchParams({ method_kind: kind })
+  if (id) params.set('method_holding', id)
+  return '/library?' + params
+}
 
 export const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
