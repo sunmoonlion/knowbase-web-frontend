@@ -818,6 +818,41 @@ describe('LibraryWorkspace', () => {
     expect(starts).toBe(2)
   })
 
+  it.each([true, false])('从搜索返回时重查原页，游标有效 %s', async (valid) => {
+    const first = entry('a', 'uploaded', '本期.pdf')
+    const second = entry('b', 'uploaded', '前期.pdf')
+    let reads = 0
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        const params = new URL(url, 'https://base.test').searchParams
+        if (url.includes('/methods?')) return json({ items: [], total: 0, next_cursor: null })
+        if (!url.includes('/materials?')) return
+        if (params.has('q')) return json(shelf([]))
+        if (!params.has('cursor')) return json(shelf([first], 'next', 2))
+        expect(params.get('cursor')).toBe('next')
+        reads++
+        return reads === 1 || valid
+          ? json(shelf([second], null, 2))
+          : json({ code: 'cursor_expired' }, 409)
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    await screen.findByLabelText(first.material.name)
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    fireEvent.click(await screen.findByLabelText(second.material.name))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '披露' } })
+    fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
+    expect(screen.queryByLabelText(second.material.name)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '清空搜索' }))
+    if (!valid) {
+      expect(await screen.findByText(messages.library.shelf.restarted)).toBeVisible()
+      expect(screen.queryByLabelText(second.material.name)).toBeNull()
+    }
+    expect(await screen.findByLabelText((valid ? second : first).material.name)).not.toBeChecked()
+    expect(reads).toBe(2)
+  })
+
   it('没指定版本且有两版时必须选一版', async () => {
     const item = { ...ENTRIES[0], visible_version_count: 2 }
     search = new URLSearchParams({ material: item.material.material_id })
@@ -873,6 +908,8 @@ describe('LibraryWorkspace', () => {
     fireEvent.keyDown(nav, { key: 'Escape' })
     expect(menu).toHaveFocus()
     expect(menu).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.change(screen.getByLabelText('知识排序'), { target: { value: 'name' } })
+    fireEvent.click(screen.getByRole('button', { name: '卡片' }))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '年报' } })
     fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
     const all = await screen.findByRole('link', { name: '查看全部知识' })
@@ -894,6 +931,8 @@ describe('LibraryWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '清空搜索' }))
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
     expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByLabelText('知识排序')).toHaveValue('name')
+    expect(screen.getByRole('button', { name: '卡片' })).toHaveAttribute('aria-pressed', 'true')
   })
   it.each(['lost', 'revoked', 'conflict', 'reading'])(
     '核对阅读标记 %s，查回和另存不重放旧请求',

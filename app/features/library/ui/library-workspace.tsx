@@ -3,7 +3,15 @@
 import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
+import {
+  useState,
+  useRef,
+  useEffect,
+  useSyncExternalStore,
+  useImperativeHandle,
+  startTransition,
+  type Ref,
+} from 'react'
 
 import { libraryLocation } from '@/lib/library-location'
 import { CrossAppLink } from '@/components/common/cross-app-link'
@@ -21,7 +29,14 @@ import {
   useVersions,
   useVocabulary,
 } from '../api/library'
-import { EMPTY_FILTERS, formatBytes, paths, usagePercent, type Filters } from '../model/library'
+import {
+  EMPTY_FILTERS,
+  formatBytes,
+  paths,
+  usagePercent,
+  type Filters,
+  type ShelfView,
+} from '../model/library'
 import { ShelfFilters } from './shelf-filters'
 import { ShelfResults, rowKey, targetOf } from './shelf-results'
 import { ReadingOffers } from './reading-reference'
@@ -45,16 +60,24 @@ export function useLibraryWorkspace(csrfToken: string) {
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [grouped, setGrouped] = useState(false)
-  const [origin, setOrigin] = useState('')
+  const view = useRef<ShelfView>(null)
+  const [origin, setOrigin] = useState<{ href: string; view: ShelfView | null }>()
+  const [resume, setResume] = useState<ShelfView | null>(null)
   function clearHere() {
     setDraft('')
     setQuery('')
     setGrouped(false)
-    setOrigin('')
+    setOrigin(undefined)
+    setResume(null)
   }
   function clear() {
-    clearHere()
-    if (origin) router.replace(origin)
+    startTransition(() => {
+      clearHere()
+      if (origin) {
+        setResume(origin.view)
+        router.replace(origin.href)
+      }
+    })
   }
   const kind = location?.kind
   const page = useTranslations('pages.library')
@@ -69,7 +92,10 @@ export function useLibraryWorkspace(csrfToken: string) {
           clear()
           return
         }
-        if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
+        if (!query) {
+          setOrigin({ href: '/library' + (search.size ? '?' + search : ''), view: view.current })
+          setResume(null)
+        }
         setQuery(text)
         setGrouped(true)
       }}
@@ -98,7 +124,10 @@ export function useLibraryWorkspace(csrfToken: string) {
   return {
     search: searchBar,
     activeAsset: grouped ? undefined : (kind ?? 'knowledge'),
-    onSwitch: () => setGrouped(false),
+    onSwitch: () => {
+      setGrouped(false)
+      setResume(null)
+    },
     content: (
       <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
         <h1 className="text-xl font-semibold tracking-tight">{page('title')}</h1>
@@ -110,7 +139,9 @@ export function useLibraryWorkspace(csrfToken: string) {
             ) : kind ? (
               <MethodShelf
                 clearSearch={clearHere}
-                key={kind}
+                key={kind + (query ? '-search' : '')}
+                view={view}
+                resume={resume}
                 kind={kind}
                 query={query}
                 selected={location.method}
@@ -118,7 +149,14 @@ export function useLibraryWorkspace(csrfToken: string) {
             ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
               <p role="alert">{t('missing')}</p>
             ) : (
-              <KnowledgeShelf clearSearch={clearHere} csrfToken={csrfToken} query={query} />
+              <KnowledgeShelf
+                key={query ? 'search' : 'browse'}
+                view={view}
+                resume={resume}
+                clearSearch={clearHere}
+                csrfToken={csrfToken}
+                query={query}
+              />
             )}
           </MarkActions>
         </ReadingOffers>
@@ -155,6 +193,8 @@ function subscribeScreen(callback: () => void) {
 }
 
 function KnowledgeShelf({
+  view,
+  resume,
   csrfToken,
   query,
   clearSearch,
@@ -162,7 +202,10 @@ function KnowledgeShelf({
   csrfToken: string
   query: string
   clearSearch: () => void
+  view: Ref<ShelfView>
+  resume: ShelfView | null
 }) {
+  const initial = resume?.kind === 'knowledge' ? resume : null
   const t = useTranslations('library.shelf')
   const router = useRouter()
   const search = useSearchParams()
@@ -177,30 +220,33 @@ function KnowledgeShelf({
   const usage = useUsage()
   const visibility = usePreference()
   const actions = useLibraryActions(csrfToken)
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [filters, setFilters] = useState<Filters>(initial?.filters ?? EMPTY_FILTERS)
   const [selectedIds, setChecked] = useState<string[]>([])
 
   const filtered = !!(category || activeFolder || query || Object.values(filters).some(Boolean))
-  const [order, setOrder] = useState('recent')
-  const entries = useEntries({
-    order,
-    folder: activeFolder,
-    category,
-    q: query,
-    subject: filters.subject.trim(),
-    basis: filters.basis,
-    topic: filters.topic,
-    industry: filters.industry,
-    data_format: filters.dataFormat,
-    institution: filters.institution.trim(),
-    analyst: filters.analyst.trim(),
-    rating: filters.rating.trim(),
-    doc_class: filters.docClass,
-    doc_type: filters.docType,
-    year: filters.year,
-    shown_to: filters.shownTo,
-    unconfirmed: filters.unconfirmed ? 'true' : null,
-  })
+  const [order, setOrder] = useState(initial?.order ?? 'recent')
+  const entries = useEntries(
+    {
+      order,
+      folder: activeFolder,
+      category,
+      q: query,
+      subject: filters.subject.trim(),
+      basis: filters.basis,
+      topic: filters.topic,
+      industry: filters.industry,
+      data_format: filters.dataFormat,
+      institution: filters.institution.trim(),
+      analyst: filters.analyst.trim(),
+      rating: filters.rating.trim(),
+      doc_class: filters.docClass,
+      doc_type: filters.docType,
+      year: filters.year,
+      shown_to: filters.shownTo,
+      unconfirmed: filters.unconfirmed ? 'true' : null,
+    },
+    initial?.page,
+  )
   const shown = entries.data?.items ?? []
   const pickedIds = new Set(selectedIds)
   const selectedRows = shown.filter((e) => pickedIds.has(rowKey(e)))
@@ -220,7 +266,14 @@ function KnowledgeShelf({
     () => window.matchMedia?.('(max-width: 639px)').matches ?? false,
     () => false,
   )
-  const [preference, choose] = useState<boolean | null>(null)
+  const [preference, choose] = useState<boolean | null>(initial?.preference ?? null)
+  useImperativeHandle(view, () => ({
+    kind: 'knowledge' as const,
+    filters,
+    order,
+    preference,
+    page: entries.position,
+  }))
   const cards = preference ?? narrow
   const anchor = useRef<{ trigger: HTMLButtonElement; top: number } | null>(null)
   const reader = useRef<HTMLElement | null>(null)

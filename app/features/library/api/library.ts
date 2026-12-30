@@ -4,6 +4,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { z } from 'zod'
+import type { AssetPageState } from '../model/library'
 
 import {
   preferenceSchema,
@@ -136,13 +137,12 @@ const currentHolding = {
   refetchOnWindowFocus: true,
 } as const
 
-type PageState = { scope: string; history: string[]; expired: boolean }
-
 function useAssetPage<T extends { next_cursor: string | null }>(
   scope: string,
   read: (url: string) => Promise<T>,
+  resume?: AssetPageState,
 ) {
-  const [state, set] = useState<PageState>({ scope, history: [], expired: false })
+  const [state, set] = useState<AssetPageState>(resume ?? { scope, history: [], expired: false })
   const changed = state.scope !== scope
   const history = changed ? [] : state.history
   const cursor = history.at(-1)
@@ -159,6 +159,7 @@ function useAssetPage<T extends { next_cursor: string | null }>(
   return {
     ...result,
     data,
+    position: state,
     expired: state.expired,
     page: history.length + 1,
     previous: cursor
@@ -168,10 +169,13 @@ function useAssetPage<T extends { next_cursor: string | null }>(
   }
 }
 
-export function useEntries(filters: Record<string, string | null | undefined>) {
+export function useEntries(
+  filters: Record<string, string | null | undefined>,
+  resume?: AssetPageState,
+) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
-  return useAssetPage(BASE + '/materials?' + params, (url) => get(shelfPageSchema, url))
+  return useAssetPage(BASE + '/materials?' + params, (url) => get(shelfPageSchema, url), resume)
 }
 
 // 上传只查本人同名资料，描述由用户继续编辑时无需重新扫描整库。
@@ -913,6 +917,7 @@ export function useMethods(
     limit = 30,
     methodId,
     version,
+    resume,
   }: {
     query?: string
     source?: string
@@ -920,6 +925,7 @@ export function useMethods(
     limit?: number
     methodId?: string
     version?: number
+    resume?: AssetPageState
   },
 ) {
   const params = new URLSearchParams({ kind, order, limit: String(limit) })
@@ -927,18 +933,22 @@ export function useMethods(
   if (source) params.set('source', source)
   if (methodId) params.set('method_id', methodId)
   if (version !== undefined) params.set('version', String(version))
-  return useAssetPage(BASE + '/methods?' + params, async (url) => {
-    const page = await get(methodPageSchema, url)
-    if (
-      page.items.some(
-        (item) =>
-          item.kind !== kind ||
-          (methodId && item.method_id !== methodId) ||
-          (version !== undefined && item.version !== version) ||
-          (source && !item.sources.some((s) => s === source)),
+  return useAssetPage(
+    BASE + '/methods?' + params,
+    async (url) => {
+      const page = await get(methodPageSchema, url)
+      if (
+        page.items.some(
+          (item) =>
+            item.kind !== kind ||
+            (methodId && item.method_id !== methodId) ||
+            (version !== undefined && item.version !== version) ||
+            (source && !item.sources.some((s) => s === source)),
+        )
       )
-    )
-      throw new LibraryContractError()
-    return page
-  })
+        throw new LibraryContractError()
+      return page
+    },
+    resume,
+  )
 }

@@ -1,7 +1,8 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useState, useImperativeHandle, type Ref } from 'react'
+import type { ShelfView } from '../model/library'
 
 import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
@@ -117,13 +118,22 @@ export function MethodShelf({
   selected,
   query,
   clearSearch,
-}: Props & { query: string; clearSearch: () => void }) {
+  view,
+  resume,
+}: Props & {
+  query: string
+  clearSearch: () => void
+  view: Ref<ShelfView>
+  resume: ShelfView | null
+}) {
+  const initial = resume?.kind === kind ? resume : null
   const t = useTranslations('library.methods')
-  const [source, setSource] = useState('')
-  const [order, setOrder] = useState('recent')
-  const [draft, setDraft] = useState('')
-  const [version, setVersion] = useState<number>()
-  const results = useMethods(kind, { query, source, order, version })
+  const [source, setSource] = useState(initial?.source ?? '')
+  const [order, setOrder] = useState(initial?.order ?? 'recent')
+  const [draft, setDraft] = useState(initial?.draft ?? '')
+  const [version, setVersion] = useState<number | undefined>(initial?.version)
+  const results = useMethods(kind, { query, source, order, version, resume: initial?.page })
+  useImperativeHandle(view, () => ({ kind, order, source, draft, version, page: results.position }))
   const select = 'h-10 max-w-full rounded-lg border border-input bg-background px-2'
   const page = results.data
   const filtered = !!(source || query || version)

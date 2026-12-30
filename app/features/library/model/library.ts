@@ -1,5 +1,5 @@
 // 我的数据（knowbase web端，SDD 0044）的状态与算法：不取数、不渲染。
-import type { Description, Entry, Recognition, Vocabulary } from '@/contracts/library'
+import type { Description, Entry, MethodKind, Recognition, Vocabulary } from '@/contracts/library'
 
 // —— 展示到哪里（0044 第 2.2 节） ——
 
@@ -85,6 +85,14 @@ export type Filters = {
   shownTo: string
   unconfirmed: boolean
 }
+
+export type AssetPageState = { scope: string; history: string[]; expired: boolean }
+
+// 搜索前只记浏览条件。正文、勾选和待确认的操作均不随返回恢复。
+export type ShelfView = { page: AssetPageState; order: string } & (
+  | { kind: 'knowledge'; filters: Filters; preference: boolean | null }
+  | { kind: MethodKind; source: string; version?: number; draft: string }
+)
 
 export const EMPTY_FILTERS: Filters = {
   basis: '',
