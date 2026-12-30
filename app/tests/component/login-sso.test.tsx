@@ -155,6 +155,15 @@ it.each([
     '/zh-CN/dashboard?material=m-1&version_no=4&user=other',
     '/zh-CN/library?material=m-1&version_no=4',
   ],
+  [
+    '/zh-CN/settings?preferenceOperation=4bdb21a3-b4df-448e-a782-926310765030&search=private',
+    '/zh-CN/settings?preferenceOperation=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
+  [
+    '/zh-CN/settings?preferenceOperation=4bdb21a3-b4df-448e-a782-926310765030&preferenceOperation=x',
+    '/zh-CN/settings',
+  ],
+  ['/zh-CN/settings?preferenceOperation=x', '/zh-CN/settings'],
   ['/zh-CN/settings?token=secret', '/zh-CN/settings'],
 ])(
   'limits private return fields before SSO and on an existing session (%s)',

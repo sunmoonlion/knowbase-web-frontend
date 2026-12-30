@@ -12,7 +12,7 @@ import { leaveTo } from '@/lib/leave-to'
 
 import {
   errorCode,
-  useAccount,
+  usePreference,
   useAddVersion,
   useSameName,
   useRecognize,
@@ -48,7 +48,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const origin = useCrossAppOrigin()
   const vocabulary = useVocabulary()
   const usage = useUsage()
-  const account = useAccount()
+  const preference = usePreference()
   const recognize = useRecognize(csrfToken)
   const upload = useUpload(csrfToken)
   const addVersion = useAddVersion(csrfToken)
@@ -286,9 +286,11 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                 <span className="text-muted-foreground block text-xs">{t('processHint')}</span>
               </span>
             </label>
-            {account.data ? (
+            {preference.data ? (
               <p className="text-muted-foreground text-xs">
-                {account.data.displays_by_default ? t('defaultShown') : t('defaultNotShown')}
+                {preference.data.upload.length
+                  ? t('defaultShown', { apps: preference.data.upload.join('、') })
+                  : t('defaultNotShown')}
               </p>
             ) : null}
             <div className="flex items-center gap-3">

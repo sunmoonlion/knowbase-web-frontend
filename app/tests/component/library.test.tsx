@@ -121,7 +121,14 @@ const USAGE = {
   max_item_bytes: 50 * 1024 * 1024,
   accepted: ['.pdf'],
 }
-const ACCOUNT = { default_display: true, seen: true, displays_by_default: true }
+const SELECTION = {
+  revision: 1,
+  operation_id: crypto.randomUUID(),
+  decided_at: '2026-12-29T06:30:00Z',
+  upload: ['knowbench', 'knowlab'],
+  collected: [],
+}
+const INACTIVE = { revision: 0, operation_id: null, decided_at: null, upload: [], collected: [] }
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -161,7 +168,7 @@ function routes(
     if (url.endsWith('/library/folders')) return json({ revision: 0, items: [] })
     if (url.endsWith('/vocabulary')) return json(VOCABULARY)
     if (url.endsWith('/usage')) return json(USAGE)
-    if (url.endsWith('/account')) return json(ACCOUNT)
+    if (url.endsWith('/display-preference')) return json(SELECTION)
     if (url.endsWith('/library/materials/m-buy')) return json(ENTRIES[1])
     if (url.includes('/library/materials?') && init?.method !== 'POST') {
       const params = new URL(url, 'https://base.test').searchParams
@@ -1594,22 +1601,60 @@ describe('LibraryWorkspace', () => {
       expect(urls).toHaveLength(2)
     },
   )
-  it('新账号可在设置页直接记录关闭', async () => {
-    const fetcher = routes((url, init) =>
-      url.endsWith('/account')
-        ? json({ ...ACCOUNT, seen: init?.method === 'PUT', displays_by_default: false })
-        : undefined,
+  it.each(['off', 'lost', 'stale'])('展示偏好按两种来源确认，换版或失联不重发 %s', async (mode) => {
+    const t = messages.library.settings
+    const changes: RequestInit[] = []
+    let lookup = 0
+    let record: typeof SELECTION | undefined
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (record && url.endsWith('/display-preference?operation_id=' + record.operation_id)) {
+          lookup++
+          return lookup === 1 ? json({}, 503) : json(record)
+        }
+        if (!url.endsWith('/display-preference')) return
+        if (init?.method === 'PUT') {
+          changes.push(init)
+          if (mode === 'stale') return json({ code: 'preview_changed' }, 409)
+          record = { ...SELECTION, ...JSON.parse(String(init.body)), revision: 1 }
+          return mode === 'lost' ? json({}, 503) : json(record)
+        }
+        return record ? json({}, 503) : json(INACTIVE)
+      }),
     )
-    vi.stubGlobal('fetch', fetcher)
     page(<SettingsPanel csrfToken={'c'.repeat(32)} />)
-    fireEvent.click(await screen.findByRole('button', { name: '改为不默认展示' }))
-    await waitFor(() =>
-      expect(
-        fetcher.mock.calls.some(
-          ([, init]) => init?.body === JSON.stringify({ default_display: false }),
-        ),
-      ).toBe(true),
-    )
+    const click = async (name: string) =>
+      fireEvent.click(await screen.findByRole('button', { name }))
+    if (mode !== 'off') {
+      const group = await screen.findByRole('group', { name: t.upload })
+      fireEvent.click(within(group).getByLabelText('knowbench'))
+    }
+    await click(t.preview)
+    expect(changes).toHaveLength(0)
+    await click(t.confirm)
+    if (mode === 'stale') {
+      expect(await screen.findByText(t.conflict)).toBeVisible()
+      expect(screen.queryByRole('button', { name: t.confirm })).toBeNull()
+    } else {
+      if (mode === 'lost') {
+        expect(await screen.findByText(t.notFound)).toBeVisible()
+        expect(window.location.href).toContain('preferenceOperation=' + record?.operation_id)
+        await click(t.lookup)
+        expect(lookup).toBe(2)
+        expect(await screen.findByText(t.failed)).toBeVisible()
+      }
+      expect(await screen.findByText(new RegExp(t.saved))).toBeVisible()
+      expect(screen.getByText(new RegExp(String(record?.operation_id)))).toBeVisible()
+    }
+    expect(changes).toHaveLength(1)
+    expect(JSON.parse(String(changes[0].body))).toEqual({
+      operation_id: expect.any(String),
+      revision: 0,
+      upload: mode === 'off' ? [] : ['knowbench'],
+      collected: [],
+    })
+    expect((changes[0].headers as Record<string, string>)['X-CSRF-Token']).toBe('c'.repeat(32))
   })
   it('批量删除显示逐份影响，第二份失败后只重试剩下的资料', async () => {
     const rows = [entry('m-a', 'uploaded', 'a.txt'), entry('m-b', 'uploaded', 'b.txt')]
@@ -1690,26 +1735,16 @@ describe('LibraryWorkspace', () => {
     expect(await within(select.closest('section')!).findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '改许可档' })).toBeDisabled()
   })
-  it('asks for the default-display choice the first time', async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = []
-    vi.stubGlobal(
-      'fetch',
-      routes((url, init) => {
-        calls.push({ url, init })
-        if (url.endsWith('/account') && init?.method === 'PUT') return json(ACCOUNT)
-        if (url.endsWith('/account'))
-          return json({ ...ACCOUNT, seen: false, displays_by_default: false })
-        return undefined
-      }),
+  it('首次只引导本人去设置，不在首页直接扩大展示', async () => {
+    const fetcher = routes((url) =>
+      url.endsWith('/display-preference') ? json(INACTIVE) : undefined,
     )
+    vi.stubGlobal('fetch', fetcher)
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-    fireEvent.click(await screen.findByRole('button', { name: '知道了，保持开' }))
-    await waitFor(() =>
-      expect(calls.some((c) => c.url.endsWith('/account') && c.init?.method === 'PUT')).toBe(true),
-    )
-    const put = calls.find((c) => c.init?.method === 'PUT')
-    expect(JSON.parse(String(put?.init?.body))).toEqual({ default_display: true })
-    expect((put?.init?.headers as Record<string, string>)['X-CSRF-Token']).toBe('c'.repeat(32))
+    expect(
+      await screen.findByRole('link', { name: messages.library.shelf.defaultTitle }),
+    ).toHaveAttribute('href', '/settings')
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0)
   })
 })
 

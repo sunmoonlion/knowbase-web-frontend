@@ -139,8 +139,8 @@ export function MaterialDetail({
       <VersionsSection entry={entry} csrfToken={csrfToken} actions={actions} />
       <DisplaySection entry={entry} actions={actions} />
       <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
-      {canConvert(entry) ? <ConvertSection key={id} entry={entry} actions={actions} /> : null}
-      <ReadReceipts key={id} owner={entry.material.mine} id={id} />
+      {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
+      <ReadReceipts owner={entry.material.mine} id={id} />
       {entry.material.mine ? <HistorySection id={id} /> : null}
       {entry.material.mine ? (
         <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />

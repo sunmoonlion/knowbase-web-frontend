@@ -394,6 +394,7 @@ export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
 
 export function remember(
   key:
+    | 'preferenceOperation'
     | 'displayOperation'
     | 'folderOperation'
     | 'markOperation'

@@ -26,6 +26,6 @@
   "subscriptions": ["subscription", "revision"],
   "upload": ["from", "ref"],
   "resume": ["ref"],
-  "settings": [],
+  "settings": ["preferenceOperation"],
   "supply": []
 }

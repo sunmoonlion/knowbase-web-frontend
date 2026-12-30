@@ -13,7 +13,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 
 import {
   impactQuery,
-  useAccount,
+  usePreference,
   useEntries,
   useEntry,
   useLibraryActions,
@@ -176,7 +176,7 @@ function KnowledgeShelf({
   const pinned = useEntry(selected, version, location?.holding ?? null)
   const vocabulary = useVocabulary()
   const usage = useUsage()
-  const account = useAccount()
+  const visibility = usePreference()
   const actions = useLibraryActions(csrfToken)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [selectedIds, setChecked] = useState<string[]>([])
@@ -296,30 +296,14 @@ function KnowledgeShelf({
         </section>
       ) : null}
 
-      {account.data && !account.data.seen ? (
-        <section className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-          <p className="font-medium">{t('defaultTitle')}</p>
+      {visibility.data?.revision === 0 && (
+        <section className="rounded-lg border p-3 text-sm">
           <p>{t('defaultExplain')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => actions.acknowledge.mutate({ defaultDisplay: true })}
-            >
-              {t('defaultKeep')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => actions.acknowledge.mutate({ defaultDisplay: false })}
-            >
-              {t('defaultOff')}
-            </Button>
-          </div>
-          <ErrorNote error={actions.acknowledge.error} />
+          <Link href={paths.settings} className="text-primary underline">
+            {t('defaultTitle')}
+          </Link>
         </section>
-      ) : null}
+      )}
 
       {unconfirmed > 0 ? (
         <section className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">

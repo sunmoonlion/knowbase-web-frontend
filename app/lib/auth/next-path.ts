@@ -26,6 +26,11 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
   }
   if (page === 'resume' && (query.size !== 1 || !uuidPattern.test(query.get('ref') ?? '')))
     return path
+  if (
+    page === 'settings' &&
+    (query.size !== 1 || !uuidPattern.test(query.get('preferenceOperation') ?? ''))
+  )
+    return path
   if (page === 'library' && !libraryLocation(entries)) return path
   return query.size ? `${path}?${query}` : path
 }

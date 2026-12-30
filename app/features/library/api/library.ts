@@ -6,7 +6,8 @@ import { useState } from 'react'
 import type { z } from 'zod'
 
 import {
-  accountSchema,
+  preferenceSchema,
+  type PreferenceDecision,
   conversionSchema,
   readingPageSchema,
   tablePageSchema,
@@ -435,10 +436,52 @@ export function useImpact(id: string, enabled: boolean) {
   return useQuery({ ...impactQuery(id), enabled })
 }
 
-export function useAccount() {
+const prefUrl = BASE + '/display-preference'
+const currentPreference = [...keys.all, 'preference', null] as const
+export function usePreference(operation?: string) {
+  const client = useQueryClient()
   return useQuery({
-    queryKey: [...keys.all, 'account'],
-    queryFn: () => get(accountSchema, `${BASE}/account`),
+    ...currentHolding,
+    refetchOnWindowFocus: !operation,
+    queryKey: operation ? [...keys.all, 'preference', operation] : currentPreference,
+    queryFn: async ({ signal }) => {
+      const result = parse(
+        preferenceSchema,
+        await requestJson<unknown>(
+          operation ? prefUrl + '?operation_id=' + encodeURIComponent(operation) : prefUrl,
+          { signal },
+        ),
+      )
+      if (operation) {
+        if (result.operation_id !== operation) throw new LibraryContractError()
+        void client.invalidateQueries({ queryKey: currentPreference })
+      }
+      return result
+    },
+  })
+}
+
+export function useSavePreference(csrfToken: string) {
+  const client = useQueryClient()
+  return useMutation({
+    retry: false,
+    mutationFn: async (action: PreferenceDecision) => {
+      const saved = parse(
+        preferenceSchema,
+        await requestJson<unknown>(prefUrl, { method: 'PUT', body: action, csrfToken }),
+      )
+      if (
+        saved.operation_id !== action.operation_id ||
+        saved.revision !== action.revision + 1 ||
+        saved.upload.join() !== action.upload.join() ||
+        saved.collected.join() !== action.collected.join()
+      )
+        throw new LibraryContractError()
+      return saved
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: currentPreference })
+    },
   })
 }
 
@@ -821,11 +864,6 @@ export function useLibraryActions(csrfToken: string) {
       send(useSchema, `${material(id)}/versions/${versionNo}/processing`, 'POST'),
     onSuccess: refresh,
   })
-  const acknowledge = useMutation({
-    mutationFn: ({ defaultDisplay }: { defaultDisplay: boolean }) =>
-      send(accountSchema, `${BASE}/account`, 'PUT', { default_display: defaultDisplay }),
-    onSuccess: refresh,
-  })
   return {
     describe,
     setLicense,
@@ -834,7 +872,6 @@ export function useLibraryActions(csrfToken: string) {
     remove,
     convert,
     process,
-    acknowledge,
   }
 }
 

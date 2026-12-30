@@ -350,11 +350,23 @@ export const impactSchema = z.object({
   active_grants: z.number().int(),
 })
 
-export const accountSchema = z.object({
-  default_display: z.boolean(),
-  seen: z.boolean(),
-  displays_by_default: z.boolean(),
-})
+const destinations = z
+  .array(z.enum(['knowbench', 'knowlab']))
+  .max(2)
+  .refine((v) => new Set(v).size === v.length)
+export const preferenceSchema = z
+  .object({
+    revision: z.number().int().nonnegative(),
+    operation_id: z.uuid().nullable(),
+    decided_at: z.iso.datetime({ offset: true }).nullable(),
+    upload: destinations,
+    collected: destinations,
+  })
+  .refine((v) =>
+    v.revision > 0
+      ? !!v.decided_at
+      : !v.operation_id && !v.decided_at && !v.upload.length && !v.collected.length,
+  )
 
 export const expertSchema = z.object({
   expert_id: z.string(),
@@ -544,7 +556,10 @@ export type Rendition = z.infer<typeof renditionSchema>
 export type Use = z.infer<typeof useSchema>
 export type HistoryEntry = z.infer<typeof historyEntrySchema>
 export type Impact = z.infer<typeof impactSchema>
-export type Account = z.infer<typeof accountSchema>
+export type DisplayPreference = z.infer<typeof preferenceSchema>
+export type PreferenceDecision = Omit<DisplayPreference, 'operation_id' | 'decided_at'> & {
+  operation_id: string
+}
 export type Expert = z.infer<typeof expertSchema>
 export type PlatformConsent = z.infer<typeof platformConsentSchema>
 export type Subscription = z.infer<typeof subscriptionSchema>
