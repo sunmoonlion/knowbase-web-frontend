@@ -33,6 +33,7 @@ export function ShelfResults({
 }) {
   const t = useTranslations('library.shelf')
   const form = useTranslations('library.form')
+  const reading = useTranslations('library.readings')
   const pickedIds = new Set(selectedIds)
   return (
     <table className={cards ? 'block w-full text-sm' : 'w-full text-sm'}>
@@ -125,6 +126,13 @@ export function ShelfResults({
                   {t(`origin.${entry.material.content_origin}`)}
                   {' · '}
                   {t('versionCount', { count: entry.visible_version_count })}
+                </span>
+                <span className="text-muted-foreground block text-xs">
+                  {t('availableForms', {
+                    readings: entry.ready_readings
+                      .map((kind) => t('readingSeparator') + reading(kind))
+                      .join(''),
+                  })}
                 </span>
               </td>
               <td className="p-2 text-xs [overflow-wrap:anywhere]">

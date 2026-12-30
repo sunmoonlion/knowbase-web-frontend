@@ -508,6 +508,8 @@
         "upload": "Upload",
         "output": "Output"
       },
+      "availableForms": "Available formats: Original{readings}",
+      "readingSeparator": ", ",
       "versionCount": "{count} versions",
       "noDescription": "No description",
       "statusUnconfirmed": "To confirm",

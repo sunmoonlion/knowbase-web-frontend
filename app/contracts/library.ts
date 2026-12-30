@@ -44,6 +44,7 @@ export const conversionSchema = z.object({
 export const entrySchema = z.object({
   holding_id: z.string().uuid(),
   visible_version_count: z.number().int().positive(),
+  ready_readings: z.array(z.enum(['text', 'pages', 'table'])),
   category: z.string(),
   material: z.object({
     material_id: z.string(),

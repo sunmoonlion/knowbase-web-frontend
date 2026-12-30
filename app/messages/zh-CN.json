@@ -508,6 +508,8 @@
         "upload": "上传",
         "output": "产出"
       },
+      "availableForms": "可用形式：原件{readings}",
+      "readingSeparator": "、",
       "versionCount": "{count} 版",
       "noDescription": "没有描述",
       "statusUnconfirmed": "待确认",

@@ -99,6 +99,7 @@ function entry(id: string, category: string, name: string) {
     },
     holding_id: crypto.randomUUID(),
     visible_version_count: 1,
+    ready_readings: id === 'm-up' ? ['text' as const, 'pages' as const] : [],
     holding: {
       basis: category === 'purchased' ? 'purchase' : 'upload',
       license: 'self',
@@ -1466,7 +1467,9 @@ describe('LibraryWorkspace', () => {
     )
     const count = urls.length
     fireEvent.click(await screen.findByLabelText('我的年报.pdf'))
+    expect(screen.getByText('可用形式：原件、正文、按页文字')).toBeVisible()
     await click('卡片')
+    expect(screen.getByText('可用形式：原件、正文、按页文字')).toBeVisible()
     expect(screen.getByLabelText('我的年报.pdf')).toBeChecked()
     await click('列表')
     expect(urls).toHaveLength(count)
