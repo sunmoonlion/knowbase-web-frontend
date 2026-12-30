@@ -66,7 +66,12 @@ export function canChangeLicense(entry: Entry) {
 
 // 产出区的才能「转为数据」；转过来的那份不在产出栏
 export function canConvert(entry: Entry) {
-  return entry.category === 'output' && entry.material.mine
+  return (
+    entry.category === 'output' &&
+    entry.material.mine &&
+    entry.material.provenance?.caller === 'knowbench' &&
+    !entry.material.provenance.evidence
+  )
 }
 
 // 产出不改（测试证据只增不改）；买来的、采集来的没有上传新版本

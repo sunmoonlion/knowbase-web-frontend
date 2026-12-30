@@ -260,6 +260,13 @@
       "saveConfirm": "保存并确认",
       "saveOnly": "只保存",
       "notOwner": "描述由所有者维护。",
+      "workspaceSource": "个人知识第 1 版来自工作台交付修订 {revision}，文件第 {version} 版",
+      "partialDelivery": "交付时有必需资料缺失。",
+      "deliveryEvidence": "核对原交付",
+      "originalTask": "原任务 {task} · 来源运行 {run}",
+      "openDelivery": "回工作台查看原任务",
+      "noWorkbench": "暂时无法打开工作台。",
+      "missingSource": "无法核实原交付版本。",
       "contentVersions": "内容版本与读法",
       "versionsHint": "内容版本是内容的替换；读法是同一版的正文、按页文字、表格、检索索引。",
       "download": "下载",
@@ -322,10 +329,16 @@
       "grants": "{count} 条在跑的授权钉着它（到期或任务结束为止）"
     },
     "convert": {
-      "title": "产出转为数据",
-      "hint": "新建一份资料，自动带出处（哪位专家哪一版、哪件任务、用了哪几份数据）。上游有受限数据的，不能选高于上游的档。",
-      "submit": "转为数据",
-      "done": "已转为数据，在「我上传的」里。"
+      "title": "收入个人知识",
+      "hint": "按当前版本保存一份，保留原出处。不会自动向其他应用展示。",
+      "submit": "确认收入",
+      "done": "这份成果已收入个人知识。",
+      "lost": "已经收入，当前无法打开原个人版本。",
+      "open": "查看个人版本（{index}）",
+      "unconfirmed": "结果待核，请查回原操作，勿再次提交。",
+      "checking": "正在核对原版、留存许可和已收记录。",
+      "lookup": "查回收录结果",
+      "scope": "原任务 {task} · 第 {version} 版 · 许可上限为{limit}"
     },
     "reads": {
       "title": "谁读过",

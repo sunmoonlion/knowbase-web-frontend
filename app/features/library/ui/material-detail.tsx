@@ -1,6 +1,9 @@
 'use client'
 
+import { z } from 'zod'
+import { CrossAppLink } from '@/components/common/cross-app-link'
 import { useSearchParams } from 'next/navigation'
+import { ApiClientError } from '@/lib/common/api-client'
 import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -18,6 +21,7 @@ import {
   useAddVersion,
   useExperts,
   useHistory,
+  useConversion,
   useImpact,
   useLibraryActions,
   useRenditions,
@@ -44,6 +48,51 @@ import { DescriptionForm } from './description-form'
 import { ErrorNote } from './error-note'
 
 const sectionClass = 'space-y-3 rounded-lg border p-4'
+
+const deliverySource = z.object({
+  task: z.uuid(),
+  run: z.uuid(),
+  revision: z.number().int().positive(),
+  version: z.number().int().positive(),
+  incomplete: z.boolean(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+})
+
+function DeliverySource({ entry }: { entry: Entry }) {
+  const t = useTranslations('library.detail')
+  const { mine, content_origin, provenance } = entry.material
+  if (
+    !mine ||
+    content_origin !== 'output' ||
+    provenance?.caller !== 'knowbench' ||
+    !provenance.workspace
+  )
+    return null
+  const found = deliverySource.safeParse(provenance.workspace)
+  if (!found.success) return <p>{t('missingSource')}</p>
+  const ref = found.data
+  return (
+    <section className="space-y-1 text-sm break-all">
+      <h3 className="font-medium">
+        {t('workspaceSource', { revision: ref.revision, version: ref.version })}
+      </h3>
+      {ref.incomplete && <p>{t('partialDelivery')}</p>}
+      <details>
+        <summary>{t('deliveryEvidence')}</summary>
+        <p>{t('originalTask', { task: ref.task, run: ref.run })}</p>
+        <p>SHA-256 · {ref.sha256}</p>
+      </details>
+      <CrossAppLink
+        to="knowbench.delivery"
+        refValue={ref.task}
+        className="underline"
+        fallback={<span>{t('noWorkbench')}</span>}
+      >
+        {t('openDelivery')}
+      </CrossAppLink>
+    </section>
+  )
+}
 
 // 一份资料的详情（0044 第 2.2 节）：描述、内容版本与读法、展示按钮、许可档、谁读过、删。
 export function MaterialDetail({
@@ -78,6 +127,7 @@ export function MaterialDetail({
           {t('close')}
         </Button>
       </header>
+      <DeliverySource entry={entry} />
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken} />
       {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
       <DescriptionSection
@@ -89,7 +139,7 @@ export function MaterialDetail({
       <VersionsSection entry={entry} csrfToken={csrfToken} actions={actions} />
       <DisplaySection entry={entry} actions={actions} />
       <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
-      {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
+      {canConvert(entry) ? <ConvertSection key={id} entry={entry} actions={actions} /> : null}
       <ReadReceipts key={id} owner={entry.material.mine} id={id} />
       {entry.material.mine ? <HistorySection id={id} /> : null}
       {entry.material.mine ? (
@@ -498,11 +548,50 @@ function ConvertSection({ entry, actions }: { entry: Entry; actions: Actions }) 
   const [name, setName] = useState(entry.material.name)
   const [license, setLicense] = useState('self')
   const [attest, setAttest] = useState(false)
+  const id = entry.material.material_id
+  const [operation, setOperation] = useState<string | null>(null)
+  const status = useConversion(id, entry.version.version_no, operation)
+  const result = status.data
   const raising = needsAttest('self', license)
+  const submitted = actions.convert.variables?.id === id
+  const pending = submitted && actions.convert.isPending
+  if (result?.saved && !status.isError)
+    return (
+      <section className={sectionClass}>
+        <p role="status">{result.available.length ? t('done') : t('lost')}</p>
+        {result.available.map((target, index) => (
+          <Link
+            key={target}
+            className="text-primary block underline"
+            href={paths.library('uploaded', target, 1)}
+          >
+            {t('open', { index: index + 1 })}
+          </Link>
+        ))}
+      </section>
+    )
+  if (!result || status.isError || operation)
+    return (
+      <section className={sectionClass}>
+        <p role="status">{operation ? t('unconfirmed') : t('checking')}</p>
+        <ErrorNote error={status.error} />
+        <Button type="button" disabled={status.isFetching} onClick={() => void status.refetch()}>
+          {t('lookup')}
+        </Button>
+      </section>
+    )
+  const valid = !needsAttest(result.maximum, license)
   return (
     <section className={sectionClass}>
       <h3 className="font-medium">{t('title')}</h3>
       <p className="text-muted-foreground text-xs">{t('hint')}</p>
+      <p className="text-sm break-all">
+        {t('scope', {
+          version: entry.version.version_no,
+          limit: tl(result.maximum),
+          task: String(entry.material.provenance?.task_ref ?? '—'),
+        })}
+      </p>
       <Input value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
       <select
         className="h-8 rounded-lg border px-2 text-sm"
@@ -512,7 +601,7 @@ function ConvertSection({ entry, actions }: { entry: Entry; actions: Actions }) 
           setAttest(false)
         }}
       >
-        {LICENSES.map((code) => (
+        {LICENSES.filter((code) => !needsAttest(result.maximum, code)).map((code) => (
           <option key={code} value={code}>
             {tl(code)}
           </option>
@@ -527,15 +616,26 @@ function ConvertSection({ entry, actions }: { entry: Entry; actions: Actions }) 
       <Button
         type="button"
         size="sm"
-        disabled={(raising && !attest) || actions.convert.isPending}
-        onClick={() =>
-          actions.convert.mutate({ id: entry.material.material_id, name, license, attest })
-        }
+        disabled={!valid || !name.trim() || (raising && !attest) || pending}
+        onClick={() => {
+          const decision = crypto.randomUUID()
+          actions.convert.mutate(
+            { id, operation: decision, name, license, attest },
+            {
+              onSuccess: () => setOperation(decision),
+              onError: (error) => {
+                if (
+                  !(error instanceof ApiClientError && [400, 403, 413, 422].includes(error.status))
+                )
+                  setOperation(decision)
+              },
+            },
+          )
+        }}
       >
         {t('submit')}
       </Button>
-      {actions.convert.isSuccess ? <p className="text-sm">{t('done')}</p> : null}
-      <ErrorNote error={actions.convert.error} />
+      <ErrorNote error={submitted && actions.convert.error} />
     </section>
   )
 }

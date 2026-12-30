@@ -7,6 +7,7 @@ import type { z } from 'zod'
 
 import {
   accountSchema,
+  conversionSchema,
   readingPageSchema,
   type ReadWindow,
   marksSchema,
@@ -337,6 +338,27 @@ export function useDisplayChange(csrfToken: string) {
     onSettled: refresh,
   })
   return { preview, save }
+}
+
+export function useConversion(id: string, version: number, operation: string | null) {
+  return useQuery({
+    queryKey: [...keys.entry(id), 'conversion', version, operation],
+    ...currentHolding,
+    retry: false,
+    queryFn: async () => {
+      const result = await get(
+        conversionSchema,
+        material(id) + '/conversion' + (operation ? '?operation=' + seg(operation) : ''),
+      )
+      if (
+        result.source !== id ||
+        result.version !== version ||
+        (!result.saved && result.available.length)
+      )
+        throw new LibraryContractError()
+      return result
+    },
+  })
 }
 
 export function useDisplayReceipt(id: string | null) {
@@ -704,15 +726,19 @@ export function useLibraryActions(csrfToken: string) {
   const convert = useMutation({
     mutationFn: ({
       id,
+      operation,
       name,
       license,
       attest,
     }: {
       id: string
+      operation: string
       name?: string
       license: string
       attest: boolean
-    }) => send(entrySchema, `${material(id)}/convert`, 'POST', { name, license, attest }),
+    }) =>
+      send(entrySchema, `${material(id)}/convert`, 'POST', { operation, name, license, attest }),
+    retry: false,
     onSuccess: refresh,
   })
   const process = useMutation({

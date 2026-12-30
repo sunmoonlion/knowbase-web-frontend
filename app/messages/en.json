@@ -260,6 +260,13 @@
       "saveConfirm": "Save and confirm",
       "saveOnly": "Save only",
       "notOwner": "The owner maintains the description.",
+      "workspaceSource": "Personal version 1 was saved from delivery revision {revision}, file version {version}",
+      "partialDelivery": "Required material was missing at delivery.",
+      "deliveryEvidence": "Verify original delivery",
+      "originalTask": "Original task {task} · Run {run}",
+      "openDelivery": "Open original task in KnowBench",
+      "noWorkbench": "KnowBench is unavailable.",
+      "missingSource": "Cannot verify the original delivery.",
       "contentVersions": "Content versions and readings",
       "versionsHint": "A content version replaces the content; readings are the body text, page text, tables and search index of one version.",
       "download": "Download",
@@ -322,10 +329,16 @@
       "grants": "{count} running grants pin it (until they end)"
     },
     "convert": {
-      "title": "Convert output to data",
-      "hint": "Creates a new material with its provenance (expert and version, task, inputs). If upstream data is restricted, the license cannot exceed it.",
-      "submit": "Convert",
-      "done": "Converted; it is under “Uploaded”."
+      "title": "Save to personal knowledge",
+      "hint": "Keep this version with its source. It will stay private until shared.",
+      "submit": "Confirm save",
+      "done": "Saved to personal knowledge.",
+      "lost": "Saved earlier. The saved version cannot currently be opened.",
+      "open": "View saved version ({index})",
+      "unconfirmed": "Outcome unknown. Check the original request before taking further action.",
+      "checking": "Checking the source, retention rights and earlier saves.",
+      "lookup": "Check save status",
+      "scope": "Task {task} · Version {version} · Maximum permission applies to {limit}"
     },
     "reads": {
       "title": "Who read it",

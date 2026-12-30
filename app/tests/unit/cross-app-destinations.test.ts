@@ -7,14 +7,20 @@ describe('where knowledge takes people', () => {
   it('limits the account menu to registered destinations and forbids return URLs', () => {
     expect(destinations).toEqual({
       'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
+      'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
       'knowbase.library': { target: 'knowbase', segments: ['library'] },
     })
     const entry = {
       locale: 'zh-CN',
-      links: { app: 'knowbase', targets: { knowservice: { web_base_url: 'https://service.example' } } },
+      links: {
+        app: 'knowbase',
+        targets: { knowservice: { web_base_url: 'https://service.example' } },
+      },
       destination: destinations['knowservice.center'],
     }
-    expect(crossAppHref({ ...entry, links: {app:'knowbase',targets:{}} })).toBeNull()
-    expect(() => crossAppHref({ ...entry, values: { return_url: 'https://elsewhere.example' } })).toThrow()
+    expect(crossAppHref({ ...entry, links: { app: 'knowbase', targets: {} } })).toBeNull()
+    expect(() =>
+      crossAppHref({ ...entry, values: { return_url: 'https://elsewhere.example' } }),
+    ).toThrow()
   })
 })

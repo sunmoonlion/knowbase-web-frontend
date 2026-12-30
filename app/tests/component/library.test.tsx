@@ -667,6 +667,112 @@ describe('LibraryWorkspace', () => {
       },
     ])
   })
+  it('个人版本的来源只能用原任务号定位，不能带上运行和文件摘要', async () => {
+    const id = crypto.randomUUID(),
+      task = crypto.randomUUID(),
+      run = crypto.randomUUID()
+    const doc = entry(id, 'uploaded', '原稿.md')
+    const workspace = {
+      task,
+      run,
+      revision: 3,
+      version: 2,
+      sha256: 'b'.repeat(64),
+      incomplete: true,
+    }
+    const material = {
+      ...doc.material,
+      content_origin: 'output',
+      provenance: { caller: 'knowbench', workspace },
+    }
+    search = new URLSearchParams({ material: id, version_no: '1' })
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes(id + '?version_no=1')) return json({ ...doc, material })
+        if (url.endsWith('/cross-app/links'))
+          return json({
+            app: 'knowbase',
+            targets: { knowbench: { web_base_url: 'https://work.example' } },
+          })
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const article = await screen.findByRole('article', { name: material.name })
+    expect(
+      within(article).getByText('个人知识第 1 版来自工作台交付修订 3，文件第 2 版'),
+    ).toBeVisible()
+    expect(within(article).getByText(messages.library.detail.partialDelivery)).toBeVisible()
+    const link = await within(article).findByRole('link', {
+      name: messages.library.detail.openDelivery,
+    })
+    expect(link.getAttribute('href')).toBe(
+      'https://work.example/zh-CN/workbench?from=knowbase&ref=' + task,
+    )
+  })
+
+  it.each([false, true])('仅历史成稿可收录，交件结果丢失按原号查回，存证=%s', async (evidence) => {
+    const id = crypto.randomUUID()
+    const copy = crypto.randomUUID()
+    const doc = entry(id, 'output', '历史成果.pdf')
+    const record = {
+      ...doc,
+      material: {
+        ...doc.material,
+        content_origin: 'output',
+        provenance: {
+          caller: evidence ? 'knowlab' : 'knowbench',
+          evidence,
+          task_ref: 'original-07',
+        },
+      },
+    }
+    search = new URLSearchParams({ material: id, version_no: '1' })
+    let writes = 0
+    let operation = ''
+    const lookups: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes(id + '?version_no=1')) return json(record)
+        if (url.endsWith(id + '/convert')) {
+          writes++
+          operation = JSON.parse(String(init?.body)).operation
+          throw new Error('lost reply')
+        }
+        if (url.includes('/conversion')) {
+          const op = new URL(url, 'https://base.test').searchParams.get('operation')
+          if (op) lookups.push(op)
+          const saved = Boolean(op && op === operation)
+          return json({
+            source: id,
+            version: 1,
+            maximum: 'self',
+            saved,
+            available: saved ? [copy] : [],
+          })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const article = await screen.findByRole('article', { name: doc.material.name })
+    const button = { name: messages.library.convert.submit }
+    if (!evidence) {
+      const submit = await within(article).findByRole('button', button)
+      expect(writes).toBe(0)
+      fireEvent.click(submit)
+      const link = await within(article).findByRole('link', { name: '查看个人版本（1）' })
+      expect(link.getAttribute('href')).toContain('material=' + copy + '&version_no=1')
+      expect(operation).toMatch(/^[a-f0-9-]{36}$/)
+      expect(lookups).toContain(operation)
+    } else {
+      expect(within(article).queryByText(messages.library.convert.title)).toBeNull()
+      expect(lookups).toHaveLength(0)
+    }
+    expect(within(article).queryByRole('button', button)).toBeNull()
+    expect(writes).toBe(evidence ? 0 : 1)
+  })
+
   it('翻页清除勾选，游标撤回重查首页，原版直达不依赖本页', async () => {
     const earlier = entry('past', 'purchased', '独立原件.pdf')
     const first = entry('a', 'uploaded', '第一份.pdf')

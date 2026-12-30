@@ -33,6 +33,14 @@ export const versionSchema = z.object({
   created_at: isoDateTime,
 })
 
+export const conversionSchema = z.object({
+  source: z.string().uuid(),
+  version: z.number().int().positive(),
+  maximum: z.enum(['self', 'via_expert', 'sale']),
+  saved: z.boolean(),
+  available: z.array(z.string().uuid()),
+})
+
 export const entrySchema = z.object({
   visible_version_count: z.number().int().positive(),
   category: z.string(),
