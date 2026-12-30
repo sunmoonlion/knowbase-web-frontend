@@ -1343,8 +1343,24 @@ describe('LibraryWorkspace', () => {
       })
       vi.stubGlobal('fetch', req)
       page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-      if (mode === 'exact') expect(await screen.findByText('分仓库存明细')).toBeVisible()
-      else {
+      if (mode === 'exact') {
+        expect(await screen.findByText('分仓库存明细')).toBeVisible()
+        fireEvent.click(screen.getByRole('button', { name: '查看所持版本' }))
+        await waitFor(() =>
+          expect(req.mock.calls.some(([url]) => url.includes('method_id=' + item.method_id))).toBe(
+            true,
+          ),
+        )
+        fireEvent.change(screen.getByLabelText('确切版本号'), { target: { value: '2' } })
+        fireEvent.click(screen.getByRole('button', { name: '按版查找' }))
+        // 返回了不在本次条件内的版本，清单拒绝采用，原版详情仍可读。
+        expect(await screen.findByRole('alert')).toHaveTextContent('暂时无法核实个人方法清单')
+        expect(req.mock.calls.some(([url]) => url.includes('version=2'))).toBe(true)
+        fireEvent.click(screen.getByRole('button', { name: '清除第 2 版筛选' }))
+        await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+        expect(screen.getByLabelText('确切版本号')).toHaveValue(null)
+        expect(screen.getByText('分仓库存明细')).toBeVisible()
+      } else {
         expect(await screen.findByRole('alert')).toBeVisible()
         expect(screen.queryByText('分仓库存明细')).toBeNull()
       }

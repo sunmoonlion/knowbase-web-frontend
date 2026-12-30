@@ -13,8 +13,8 @@ type Result = { key: string; name: string; href?: string }
 
 export function AssetSearch({ query, open }: { query: string; open: () => void }) {
   const knowledge = useEntries({ q: query, limit: '3' })
-  const tool = useMethods('tool', query, '', 'recent', 3)
-  const expert = useMethods('expert', query, '', 'recent', 3)
+  const tool = useMethods('tool', { query, limit: 3 })
+  const expert = useMethods('expert', { query, limit: 3 })
   const t = useTranslations('library.methods')
   function group(kind: Group, result: typeof knowledge | typeof tool, items: Result[]) {
     const total = result.data?.total

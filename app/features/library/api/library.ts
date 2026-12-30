@@ -906,19 +906,36 @@ export function useHeldMethod(kind: MethodKind, id: string | null) {
 
 export function useMethods(
   kind: MethodKind,
-  query: string,
-  source: string,
-  order: string,
-  limit = 30,
+  {
+    query,
+    source,
+    order = 'recent',
+    limit = 30,
+    methodId,
+    version,
+  }: {
+    query?: string
+    source?: string
+    order?: string
+    limit?: number
+    methodId?: string
+    version?: number
+  },
 ) {
   const params = new URLSearchParams({ kind, order, limit: String(limit) })
   if (query) params.set('q', query)
   if (source) params.set('source', source)
+  if (methodId) params.set('method_id', methodId)
+  if (version !== undefined) params.set('version', String(version))
   return useAssetPage(BASE + '/methods?' + params, async (url) => {
     const page = await get(methodPageSchema, url)
     if (
       page.items.some(
-        (item) => item.kind !== kind || (source && !item.sources.some((s) => s === source)),
+        (item) =>
+          item.kind !== kind ||
+          (methodId && item.method_id !== methodId) ||
+          (version !== undefined && item.version !== version) ||
+          (source && !item.sources.some((s) => s === source)),
       )
     )
       throw new LibraryContractError()

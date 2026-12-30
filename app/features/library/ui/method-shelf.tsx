@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { AssetPages } from './asset-pages'
 import type { MethodKind } from '@/contracts/library'
 import { Link } from '@/i18n/navigation'
@@ -19,7 +20,44 @@ export function methodLink(kind: MethodKind, id?: string) {
 
 type Props = { kind: MethodKind; selected: string | null }
 
+function HeldVersions({ kind, methodId, selected }: Props & { methodId: string }) {
+  const t = useTranslations('library.methods')
+  const versions = useMethods(kind, { methodId, limit: 8 })
+  if (versions.isError)
+    return (
+      <p role="alert">
+        {t('unavailable')}{' '}
+        <Button variant="outline" onClick={() => void versions.refetch()}>
+          {t('retry')}
+        </Button>
+      </p>
+    )
+  if (!versions.data) return <p role="status">{t('loading')}</p>
+  return (
+    <nav aria-label={t('editions')} className="flex flex-wrap items-center gap-2">
+      {versions.data.items.map((v) =>
+        v.conflict ? (
+          <span key={v.id}>
+            v{v.version} · {t('conflict')}
+          </span>
+        ) : (
+          <Link
+            key={v.id}
+            href={methodLink(kind, v.id)}
+            aria-current={selected === v.id ? 'page' : undefined}
+            className="rounded border px-3 py-2 underline aria-[current=page]:font-bold"
+          >
+            v{v.version}
+          </Link>
+        ),
+      )}
+      <AssetPages pages={versions} />
+    </nav>
+  )
+}
+
 function MethodDetail({ kind, selected }: Props) {
+  const [show, setShow] = useState(false)
   const t = useTranslations('library.methods')
   const result = useHeldMethod(kind, selected)
   const item = result.isSuccess && !result.isFetching ? result.data : null
@@ -42,6 +80,10 @@ function MethodDetail({ kind, selected }: Props) {
           <h2 className="text-lg font-semibold">
             {item.title} · v{item.version}
           </h2>
+          <Button variant="outline" aria-expanded={show} onClick={() => setShow(!show)}>
+            {t('editions')}
+          </Button>
+          {show && <HeldVersions kind={kind} methodId={item.method_id} selected={item.id} />}
           <p>{item.purpose}</p>
           <p>
             {t('source')} · {item.sources.map((s) => t(s)).join(' / ')}
@@ -84,10 +126,12 @@ export function MethodShelf({
   const t = useTranslations('library.methods')
   const [source, setSource] = useState('')
   const [order, setOrder] = useState('recent')
-  const results = useMethods(kind, query, source, order)
+  const [draft, setDraft] = useState('')
+  const [version, setVersion] = useState<number>()
+  const results = useMethods(kind, { query, source, order, version })
   const select = 'h-10 max-w-full rounded-lg border border-input bg-background px-2'
   const page = results.data
-  const filtered = !!(source || query)
+  const filtered = !!(source || query || version)
   return (
     <div className="grid min-w-0 items-start gap-4 text-sm lg:grid-cols-2">
       {selected && <MethodDetail kind={kind} selected={selected} />}
@@ -116,6 +160,41 @@ export function MethodShelf({
             <option value="recent">{t('recent')}</option>
             <option value="name">{t('name')}</option>
           </select>
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setVersion(draft ? Number(draft) : undefined)
+            }}
+          >
+            <Input
+              aria-label={t('version')}
+              placeholder={t('version')}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={2147483647}
+              step={1}
+              className="w-36"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button type="submit" variant="outline">
+              {t('byVersion')}
+            </Button>
+            {version !== undefined && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDraft('')
+                  setVersion(undefined)
+                }}
+              >
+                {t('clearVersion', { version })}
+              </Button>
+            )}
+          </form>
         </div>
         {results.isError ? (
           <p role="alert">
@@ -141,6 +220,8 @@ export function MethodShelf({
                 variant="outline"
                 onClick={() => {
                   setSource('')
+                  setDraft('')
+                  setVersion(undefined)
                   if (query) clearSearch()
                 }}
               >

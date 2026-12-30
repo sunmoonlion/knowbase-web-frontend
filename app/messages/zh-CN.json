@@ -423,6 +423,10 @@
       "cancel": "不删了"
     },
     "methods": {
+      "editions": "查看所持版本",
+      "version": "确切版本号",
+      "clearVersion": "清除第 {version} 版筛选",
+      "byVersion": "按版查找",
       "assets": "资产类型",
       "knowledge": "知识",
       "tool": "工具方法",

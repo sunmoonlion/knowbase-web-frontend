@@ -423,6 +423,10 @@
       "cancel": "Keep it"
     },
     "methods": {
+      "editions": "View my versions",
+      "version": "Exact version",
+      "clearVersion": "Clear version {version} filter",
+      "byVersion": "Find version",
       "assets": "Asset type",
       "knowledge": "Knowledge",
       "tool": "Tool methods",
