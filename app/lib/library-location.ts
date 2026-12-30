@@ -1,0 +1,22 @@
+import fields from './auth/return-fields.json'
+
+export const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+
+type Search = Pick<URLSearchParams, 'get' | 'getAll'>
+
+// 登录回程和已登录页面共用。冲突或残缺的版本定位不能退到最新一版。
+export function libraryLocation(search: Search) {
+  const material = search.get('material')
+  const category = search.get('category')
+  const version = search.get('version_no')
+  const operation = search.get('displayOperation')
+  if (
+    fields.library.some((key) => search.getAll(key).length > 1) ||
+    (material !== null && !/^[A-Za-z0-9-]{1,64}$/.test(material)) ||
+    (category !== null && !/^[a-z_]{1,32}$/.test(category)) ||
+    (version !== null && (!material || !/^[1-9][0-9]{0,8}$/.test(version))) ||
+    (operation !== null && !uuidPattern.test(operation))
+  )
+    return null
+  return { category, material, version: version ? Number(version) : null, operation }
+}

@@ -1,5 +1,5 @@
 // 我的数据的页面（features/library）：总栏认 knowmart 带来的地址；上传先识别、高档要勾
-// 「我有权」；直达上传带上来源应用，传完回到原处。
+// 「我有权」；直达上传不扩大展示，传完回到原处。
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
@@ -514,6 +514,54 @@ describe('授权清单', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it.each(['original', 'wrong version', 'revoked', 'ambiguous'])(
+    '资料回程只开当前人获准的指定版 %s',
+    async (mode) => {
+      const first = entry('m-up', 'uploaded', '第一期.pdf')
+      const latest = entry('m-up', 'uploaded', '第一期.pdf')
+      first.material.current_version =
+        latest.material.current_version =
+        latest.version.version_no =
+          2
+      search = new URLSearchParams('material=m-up&version_no=1')
+      if (mode === 'ambiguous') search.append('version_no', '2')
+      const lookups: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        routes((url) => {
+          if (url.endsWith('/library/materials')) return json([latest])
+          if (url.includes('/materials/m-up?')) {
+            lookups.push(url)
+            if (mode === 'revoked') return json({ code: 'version_not_found' }, 404)
+            return json(mode === 'original' ? first : latest)
+          }
+          if (url.endsWith('/versions')) return json([latest.version, first.version])
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      if (mode === 'original') {
+        const detail = await screen.findByRole('article', { name: first.material.name })
+        expect(detail.querySelector('header')).toHaveTextContent('v1')
+        expect(await within(detail).findByRole('link', { name: 'v1' })).toHaveAttribute(
+          'aria-current',
+          'page',
+        )
+        expect(within(detail).getByRole('link', { name: 'v2' })).toHaveAttribute(
+          'href',
+          '/library?material=m-up&version_no=2',
+        )
+      } else {
+        expect(await screen.findByText(messages.library.shelf.notFound)).toBeInTheDocument()
+        expect(screen.queryByRole('article')).not.toBeInTheDocument()
+      }
+      expect(lookups).toEqual(
+        mode === 'ambiguous' ? [] : ['/api/web/v1/library/materials/m-up?version_no=1'],
+      )
+      fireEvent.click(await screen.findByRole('button', { name: latest.material.name }))
+      expect(replace).toHaveBeenCalledWith('/library?material=m-up&version_no=2')
+    },
+  )
+
   it.each(['single', 'batch'])('只提交预览中列明的版本，丢包按号查回 %s', async (mode) => {
     const single = mode === 'single'
     const id = crypto.randomUUID(),
@@ -849,7 +897,7 @@ describe('UploadPanel', () => {
     expect(JSON.parse(query.get('attributes') ?? '{}')).toEqual({ institution: '中信证券' })
     expect(sent[0].init?.body).toBe(file)
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/library?category=uploaded&material=m-new'),
+      expect(push).toHaveBeenCalledWith('/library?category=uploaded&material=m-new&version_no=1'),
     )
   })
 
@@ -878,7 +926,7 @@ describe('UploadPanel', () => {
     expect(screen.getByText(/2025-01-01.*2025-12-31/)).toBeInTheDocument()
   })
 
-  it('追加同名同描述版本也记入直达来源与引用', async () => {
+  it('追加版本不带来源和引用申请展示', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9')
     const sent: string[] = []
     vi.stubGlobal(
@@ -912,11 +960,11 @@ describe('UploadPanel', () => {
     const request = new URL(sent[0], 'http://test')
     expect(request.pathname).toMatch(/m-up\/versions$/)
     expect([request.searchParams.get('from'), request.searchParams.get('ref')]).toEqual([
-      'knowbench',
-      't:9',
+      null,
+      null,
     ])
   })
-  it('a direct upload carries the source app and returns to where it came from', async () => {
+  it('a direct upload keeps the return link separate from the upload', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9&doc_type=annual_report&subject=600519.SH')
     const sent: string[] = []
     vi.stubGlobal(
@@ -937,9 +985,8 @@ describe('UploadPanel', () => {
       }),
     )
     const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
-    expect(
-      await screen.findByText('knowbench 缺这一样资料，采不来，请在这里上传'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('从 knowbench 来到这里上传资料')).toBeInTheDocument()
+    expect(screen.getByText(/链接不会改变展示范围/)).toBeInTheDocument()
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['%PDF'], '年报.pdf')] } })
     // 链接预填的照链接：类型是年报，不是识别出来的公司研究
@@ -948,8 +995,8 @@ describe('UploadPanel', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     const query = new URL(sent[0], 'http://x').searchParams
     expect([query.get('from'), query.get('ref'), query.get('doc_type')]).toEqual([
-      'knowbench',
-      't:9',
+      null,
+      null,
       'annual_report',
     ])
     await waitFor(() =>

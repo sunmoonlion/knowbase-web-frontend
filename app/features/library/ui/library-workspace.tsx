@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
 
+import { libraryLocation } from '@/lib/library-location'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Link, useRouter } from '@/i18n/navigation'
@@ -13,6 +14,7 @@ import {
   impactQuery,
   useAccount,
   useEntries,
+  useEntry,
   useLibraryActions,
   useUsage,
   useVocabulary,
@@ -22,8 +24,6 @@ import {
   EMPTY_FILTERS,
   applyFilters,
   categoriesOf,
-  cleanCategory,
-  cleanMaterialId,
   countsByCategory,
   formatBytes,
   parseUse,
@@ -46,8 +46,11 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const tc = useTranslations('library.categories')
   const router = useRouter()
   const search = useSearchParams()
-  const category = cleanCategory(search.get('category'))
-  const selected = cleanMaterialId(search.get('material'))
+  const location = libraryLocation(search)
+  const category = location?.category ?? null
+  const selected = location?.material ?? null
+  const version = location?.version ?? null
+  const pinned = useEntry(selected, version)
   const entries = useEntries()
   const vocabulary = useVocabulary()
   const usage = useUsage()
@@ -83,10 +86,14 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const impacts = useQueries({ queries: reviewing ? reviewIds.map(impactQuery) : [] })
   const [deleting, setDeleting] = useState(false)
   const counts = countsByCategory(all)
-  const current = all.find((e) => e.material.material_id === selected) ?? null
+  const matches = selected ? all.filter((e) => e.material.material_id === selected) : []
+  const ambiguous = !version && new Set(matches.map(rowKey)).size > 1
+  const candidate = version ? pinned.data : matches[0]
+  const current =
+    entries.isSuccess && matches.length > 0 && !ambiguous && !pinned.isError ? candidate : null
   const unconfirmed = unconfirmedCount(all)
-  const go = (nextCategory: string | null, material: string | null) =>
-    router.replace(paths.library(nextCategory, material))
+  const go = (nextCategory: string | null, material: string | null, versionNo?: number) =>
+    router.replace(paths.library(nextCategory, material, versionNo))
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
 
   async function removeChecked() {
@@ -351,7 +358,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
                   return (
                     <tr
                       key={rowKey(entry)}
-                      className={`border-t ${id === selected ? 'bg-muted/60' : ''}`}
+                      className={`border-t ${current && rowKey(entry) === rowKey(current) ? 'bg-muted/60' : ''}`}
                     >
                       <td className="p-2">
                         <input
@@ -371,7 +378,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
                         <button
                           type="button"
                           className="text-left font-medium break-all hover:underline"
-                          onClick={() => go(category, id)}
+                          onClick={() => go(category, id, entry.version.version_no)}
                         >
                           {entry.material.name}
                         </button>{' '}
@@ -415,7 +422,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
         {current && vocabulary.data ? (
           <aside className="min-w-0 lg:border-l lg:pl-6">
             <MaterialDetail
-              key={current.material.material_id}
+              key={rowKey(current)}
               entry={current}
               vocabulary={vocabulary.data}
               csrfToken={csrfToken}
@@ -423,9 +430,9 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
             />
           </aside>
         ) : null}
-        {selected && entries.data && !current ? (
+        {!location || (selected && entries.isSuccess && !current && !pinned.isFetching) ? (
           <p role="status" className="text-muted-foreground text-sm">
-            {t('notFound')}
+            {t(ambiguous ? 'chooseVersion' : 'notFound')}
           </p>
         ) : null}
       </div>

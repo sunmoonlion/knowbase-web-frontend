@@ -1,0 +1,18 @@
+{
+  "library": ["category", "material", "version_no", "displayOperation"],
+  "consents": [
+    "material_id",
+    "version_no",
+    "view",
+    "withdrawal",
+    "authorization_id",
+    "kind",
+    "state",
+    "days"
+  ],
+  "subscriptions": ["subscription", "revision"],
+  "upload": ["from", "ref"],
+  "resume": ["ref"],
+  "settings": [],
+  "supply": []
+}

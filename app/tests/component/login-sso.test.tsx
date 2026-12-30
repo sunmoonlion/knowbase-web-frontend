@@ -29,16 +29,16 @@ describe('automatic web SSO entry', () => {
   it.each(['zh-CN', 'en'])(
     'starts authentication without rendering a local form (%s)',
     async (locale) => {
-      const target = `/${locale}/applications/new?from=knowbench&ref=expert`
+      const target = `/${locale}/library?material=m-1&version_no=2`
       await expect(login({ next: target }, locale)).rejects.toThrow(
         `redirect:/api/auth/web/login?return_to=${encodeURIComponent(target)}`,
       )
     },
   )
 
-  it('uses the dashboard when no destination was provided', async () => {
+  it('uses the personal library when no destination was provided', async () => {
     await expect(login()).rejects.toThrow(
-      'redirect:/api/auth/web/login?return_to=%2Fzh-CN%2Fdashboard',
+      'redirect:/api/auth/web/login?return_to=%2Fzh-CN%2Flibrary',
     )
   })
 
@@ -46,7 +46,7 @@ describe('automatic web SSO entry', () => {
     'rejects unsafe or recursive destinations: %s',
     async (next) => {
       await expect(login({ next })).rejects.toThrow(
-        'redirect:/api/auth/web/login?return_to=%2Fzh-CN%2Fdashboard',
+        'redirect:/api/auth/web/login?return_to=%2Fzh-CN%2Flibrary',
       )
     },
   )
@@ -55,8 +55,8 @@ describe('automatic web SSO entry', () => {
     vi.mocked(getBrowserSession).mockResolvedValue(
       {} as NonNullable<Awaited<ReturnType<typeof getBrowserSession>>>,
     )
-    await expect(login({ next: '/zh-CN/applications/new' })).rejects.toThrow(
-      'redirect:/zh-CN/applications/new',
+    await expect(login({ next: '/zh-CN/subscriptions' })).rejects.toThrow(
+      'redirect:/zh-CN/subscriptions',
     )
     expect(redirect).toHaveBeenCalledTimes(1)
   })
@@ -67,7 +67,7 @@ describe('automatic web SSO entry', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('errorIdentityUnavailable')
     expect(screen.getByRole('link', { name: 'login' })).toHaveAttribute(
       'href',
-      '/api/auth/web/login?return_to=%2Fzh-CN%2Fdashboard',
+      '/api/auth/web/login?return_to=%2Fzh-CN%2Flibrary',
     )
   })
 
@@ -96,3 +96,36 @@ it.each([
   expect(screen.getByRole('alert')).toHaveTextContent(expected)
   expect(redirect).not.toHaveBeenCalled()
 })
+
+it.each([
+  [
+    '/zh-CN/library?category=uploaded&material=m-1&version_no=3&search=private&next=outside',
+    '/zh-CN/library?category=uploaded&material=m-1&version_no=3',
+  ],
+  ['/zh-CN/library?material=m-1&version_no=1&version_no=2', '/zh-CN/library'],
+  ['/zh-CN/library?displayOperation=private', '/zh-CN/library'],
+  ['/zh-CN/upload?from=knowbench&ref=one&ref=two', '/zh-CN/upload'],
+  ['/zh-CN/resume?ref=bad', '/zh-CN/resume'],
+  ['/zh-CN/library?version_no=4', '/zh-CN/library'],
+  ['/zh-CN/library/../login', '/zh-CN/library'],
+  [
+    '/zh-CN/dashboard?material=m-1&version_no=4&user=other',
+    '/zh-CN/library?material=m-1&version_no=4',
+  ],
+  ['/zh-CN/settings?token=secret', '/zh-CN/settings'],
+])(
+  'limits private return fields before SSO and on an existing session (%s)',
+  async (next, expected) => {
+    await expect(login({ next })).rejects.toThrow(
+      'redirect:/api/auth/web/login?return_to=' + encodeURIComponent(expected),
+    )
+    expect(redirect).toHaveBeenLastCalledWith(
+      '/api/auth/web/login?return_to=' + encodeURIComponent(expected),
+    )
+    vi.mocked(getBrowserSession).mockResolvedValue(
+      {} as NonNullable<Awaited<ReturnType<typeof getBrowserSession>>>,
+    )
+    await expect(login({ next })).rejects.toThrow('redirect:' + expected)
+    expect(redirect).toHaveBeenLastCalledWith(expected)
+  },
+)

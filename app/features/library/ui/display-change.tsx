@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { DisplayReceipt, DisplayRequest } from '@/contracts/library'
 import { Button } from '@/components/ui/button'
+import { libraryLocation } from '@/lib/library-location'
 import { ApiClientError } from '@/lib/common/api-client'
 import { useDisplayChange, useDisplayReceipt } from '../api/library'
 import { DISPLAY_APPS } from '../model/library'
@@ -42,7 +43,7 @@ export function ResumeDisplay({
   onResume?: () => void
 }) {
   const search = useSearchParams()
-  const [saved] = useState(() => search.get('displayOperation'))
+  const [saved] = useState(() => libraryLocation(search)?.operation ?? null)
   const id = operation ?? saved
   const t = useTranslations('library.display')
   const receipt = useDisplayReceipt(id)

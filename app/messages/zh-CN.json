@@ -102,20 +102,12 @@
     "loginTitle": "欢迎回来",
     "loginSubtitle": "点击下方按钮将前往统一身份服务完成登录。",
     "loginCasdoorHint": "已有统一登录状态时会自动进入本站；管理后台账号与普通用户账号分别使用。",
-    "continueToDashboard": "已有本站登录态？尝试进入控制台",
+    "continueToLibrary": "已在本站登录？进入我的知识库",
     "errorAuthFailed": "登录未完成，请重试；如果仍然失败，请联系管理员。",
     "errorNoCode": "未收到授权码，请从本页重新点击登录。",
     "errorOAuthGeneric": "授权被拒绝或已取消，请重试。",
-    "dashboardWelcome": "欢迎使用 tpl 应用",
-    "signedInAs": "当前用户：{name}",
     "signupSuccessHint": "注册成功。请使用刚才的账号点击下方「登录」进入本站。"
   },
-  "nav": {
-    "home": "首页",
-    "dashboard": "控制台",
-    "settings": "设置"
-  },
-  "Dashboard": {},
   "shell": {
     "brand": "knowbase",
     "navigation": "knowbase 导航",
@@ -173,8 +165,8 @@
       "forecast": "盈利预测"
     },
     "upload": {
-      "directTitle": "{app} 缺这一样资料，采不来，请在这里上传",
-      "directHint": "描述已按 {app} 要的预填。传完会同时展示给 {app}，再回到原来的页面。",
+      "directTitle": "从 {app} 来到这里上传资料",
+      "directHint": "请核对预填的描述。链接不会改变展示范围。如需展示，请在资料详情中确认。",
       "pick": "选文件",
       "limits": "PDF、Excel（xlsx、xls）、CSV、文本、Markdown，单份不超过 {size}。",
       "space": "已用 {used}，共 {quota}。",
@@ -432,7 +424,8 @@
         "via_expert": "可经专家给别人用",
         "sale": "可以出售"
       },
-      "notFound": "这份资料不在我名下，或已删。",
+      "chooseVersion": "有多个可用版本，请从目录选择具体版本。",
+      "notFound": "暂时无法打开这份资料。请核对地址、版本和当前账号。",
       "use": {
         "market": "交给 knowmart",
         "expert": "专家 {expert}",

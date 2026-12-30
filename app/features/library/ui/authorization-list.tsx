@@ -188,7 +188,7 @@ export function AuthorizationList({
                 {row.material_id && row.name && (
                   <Link
                     className="inline-flex min-h-10 items-center underline"
-                    href={paths.library(null, row.material_id)}
+                    href={paths.library(null, row.material_id, row.version_no)}
                   >
                     {t('material')}
                   </Link>

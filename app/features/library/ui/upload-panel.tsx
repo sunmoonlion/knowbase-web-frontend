@@ -38,15 +38,13 @@ import { ErrorNote } from './error-note'
 
 // 上传（0044 第 2.3 节）与直达上传（第 2.4 节）。选文件 → 先识别描述 → 本人确认或改 →
 // 选许可档、要不要交加工 → 传。直达上传的链接带来源应用、引用和要的那一样的描述（预填）；
-// 传完 knowbase 在同一个上传里记下「展示给来源应用」，再回到原处（地址只从配置里来）。
+// 来源只用于返回原处，上传和追加版本均不据此扩大展示范围。
 export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const t = useTranslations('library.upload')
   const tl = useTranslations('library.license')
   const router = useRouter()
   const search = useSearchParams()
   const prefill = useMemo(() => prefillOf(search), [search])
-  const source = search.get('from')
-  const ref = search.get('ref')
   const origin = useCrossAppOrigin()
   const vocabulary = useVocabulary()
   const usage = useUsage()
@@ -104,21 +102,21 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
     })
   }
 
-  function done(materialId: string) {
+  function done(materialId: string, version: number) {
     const back = origin.data?.return_url
     if (back) {
       leaveTo(back)
       return
     }
-    router.push(paths.library('uploaded', materialId))
+    router.push(paths.library('uploaded', materialId, version))
   }
 
   function submit() {
     if (!file) return
     if (asVersionOf) {
       addVersion.mutate(
-        { id: asVersionOf, file, process, source, ref },
-        { onSuccess: (entry) => done(entry.material.material_id) },
+        { id: asVersionOf, file, process },
+        { onSuccess: (entry) => done(entry.material.material_id, entry.version.version_no) },
       )
       return
     }
@@ -129,10 +127,11 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
       license,
       attest,
       process,
-      from: source,
-      ref,
     })
-    upload.mutate({ file, query }, { onSuccess: (entry) => done(entry.material.material_id) })
+    upload.mutate(
+      { file, query },
+      { onSuccess: (entry) => done(entry.material.material_id, entry.version.version_no) },
+    )
   }
 
   return (
@@ -140,7 +139,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
       {direct ? (
         <section className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
           <p className="font-medium">{t('directTitle', { app: origin.data?.app ?? '' })}</p>
-          <p className="mt-1">{t('directHint', { app: origin.data?.app ?? '' })}</p>
+          <p className="mt-1">{t('directHint')}</p>
         </section>
       ) : null}
 

@@ -39,7 +39,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
   const t = await getTranslations('auth')
   const paramsQ = await searchParams
   const session = await getBrowserSession()
-  const returnTo = nextPath(locale, paramsQ.next, `/${locale}/dashboard`)
+  const returnTo = nextPath(locale, paramsQ.next)
   if (session) redirect(returnTo)
   const loginUrl = `${clientEnv.NEXT_PUBLIC_API_URL}/auth/web/login?return_to=${encodeURIComponent(returnTo)}`
   const signupUrl = `${clientEnv.NEXT_PUBLIC_API_URL}/auth/web/signup?return_to=${encodeURIComponent(returnTo)}`
@@ -109,7 +109,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
         </p>
         <p className="text-muted-foreground text-center text-xs">
           <a href={continueUrl} className="underline-offset-4 hover:underline">
-            {t('continueToDashboard')}
+            {t('continueToLibrary')}
           </a>
         </p>
       </div>

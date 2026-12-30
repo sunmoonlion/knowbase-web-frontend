@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 
 import { SubscriptionOrders } from '@/features/library'
 import { KnowledgeShell } from '@/features/shell'
+import { pagePath, type PageLocation } from '@/lib/auth/next-path'
 import { requireBrowserSession } from '@/lib/server/auth-session'
 
 export const dynamic = 'force-dynamic'
@@ -14,24 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title'), robots: { index: false, follow: false } }
 }
 
-export default async function Page({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ locale: string }>
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
+export default async function Page({ params, searchParams }: PageLocation) {
   const [{ locale }, query] = await Promise.all([params, searchParams])
-  const next = new URLSearchParams()
-  for (const [key, value] of Object.entries(query)) {
-    if (!['subscription', 'revision'].includes(key)) continue
-    for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) next.append(key, v)
-  }
-  const tail = next.toString()
-  const session = await requireBrowserSession(
-    locale,
-    `/${locale}/subscriptions${tail ? `?${tail}` : ''}`,
-  )
+  const session = await requireBrowserSession(locale, pagePath(locale, 'subscriptions', query))
   return (
     <KnowledgeShell csrfToken={session.csrf_token} locale={locale}>
       <div className="mx-auto w-full max-w-3xl px-6 py-8">

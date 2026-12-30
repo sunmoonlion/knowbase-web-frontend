@@ -19,7 +19,7 @@ describe('PublicHome', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/en/login')
     expect(screen.getByRole('link', { name: 'Open workspace' })).toHaveAttribute(
       'href',
-      '/en/dashboard',
+      '/en/library',
     )
   })
 })

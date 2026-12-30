@@ -1,22 +1,62 @@
-// 登录之后回到哪。没登录的人打开一个要登录的页，先去登录，登录完回到原来要去的那一页，参数还在。
-// 只认本站、本语言下的路径：地址栏里的东西不可信，别的一律回默认页。
+import { crossAppNamePattern, crossAppRefPattern } from '@/contracts/cross-app'
+import { libraryLocation, uuidPattern } from '../library-location'
+import fields from './return-fields.json'
 
-const MAX = 2000
+type Query = Record<string, string | string[] | undefined>
+export type PageLocation = { params: Promise<{ locale: string }>; searchParams: Promise<Query> }
 
-export function nextPath(locale: string, wanted: string | null | undefined, fallback: string) {
-  if (typeof wanted !== 'string' || wanted.length === 0 || wanted.length > MAX) return fallback
-  // 必须是本语言下的路径；不许 //（会被当成别的站）、反斜杠、控制字符
-  if (!wanted.startsWith(`/${locale}/`)) return fallback
-  if (wanted.includes('//') || wanted.includes('\\') || /[\u0000-\u001f\u007f]/.test(wanted)) {
-    return fallback
+// Generated field names come from KnowBase core.web_return.RETURN_FIELDS.
+// Keep duplicates for pages that reject conflicting scope or subscription revisions.
+function locationPath(locale: string, page: keyof typeof fields, entries: URLSearchParams): string {
+  const path = `/${locale}/${page}`
+  const query = new URLSearchParams()
+  for (const [key, value] of entries) {
+    if ((fields[page] as string[]).includes(key)) query.append(key, value)
   }
-  // 回到登录页自己没有意义
-  if (wanted.startsWith(`/${locale}/login`)) return fallback
-  return wanted
+  if (page === 'upload') {
+    const source = query.get('from')
+    const ref = query.get('ref')
+    if (
+      !source ||
+      !crossAppNamePattern.test(source) ||
+      query.getAll('from').length !== 1 ||
+      (ref !== null && (!crossAppRefPattern.test(ref) || query.getAll('ref').length !== 1))
+    )
+      return path
+  }
+  if (page === 'resume' && (query.size !== 1 || !uuidPattern.test(query.get('ref') ?? '')))
+    return path
+  if (page === 'library' && !libraryLocation(query)) return path
+  return query.size ? `${path}?${query}` : path
 }
 
-// 去登录，并记下登录完回到哪
-export function loginPath(locale: string, next?: string | null) {
+export function pagePath(locale: string, page: keyof typeof fields, query: Query): string {
+  const params = new URLSearchParams()
+  for (const key of fields[page]) {
+    const value = query[key]
+    if (Array.isArray(value)) value.forEach((item) => params.append(key, item))
+    else if (value !== undefined) params.append(key, value)
+  }
+  return locationPath(locale, page, params)
+}
+
+export function nextPath(locale: string, wanted?: string | null): string {
+  const fallback = `/${locale}/library`
+  if (typeof wanted !== 'string' || wanted.length > 1024 || !wanted.startsWith(`/${locale}/`))
+    return fallback
+  if (wanted.includes('//') || wanted.includes('\\') || /[\u0000-\u001f\u007f]/.test(wanted))
+    return fallback
+  const target = wanted.split('#', 1)[0]
+  const path = target.split('?', 1)[0]
+  const query = target.slice(path.length + 1)
+  const name = path.slice(locale.length + 2)
+  if (name.startsWith('supply/') && uuidPattern.test(name.slice(7))) return path
+  const page = name === 'dashboard' ? 'library' : name
+  if (!Object.hasOwn(fields, page) || page === 'supply') return fallback
+  return locationPath(locale, page as keyof typeof fields, new URLSearchParams(query))
+}
+
+export function loginPath(locale: string, next?: string | null): string {
   const base = `/${locale}/login`
-  return next ? `${base}?next=${encodeURIComponent(next)}` : base
+  return next ? `${base}?next=${encodeURIComponent(nextPath(locale, next))}` : base
 }

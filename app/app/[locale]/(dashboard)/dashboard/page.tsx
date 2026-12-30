@@ -1,10 +1,8 @@
 import { redirect } from 'next/navigation'
+import { pagePath, type PageLocation } from '@/lib/auth/next-path'
 
-export const dynamic = 'force-dynamic'
-export const revalidate = 0
-
-// 登录之后默认到这里（后端的默认回跳地址）：knowbase web端的首页就是「我的数据」。
-export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params
-  redirect(`/${locale}/library`)
+// 已发出的书签只定位原资产，所有写操作都在本人资产页重新办理。
+export default async function DashboardPage({ params, searchParams }: PageLocation) {
+  const [{ locale }, query] = await Promise.all([params, searchParams])
+  redirect(pagePath(locale, 'library', query))
 }

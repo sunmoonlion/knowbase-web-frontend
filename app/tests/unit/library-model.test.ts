@@ -1,4 +1,5 @@
 // 我的数据的状态与算法（features/library/model）：分栏、筛选、上传参数、预填、同名同描述。
+import { libraryLocation } from '@/lib/library-location'
 import { describe, expect, it } from 'vitest'
 
 import type { Entry, Recognition, Vocabulary } from '@/contracts/library'
@@ -7,8 +8,6 @@ import {
   EMPTY_FILTERS,
   applyFilters,
   categoriesOf,
-  cleanCategory,
-  cleanMaterialId,
   descriptionBody,
   duplicatesOf,
   mergeDraft,
@@ -80,10 +79,17 @@ describe('分栏与筛选', () => {
       'output',
       'shared',
     ])
-    expect(cleanCategory('purchased')).toBe('purchased')
-    expect(cleanCategory('a b')).toBeNull()
-    expect(cleanMaterialId('1c1b81a8-433c-4e89-9917-98a0630af48e')).toBeTruthy()
-    expect(cleanMaterialId('../x')).toBeNull()
+    const location = (query: string) => libraryLocation(new URLSearchParams(query))
+    expect(location('category=purchased')?.category).toBe('purchased')
+    expect(location('category=a b')).toBeNull()
+    expect(location('material=1c1b81a8-433c-4e89-9917-98a0630af48e')?.material).toBeTruthy()
+    for (const query of [
+      'material=../x',
+      'material=x&material=y',
+      'material=x&version_no=0',
+      'version_no=3',
+    ])
+      expect(location(query)).toBeNull()
   })
 
   it('filters by category, subject, year, shown-to and unconfirmed', () => {
@@ -151,8 +157,6 @@ describe('描述与上传', () => {
         license: 'sale',
         attest: true,
         process: true,
-        from: 'knowbench',
-        ref: 't:1',
       },
     )
     expect(query.get('name')).toBe('a.pdf')
@@ -163,8 +167,6 @@ describe('描述与上传', () => {
       license: 'sale',
       attest: 'true',
       process: 'true',
-      from: 'knowbench',
-      ref: 't:1',
     })
     expect(needsAttest('self', 'via_expert')).toBe(true)
     expect(needsAttest('sale', 'self')).toBe(false)

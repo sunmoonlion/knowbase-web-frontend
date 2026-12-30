@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 
 import { ConsentsPanel } from '@/features/library'
 import { KnowledgeShell } from '@/features/shell'
+import { pagePath, type PageLocation } from '@/lib/auth/next-path'
 import { requireBrowserSession } from '@/lib/server/auth-session'
 
 export const dynamic = 'force-dynamic'
@@ -14,24 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('title'), robots: { index: false, follow: false } }
 }
 
-export default async function Page({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ locale: string }>
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
+export default async function Page({ params, searchParams }: PageLocation) {
   const [{ locale }, query] = await Promise.all([params, searchParams])
-  // 保留重复的参数，让授权页在登录后也能识别相互冲突的范围。
-  const next = new URLSearchParams()
-  for (const [key, value] of Object.entries(query)) {
-    for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) next.append(key, v)
-  }
-  const tail = next.toString()
-  const session = await requireBrowserSession(
-    locale,
-    `/${locale}/consents${tail ? `?${tail}` : ''}`,
-  )
+  const session = await requireBrowserSession(locale, pagePath(locale, 'consents', query))
   const t = await getTranslations('pages.consents')
   return (
     <KnowledgeShell csrfToken={session.csrf_token} locale={locale}>

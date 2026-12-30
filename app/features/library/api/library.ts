@@ -115,11 +115,23 @@ export function useEntries() {
   })
 }
 
-export function useEntry(id: string | null) {
+export function useEntry(id: string | null, version: number | null) {
   return useQuery({
-    queryKey: keys.entry(id ?? ''),
-    queryFn: () => get(entrySchema, material(id ?? '')),
-    enabled: id !== null,
+    queryKey: [...keys.entry(id ?? ''), 'version', version],
+    enabled: id !== null && version !== null,
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      if (!id || !version) throw new LibraryContractError()
+      const entry = await get(entrySchema, material(id) + '?version_no=' + version)
+      if (
+        entry.material.material_id !== id ||
+        entry.version.version_no !== version ||
+        (entry.holding.version_no !== null && entry.holding.version_no !== version)
+      )
+        throw new LibraryContractError()
+      return entry
+    },
   })
 }
 
@@ -408,22 +420,8 @@ export function useUpload(csrfToken: string) {
 export function useAddVersion(csrfToken: string) {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async ({
-      id,
-      file,
-      process,
-      source,
-      ref,
-    }: {
-      id: string
-      file: File
-      process: boolean
-      source?: string | null
-      ref?: string | null
-    }) => {
+    mutationFn: async ({ id, file, process }: { id: string; file: File; process: boolean }) => {
       const query = new URLSearchParams({ name: file.name })
-      if (source) query.set('from', source)
-      if (ref) query.set('ref', ref)
       if (process) query.set('process', 'true')
       return parse(
         entrySchema,

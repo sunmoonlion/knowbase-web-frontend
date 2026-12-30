@@ -12,15 +12,6 @@ export function categoriesOf(entries: Entry[]): string[] {
   return [...KNOWN_CATEGORIES, ...extra.sort()]
 }
 
-// 地址栏里带的分类、选中的那一份：不合样子的当作没带
-export function cleanCategory(raw: string | null | undefined): string | null {
-  return raw && /^[a-z_]{1,32}$/.test(raw) ? raw : null
-}
-
-export function cleanMaterialId(raw: string | null | undefined): string | null {
-  return raw && /^[A-Za-z0-9-]{1,64}$/.test(raw) ? raw : null
-}
-
 // —— 展示到哪里（0044 第 2.2 节） ——
 
 export const DISPLAY_APPS = ['knowbench', 'knowlab'] as const
@@ -314,8 +305,6 @@ export type UploadOptions = {
   license: string
   attest: boolean
   process: boolean
-  from?: string | null
-  ref?: string | null
 }
 
 // 上传的查询参数：描述放在参数里，研报的几维是一段 JSON；文件本身是请求体
@@ -345,8 +334,6 @@ export function uploadQuery(
   query.set('license', options.license)
   if (options.attest) query.set('attest', 'true')
   if (options.process) query.set('process', 'true')
-  if (options.from) query.set('from', options.from)
-  if (options.ref) query.set('ref', options.ref)
   return query
 }
 
@@ -437,10 +424,11 @@ export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
 // —— 地址（不带语言：i18n 的 Link 自己加） ——
 
 export const paths = {
-  library: (category?: string | null, material?: string | null) => {
+  library: (category?: string | null, material?: string | null, version?: number | null) => {
     const query = new URLSearchParams()
     if (category) query.set('category', category)
     if (material) query.set('material', material)
+    if (material && version) query.set('version_no', String(version))
     const tail = query.toString()
     return tail ? `/library?${tail}` : '/library'
   },

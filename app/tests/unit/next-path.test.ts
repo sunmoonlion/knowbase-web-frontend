@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { loginPath, nextPath } from '@/lib/auth/next-path'
 
 describe('登录之后回到哪', () => {
-  const fallback = '/zh-CN/dashboard'
+  const fallback = '/zh-CN/library'
   it('本站、本语言下的路径：原样回去，参数还在', () => {
-    expect(nextPath('zh-CN', '/zh-CN/requests/new?code=600585&from=knowbench', fallback)).toBe(
-      '/zh-CN/requests/new?code=600585&from=knowbench',
+    expect(nextPath('zh-CN', '/zh-CN/consents?view=received&days=30')).toBe(
+      '/zh-CN/consents?view=received&days=30',
     )
   })
   it('别的一律回默认页', () => {
@@ -23,13 +23,13 @@ describe('登录之后回到哪', () => {
       '/zh-CN/login?next=/zh-CN/login',
       `/zh-CN/${'a'.repeat(3000)}`,
     ]) {
-      expect(nextPath('zh-CN', bad, fallback)).toBe(fallback)
+      expect(nextPath('zh-CN', bad)).toBe(fallback)
     }
   })
   it('去登录时把要回的地方带上', () => {
     expect(loginPath('zh-CN')).toBe('/zh-CN/login')
-    expect(loginPath('zh-CN', '/zh-CN/requests/new?code=600585')).toBe(
-      '/zh-CN/login?next=%2Fzh-CN%2Frequests%2Fnew%3Fcode%3D600585',
+    expect(loginPath('zh-CN', '/zh-CN/consents?view=reads')).toBe(
+      '/zh-CN/login?next=%2Fzh-CN%2Fconsents%3Fview%3Dreads',
     )
   })
 })

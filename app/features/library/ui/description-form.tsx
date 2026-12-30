@@ -40,7 +40,7 @@ export function DescriptionForm({
     values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
 
   return (
-    <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2">
+    <fieldset disabled={disabled} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="space-y-1 text-sm">
         <span className="font-medium">
           {t('docType')}
@@ -112,7 +112,7 @@ export function DescriptionForm({
             {t('periodRange')}
             {pending('period')}
           </span>
-          <div className="flex gap-2">
+          <div className="grid gap-2">
             <Input
               type="date"
               aria-label={t('periodStart')}

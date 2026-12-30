@@ -102,20 +102,12 @@
     "loginTitle": "Welcome back",
     "loginSubtitle": "You will be redirected to the identity provider to sign in.",
     "loginCasdoorHint": "An existing single sign-on session opens this site automatically. Admin and regular user accounts are separate.",
-    "continueToDashboard": "Already signed in to this site? Go to dashboard",
+    "continueToLibrary": "Already signed in here? Open my library",
     "errorAuthFailed": "Sign-in could not finish. Try again or contact your administrator if it persists.",
     "errorNoCode": "No authorization code was returned. Click Login again from this page.",
     "errorOAuthGeneric": "Authorization was denied or cancelled. Please try again.",
-    "dashboardWelcome": "Welcome to tpl.",
-    "signedInAs": "Signed in as {name}",
     "signupSuccessHint": "Sign-up succeeded. Click Login below to enter this app."
   },
-  "nav": {
-    "home": "Home",
-    "dashboard": "Dashboard",
-    "settings": "Settings"
-  },
-  "Dashboard": {},
   "shell": {
     "brand": "knowbase",
     "navigation": "knowbase navigation",
@@ -173,8 +165,8 @@
       "forecast": "Forecast"
     },
     "upload": {
-      "directTitle": "{app} needs this material and cannot collect it; upload it here",
-      "directHint": "The description is prefilled with what {app} needs. After uploading it is also shown to {app} and you return to where you were.",
+      "directTitle": "Upload a file from {app}",
+      "directHint": "Review any prefilled details. This link does not change visibility. To share, confirm the change in the material details.",
       "pick": "Choose a file",
       "limits": "PDF, Excel (xlsx, xls), CSV, text or Markdown, at most {size} each.",
       "space": "{used} of {quota} used.",
@@ -432,7 +424,8 @@
         "via_expert": "Via experts",
         "sale": "For sale"
       },
-      "notFound": "This material is not in your name or was deleted.",
+      "chooseVersion": "Please select a specific version from the library.",
+      "notFound": "Cannot open this material. Check the link, version and current account.",
       "use": {
         "market": "knowmart",
         "expert": "Expert {expert}",

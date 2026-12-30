@@ -34,6 +34,7 @@ import {
   isShownTo,
   needsAttest,
   parseUse,
+  paths,
   type Draft,
 } from '../model/library'
 import { DescriptionForm } from './description-form'
@@ -63,6 +64,7 @@ export function MaterialDetail({
         <div>
           <h2 className="text-lg font-semibold break-all">{entry.material.name}</h2>
           <p className="text-muted-foreground text-xs">
+            v{entry.version.version_no} ·{' '}
             {tc.has(entry.category) ? tc(entry.category) : entry.category}
             {' · '}
             {t('versions', { count: entry.material.current_version })}
@@ -204,7 +206,13 @@ function VersionsSection({
         {(versions.data ?? []).map((v) => (
           <li key={v.version_no} className="space-y-1 py-2">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-medium">v{v.version_no}</span>
+              <Link
+                className="font-medium underline"
+                href={paths.library(null, id, v.version_no)}
+                aria-current={v.version_no === entry.version.version_no ? 'page' : undefined}
+              >
+                v{v.version_no}
+              </Link>
               <span>
                 {format.dateTime(new Date(v.created_at), {
                   dateStyle: 'medium',
