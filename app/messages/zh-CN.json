@@ -442,7 +442,14 @@
       "clearSearch": "清空搜索",
       "failedGroup": "暂时无法核对这一组。",
       "none": "没有找到符合条件的内容。",
-      "seeAll": "查看全部{group}"
+      "seeAll": "查看全部{group}",
+      "clearAll": "清除查找条件",
+      "noTools": "还没有工具方法。",
+      "noExperts": "还没有专家方法。",
+      "create": "去孵化",
+      "findMethod": "到市场找",
+      "studioMissing": "暂时无法打开工坊。",
+      "marketMissing": "暂时无法打开方法市场。"
     },
     "shelf": {
       "space": "空间",
@@ -536,7 +543,10 @@
         "reference": "引用",
         "output": "工作产出",
         "convert": "转存"
-      }
+      },
+      "findKnowledge": "到市场找知识",
+      "marketMissing": "暂时无法打开知识市场。",
+      "clearAll": "清除查找条件"
     },
     "consents": {
       "kind": {

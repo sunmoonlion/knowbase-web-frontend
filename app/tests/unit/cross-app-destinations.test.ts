@@ -4,11 +4,14 @@ import { destinations } from '@/lib/cross-app/destinations'
 import { crossAppHref } from '@/lib/cross-app/links'
 
 describe('where knowledge takes people', () => {
-  it('limits the account menu to registered destinations and forbids return URLs', () => {
+  it('limits navigation to registered destinations and forbids return URLs', () => {
     expect(destinations).toEqual({
       'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
       'knowbench.reading': { target: 'knowbench', segments: ['dashboard'], params: ['reading'] },
       'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
+      'knowmart.knowledge': { target: 'knowmart', segments: ['knowledge'] },
+      'knowmart.knowbots': { target: 'knowmart', segments: ['knowbots'], params: ['kind'] },
+      'knowlab.studio': { target: 'knowlab', segments: ['studio'], params: ['method_kind'] },
       'knowbase.library': { target: 'knowbase', segments: ['library'] },
     })
     const entry = {
@@ -18,6 +21,23 @@ describe('where knowledge takes people', () => {
         targets: { knowservice: { web_base_url: 'https://service.example' } },
       },
       destination: destinations['knowservice.center'],
+    }
+    for (const destination of [
+      destinations['knowmart.knowledge'],
+      destinations['knowmart.knowbots'],
+      destinations['knowlab.studio'],
+    ]) {
+      expect(() =>
+        crossAppHref({
+          ...entry,
+          links: {
+            app: 'knowbase',
+            targets: { [destination.target]: { web_base_url: 'https://catalog.example' } },
+          },
+          destination,
+          values: { q: 'private' },
+        }),
+      ).toThrow()
     }
     expect(crossAppHref({ ...entry, links: { app: 'knowbase', targets: {} } })).toBeNull()
     expect(() =>

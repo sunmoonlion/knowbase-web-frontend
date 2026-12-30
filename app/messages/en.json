@@ -442,7 +442,14 @@
       "clearSearch": "Clear search",
       "failedGroup": "This group is unavailable.",
       "none": "No results for this search.",
-      "seeAll": "View all {group}"
+      "seeAll": "View all {group}",
+      "clearAll": "Clear search and filters",
+      "noTools": "No tool methods yet.",
+      "noExperts": "No expert methods yet.",
+      "create": "Create in the studio",
+      "findMethod": "Find in the market",
+      "studioMissing": "The studio is currently unavailable.",
+      "marketMissing": "The method market is currently unavailable."
     },
     "shelf": {
       "space": "Space",
@@ -536,7 +543,10 @@
         "reference": "Referenced",
         "output": "Work output",
         "convert": "Converted"
-      }
+      },
+      "findKnowledge": "Find knowledge in the market",
+      "marketMissing": "The knowledge market is currently unavailable.",
+      "clearAll": "Clear search and filters"
     },
     "consents": {
       "kind": {

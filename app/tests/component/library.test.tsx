@@ -1910,3 +1910,53 @@ it('公开失效只列本人独立版本，取消失联查回后刷新不可覆�
   expect(screen.queryByText(item.name)).toBeNull()
   expect(writes).toBe(1)
 })
+
+describe('空库和无结果', () => {
+  it.each(['tool', 'expert'] as const)('没有 %s 时只带方法类型去工坊和市场', async (kind) => {
+    search = new URLSearchParams({ method_kind: kind })
+    const req = routes((url) => {
+      if (url.includes('/library/methods?')) return json({ items: [], next_cursor: null, total: 0 })
+      if (url.endsWith('/cross-app/links'))
+        return json({
+          app: 'knowbase',
+          targets: {
+            knowmart: { web_base_url: 'https://market.example' },
+            knowlab: { web_base_url: 'https://lab.example' },
+          },
+        })
+    })
+    vi.stubGlobal('fetch', req)
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    expect(await screen.findByRole('link', { name: '去孵化' })).toHaveAttribute(
+      'href',
+      'https://lab.example/zh-CN/studio?method_kind=' + kind + '&from=knowbase',
+    )
+    expect(screen.getByRole('link', { name: '到市场找' })).toHaveAttribute(
+      'href',
+      'https://market.example/zh-CN/knowbots?kind=' + kind + '&from=knowbase',
+    )
+    const source = screen.getByLabelText('取得来源')
+    fireEvent.change(source, { target: { value: 'market' } })
+    fireEvent.click(await screen.findByRole('button', { name: '清除查找条件' }))
+    expect(source).toHaveValue('')
+    expect(req.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true)
+  })
+  it('缺市场地址保留上传，筛选空结果可以直接清除', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/library/materials?')) return json(shelf([]))
+        if (url.endsWith('/cross-app/links')) return json({ app: 'knowbase', targets: {} })
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    expect(await screen.findByText('暂时无法打开知识市场。')).toBeVisible()
+    expect(screen.getByRole('link', { name: '上传' })).toHaveAttribute('href', '/upload')
+    fireEvent.change(screen.getByLabelText('主体'), { target: { value: 'x' } })
+    const clear = await screen.findByRole('button', { name: '清除查找条件' })
+    expect(screen.queryByText(messages.library.shelf.empty)).toBeNull()
+    fireEvent.click(clear)
+    expect(screen.getByLabelText('主体')).toHaveValue('')
+    expect(await screen.findByText(messages.library.shelf.empty)).toBeVisible()
+  })
+})

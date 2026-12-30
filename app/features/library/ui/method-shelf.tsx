@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
 import { AssetPages } from './asset-pages'
 import type { MethodKind } from '@/contracts/library'
@@ -74,13 +75,19 @@ function MethodDetail({ kind, selected }: Props) {
   )
 }
 
-export function MethodShelf({ kind, selected, query }: Props & { query: string }) {
+export function MethodShelf({
+  kind,
+  selected,
+  query,
+  clearSearch,
+}: Props & { query: string; clearSearch: () => void }) {
   const t = useTranslations('library.methods')
   const [source, setSource] = useState('')
   const [order, setOrder] = useState('recent')
   const results = useMethods(kind, query, source, order)
   const select = 'h-10 max-w-full rounded-lg border border-input bg-background px-2'
   const page = results.data
+  const filtered = !!(source || query)
   return (
     <div className="grid min-w-0 items-start gap-4 text-sm lg:grid-cols-2">
       {selected && <MethodDetail kind={kind} selected={selected} />}
@@ -121,7 +128,46 @@ export function MethodShelf({ kind, selected, query }: Props & { query: string }
           <p role="status">{t('loading')}</p>
         ) : (
           <>
-            <p role="status">{page.total ? t('total', { count: page.total }) : t('empty')}</p>
+            <p role="status">
+              {page.total
+                ? t('total', { count: page.total })
+                : filtered
+                  ? t('empty')
+                  : t(kind === 'tool' ? 'noTools' : 'noExperts')}
+            </p>
+            {!page.total && filtered ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSource('')
+                  if (query) clearSearch()
+                }}
+              >
+                {t('clearAll')}
+              </Button>
+            ) : (
+              !selected && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <CrossAppLink
+                    to="knowlab.studio"
+                    values={{ method_kind: kind }}
+                    fallback={<span>{t('studioMissing')}</span>}
+                    className="text-primary py-2 underline"
+                  >
+                    {t('create')}
+                  </CrossAppLink>
+                  <CrossAppLink
+                    to="knowmart.knowbots"
+                    values={{ kind }}
+                    fallback={<span>{t('marketMissing')}</span>}
+                    className="text-primary py-2 underline"
+                  >
+                    {t('findMethod')}
+                  </CrossAppLink>
+                </div>
+              )
+            )}
             <ul className="space-y-2">
               {page.items.map((item) => (
                 <li

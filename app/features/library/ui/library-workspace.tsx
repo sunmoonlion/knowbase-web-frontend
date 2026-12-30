@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 
 import { libraryLocation } from '@/lib/library-location'
+import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Link, useRouter } from '@/i18n/navigation'
@@ -45,12 +46,15 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const [query, setQuery] = useState('')
   const [grouped, setGrouped] = useState(false)
   const [origin, setOrigin] = useState('')
-  function clear() {
+  function clearHere() {
     setDraft('')
     setQuery('')
     setGrouped(false)
-    if (origin) router.replace(origin)
     setOrigin('')
+  }
+  function clear() {
+    clearHere()
+    if (origin) router.replace(origin)
   }
   const kind = location?.kind
   return (
@@ -107,11 +111,17 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
         {grouped ? (
           <AssetSearch query={query} open={() => setGrouped(false)} />
         ) : kind ? (
-          <MethodShelf key={kind} kind={kind} query={query} selected={location.method} />
+          <MethodShelf
+            clearSearch={clearHere}
+            key={kind}
+            kind={kind}
+            query={query}
+            selected={location.method}
+          />
         ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
           <p role="alert">{t('missing')}</p>
         ) : (
-          <KnowledgeShelf csrfToken={csrfToken} query={query} />
+          <KnowledgeShelf clearSearch={clearHere} csrfToken={csrfToken} query={query} />
         )}
       </MarkActions>
     </ReadingOffers>
@@ -145,7 +155,15 @@ function subscribeScreen(callback: () => void) {
   return () => screen?.removeEventListener('change', callback)
 }
 
-function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string }) {
+function KnowledgeShelf({
+  csrfToken,
+  query,
+  clearSearch,
+}: {
+  csrfToken: string
+  query: string
+  clearSearch: () => void
+}) {
   const t = useTranslations('library.shelf')
   const router = useRouter()
   const search = useSearchParams()
@@ -163,6 +181,7 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [selectedIds, setChecked] = useState<string[]>([])
 
+  const filtered = !!(category || activeFolder || query || Object.values(filters).some(Boolean))
   const [order, setOrder] = useState('recent')
   const entries = useEntries({
     order,
@@ -435,9 +454,35 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
           {entries.isPending ? <p className="text-sm">{t('loading')}</p> : null}
           <ErrorNote error={entries.error} />
           {entries.data && shown.length === 0 ? (
-            <p className="text-muted-foreground py-8 text-center text-sm">
-              {(entries.data?.overall ?? 0) === 0 ? t('empty') : t('noMatch')}
-            </p>
+            <div className="space-y-3 py-6 text-center text-sm">
+              {filtered ? (
+                <>
+                  <p>{t('noMatch')}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      set(EMPTY_FILTERS)
+                      if (query) clearSearch()
+                      if (category || activeFolder) router.replace(paths.library())
+                    }}
+                  >
+                    {t('clearAll')}
+                  </Button>
+                </>
+              ) : entries.data.overall === 0 && !selected ? (
+                <>
+                  <p>{t('empty')}</p>
+                  <CrossAppLink
+                    to="knowmart.knowledge"
+                    className="text-primary inline-block py-2 underline"
+                    fallback={<p>{t('marketMissing')}</p>}
+                  >
+                    {t('findKnowledge')}
+                  </CrossAppLink>
+                </>
+              ) : null}
+            </div>
           ) : null}
           {shown.length ? (
             <ShelfResults
