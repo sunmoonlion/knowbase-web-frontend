@@ -74,10 +74,10 @@ export function AssetSearch({ query, open }: { query: string; open: () => void }
       {group(
         'knowledge',
         knowledge,
-        (knowledge.data?.items ?? []).map(({ material, version }) => ({
+        (knowledge.data?.items ?? []).map(({ material, version, holding_id }) => ({
           key: material.material_id,
           name: material.name + ' · v' + version.version_no,
-          href: paths.library(null, material.material_id, version.version_no),
+          href: paths.library(null, material.material_id, version.version_no, null, holding_id),
         })),
       )}
       {[tool, expert].map((result, i) =>

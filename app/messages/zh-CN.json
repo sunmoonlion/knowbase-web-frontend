@@ -261,8 +261,8 @@
       "format_unreadable": "这份原件无法安全解析。"
     },
     "categories": {
-      "uploaded": "我上传的",
-      "collected": "为我采集的",
+      "uploaded": "本人上传或转存",
+      "collected": "采集或引用",
       "purchased": "买来的",
       "output": "产出"
     },
@@ -459,7 +459,6 @@
       "filterSubject": "主体",
       "filterClass": "大类",
       "filterType": "细类",
-      "filterYear": "年份",
       "filterShown": "展示到",
       "shownNowhere": "哪里都没展示",
       "filterUnconfirmed": "只看未确认",
@@ -516,7 +515,28 @@
       "nextPage": "下一页",
       "page": "第 {page} 页",
       "restarted": "清单已变化，已从第一页重新查询。",
-      "total": "共 {count} 份资料"
+      "total": "共 {count} 份资料",
+      "source": "取得来源",
+      "list": "列表",
+      "cards": "卡片",
+      "advanced": "高级筛选",
+      "industry": "研究对象行业",
+      "format": "格式",
+      "remove": "移除筛选",
+      "reportYear": "报告年度",
+      "publicYear": "披露年份",
+      "mixedYear": "按类型确定年份",
+      "reportPeriod": "报告期",
+      "disclosure": "披露日期",
+      "view": "显示方式",
+      "basisNames": {
+        "upload": "本人上传",
+        "collect": "采集",
+        "purchase": "购买",
+        "reference": "引用",
+        "output": "工作产出",
+        "convert": "转存"
+      }
     },
     "consents": {
       "kind": {

@@ -93,6 +93,7 @@ function entry(id: string, category: string, name: string) {
       deleted: false,
       provenance: null,
     },
+    holding_id: crypto.randomUUID(),
     visible_version_count: 1,
     holding: {
       basis: category === 'purchased' ? 'purchase' : 'upload',
@@ -140,10 +141,10 @@ function shelf(
     total,
     years: [2025],
     unconfirmed: 0,
-    counts: Object.fromEntries(
-      items.map((item) => [
-        item.category,
-        items.filter((r) => r.category === item.category).length,
+    basis_counts: Object.fromEntries(
+      items.map(({ holding }) => [
+        holding.basis,
+        items.filter((row) => row.holding.basis === holding.basis).length,
       ]),
     ),
     next_cursor: next,
@@ -848,6 +849,10 @@ describe('LibraryWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
     const all = await screen.findByRole('link', { name: '查看全部知识' })
     expect(all).toHaveAttribute('href', '/library')
+    expect(screen.getByRole('link', { name: '我的年报.pdf · v1' })).toHaveAttribute(
+      'href',
+      '/library?material=m-up&version_no=1&holding_id=' + ENTRIES[0].holding_id,
+    )
     expect(requests.map((u) => u.searchParams.get('kind') ?? 'knowledge').sort()).toEqual([
       'expert',
       'knowledge',
@@ -1096,7 +1101,7 @@ describe('LibraryWorkspace', () => {
       const item = entry('m-only', 'purchased', '报价.csv')
       const t = messages.library.reader
       item.version.media_type = 'text/csv'
-      const pin = crypto.randomUUID()
+      const pin = item.holding_id
       search = new URLSearchParams('material=m-only&version_no=1&holding_id=' + pin)
       const submitted: unknown[] = []
       vi.stubGlobal(
@@ -1218,7 +1223,52 @@ describe('LibraryWorkspace', () => {
     },
   )
 
-  it.each(['original', 'wrong version', 'revoked', 'ambiguous'])(
+  it('切换列表与卡片沿用本页及选择，改类清除不再适用的日期和研报条件', async () => {
+    const urls: URLSearchParams[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/library/materials?'))
+          urls.push(new URL(url, 'https://base.test').searchParams)
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const click = async (name: string) =>
+      fireEvent.click(await screen.findByRole('button', { name }))
+    const set = async (label: string, value: string) =>
+      fireEvent.change(await screen.findByLabelText(label), { target: { value } })
+    await click('研报')
+    await set('研究员', '林冬')
+    await set('披露年份', '2025')
+    await set('事项', 'results')
+    await set('取得来源', 'upload')
+    await waitFor(() =>
+      expect(Object.fromEntries(urls.at(-1)!)).toMatchObject({
+        doc_class: 'research',
+        analyst: '林冬',
+        year: '2025',
+        topic: 'results',
+        basis: 'upload',
+      }),
+    )
+    const count = urls.length
+    fireEvent.click(await screen.findByLabelText('我的年报.pdf'))
+    await click('卡片')
+    expect(screen.getByLabelText('我的年报.pdf')).toBeChecked()
+    await click('列表')
+    expect(urls).toHaveLength(count)
+    await click('公告')
+    await click('年报')
+    await waitFor(() => expect(urls.at(-1)?.get('doc_type')).toBe('annual_report'))
+    expect(urls.at(-1)?.has('year')).toBe(false)
+    expect(urls.at(-1)?.has('analyst')).toBe(false)
+    expect(urls.at(-1)?.get('topic')).toBe('results')
+    expect(screen.getByLabelText('报告年度')).toHaveValue('')
+    expect(screen.queryByLabelText('研究员')).toBeNull()
+    expect(screen.getByLabelText('我的年报.pdf')).not.toBeChecked()
+  })
+  it.each(['original', 'wrong version', 'wrong holding', 'revoked', 'ambiguous'])(
     '资料回程只开当前人获准的指定版 %s',
     async (mode) => {
       const first = entry('m-up', 'uploaded', '第一期.pdf')
@@ -1228,7 +1278,8 @@ describe('LibraryWorkspace', () => {
         latest.version.version_no =
           2
       search = new URLSearchParams('material=m-up&version_no=1')
-      if (mode === 'revoked') search.set('holding_id', '4bdb21a3-b4df-448e-a782-926310765030')
+      if (mode === 'revoked' || mode === 'wrong holding')
+        search.set('holding_id', '4bdb21a3-b4df-448e-a782-926310765030')
       if (mode === 'ambiguous') search.append('version_no', '2')
       const lookups: string[] = []
       vi.stubGlobal(
@@ -1238,7 +1289,7 @@ describe('LibraryWorkspace', () => {
           if (url.includes('/materials/m-up?')) {
             lookups.push(url)
             if (mode === 'revoked') return json({ code: 'version_not_found' }, 404)
-            return json(mode === 'original' ? first : latest)
+            return json(mode === 'original' || mode === 'wrong holding' ? first : latest)
           }
           if (url.endsWith('/versions')) return json([latest.version, first.version])
         }),
@@ -1268,7 +1319,10 @@ describe('LibraryWorkspace', () => {
             ],
       )
       fireEvent.click(await screen.findByRole('button', { name: latest.material.name }))
-      expect(replace).toHaveBeenCalledWith('/library?material=m-up&version_no=2')
+      expect(replace).toHaveBeenCalledWith(
+        '/library?material=m-up&version_no=2&holding_id=' + latest.holding_id,
+        { scroll: false },
+      )
     },
   )
 
@@ -1504,10 +1558,7 @@ describe('LibraryWorkspace', () => {
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
     expect(await screen.findByRole('heading', { name: '买来的年报.pdf' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '我的年报.pdf' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^买来的\s*1$/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(screen.getByRole('button', { name: '移除筛选 · 买来的' })).toBeVisible()
     // 买来的：没有「交给 knowmart」，有「绑给自用专家」；许可由系统定
     expect(screen.queryByText('交给 knowmart 待上架')).not.toBeInTheDocument()
     expect(screen.getByText('绑给自用专家')).toBeInTheDocument()

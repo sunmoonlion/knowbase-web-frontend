@@ -204,6 +204,7 @@ export function useEntry(id: string | null, version: number | null, holding: str
       const entry = await get(entrySchema, material(id) + (params.size ? '?' + params : ''))
       if (
         entry.material.material_id !== id ||
+        (holding !== null && entry.holding_id !== holding) ||
         (version !== null && entry.version.version_no !== version) ||
         (entry.holding.version_no !== null && entry.holding.version_no !== entry.version.version_no)
       )

@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import type { Entry, Recognition, Vocabulary } from '@/contracts/library'
 import {
   EMPTY_DRAFT,
-  categoriesOf,
   descriptionBody,
   duplicatesOf,
   mergeDraft,
@@ -56,6 +55,7 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
       deleted: false,
       ...patch,
     },
+    holding_id: crypto.randomUUID(),
     visible_version_count: 1,
     holding: { basis: 'upload', license: 'self', version_no: null },
     version: {
@@ -70,14 +70,11 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
 }
 
 describe('分栏与筛选', () => {
-  it('known categories come first and new ones from the backend are kept', () => {
-    expect(categoriesOf({ uploaded: 1, shared: 1 })).toEqual([
-      'uploaded',
-      'collected',
-      'purchased',
-      'output',
-      'shared',
-    ])
+  it('checks incoming category and material addresses', () => {
+    const pin = crypto.randomUUID()
+    expect(paths.library(null, 'm-2', 2, 'unfiled', pin)).toBe(
+      '/library?folder=unfiled&material=m-2&version_no=2&holding_id=' + pin,
+    )
     const location = (query: string) => libraryLocation(new URLSearchParams(query))
     expect(location('category=purchased')?.category).toBe('purchased')
     expect(location('category=a b')).toBeNull()

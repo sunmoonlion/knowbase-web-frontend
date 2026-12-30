@@ -1,17 +1,6 @@
 // 我的数据（knowbase web端，SDD 0044）的状态与算法：不取数、不渲染。
 import type { Description, Entry, Recognition, Vocabulary } from '@/contracts/library'
 
-// —— 总栏的分类（0044 第 2.1 节）：后端给什么分类就画什么；这四类先排在前面 ——
-
-export const KNOWN_CATEGORIES = ['uploaded', 'collected', 'purchased', 'output'] as const
-
-export function categoriesOf(counts: Record<string, number>): string[] {
-  const extra = Object.keys(counts).filter(
-    (c) => !(KNOWN_CATEGORIES as readonly string[]).includes(c),
-  )
-  return [...KNOWN_CATEGORIES, ...extra.sort()]
-}
-
 // —— 展示到哪里（0044 第 2.2 节） ——
 
 export const DISPLAY_APPS = ['knowbench', 'knowlab'] as const
@@ -82,6 +71,13 @@ export function canAddVersion(entry: Entry) {
 // —— 筛选（0044 第 2.1 节） ——
 
 export type Filters = {
+  basis: string
+  institution: string
+  analyst: string
+  rating: string
+  topic: string
+  industry: string
+  dataFormat: string
   subject: string
   docClass: string
   docType: string
@@ -91,6 +87,13 @@ export type Filters = {
 }
 
 export const EMPTY_FILTERS: Filters = {
+  basis: '',
+  institution: '',
+  analyst: '',
+  rating: '',
+  topic: '',
+  industry: '',
+  dataFormat: '',
   subject: '',
   docClass: '',
   docType: '',
@@ -410,12 +413,14 @@ export const paths = {
     material?: string | null,
     version?: number | null,
     folder?: string | null,
+    holding?: string | null,
   ) => {
     const query = new URLSearchParams()
     if (folder) query.set('folder', folder)
     if (category) query.set('category', category)
     if (material) query.set('material', material)
     if (material && version) query.set('version_no', String(version))
+    if (material && version && holding) query.set('holding_id', holding)
     const tail = query.toString()
     return tail ? `/library?${tail}` : '/library'
   },

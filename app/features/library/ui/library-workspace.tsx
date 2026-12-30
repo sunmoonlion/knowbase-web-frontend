@@ -3,7 +3,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 
 import { libraryLocation } from '@/lib/library-location'
 import { Button } from '@/components/ui/button'
@@ -20,16 +20,9 @@ import {
   useVersions,
   useVocabulary,
 } from '../api/library'
-import {
-  DISPLAY_APPS,
-  EMPTY_FILTERS,
-  categoriesOf,
-  formatBytes,
-  parseUse,
-  paths,
-  usagePercent,
-  type Filters,
-} from '../model/library'
+import { EMPTY_FILTERS, formatBytes, paths, usagePercent, type Filters } from '../model/library'
+import { ShelfFilters } from './shelf-filters'
+import { ShelfResults, rowKey, targetOf } from './shelf-results'
 import { ReadingOffers } from './reading-reference'
 import { MarkActions } from './reading-marks'
 import { FavoritePanel } from './favorite-panel'
@@ -146,9 +139,14 @@ function VersionChoices({ id, category }: { id: string; category: string | null 
   )
 }
 
+function subscribeScreen(callback: () => void) {
+  const screen = window.matchMedia?.('(max-width: 639px)')
+  screen?.addEventListener('change', callback)
+  return () => screen?.removeEventListener('change', callback)
+}
+
 function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string }) {
   const t = useTranslations('library.shelf')
-  const tc = useTranslations('library.categories')
   const router = useRouter()
   const search = useSearchParams()
   const location = libraryLocation(search)
@@ -172,6 +170,13 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
     category,
     q: query,
     subject: filters.subject.trim(),
+    basis: filters.basis,
+    topic: filters.topic,
+    industry: filters.industry,
+    data_format: filters.dataFormat,
+    institution: filters.institution.trim(),
+    analyst: filters.analyst.trim(),
+    rating: filters.rating.trim(),
     doc_class: filters.docClass,
     doc_type: filters.docType,
     year: filters.year,
@@ -180,15 +185,9 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   })
   const shown = entries.data?.items ?? []
   const pickedIds = new Set(selectedIds)
-  const rowKey = (entry: (typeof shown)[number]) =>
-    entry.material.material_id + ':' + entry.version.version_no
   const selectedRows = shown.filter((e) => pickedIds.has(rowKey(e)))
   const checked = [...new Set(selectedRows.map((e) => e.material.material_id))]
-  const targets = selectedRows.map((e) => ({
-    material_id: e.material.material_id,
-    version_no: e.version.version_no,
-    name: e.material.name,
-  }))
+  const targets = selectedRows.map(targetOf)
   const [reviewIds, setReviewIds] = useState<string[]>([])
   const reviewing =
     reviewIds.length > 0 &&
@@ -196,17 +195,45 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
     reviewIds.every((id) => checked.includes(id))
   const impacts = useQueries({ queries: reviewing ? reviewIds.map(impactQuery) : [] })
   const [deleting, setDeleting] = useState(false)
-  const counts = entries.data?.counts ?? {}
   const ambiguous = !version && pinned.isSuccess && pinned.data.visible_version_count > 1
   const current = pinned.isSuccess && !ambiguous ? pinned.data : null
+  const narrow = useSyncExternalStore(
+    subscribeScreen,
+    () => window.matchMedia?.('(max-width: 639px)').matches ?? false,
+    () => false,
+  )
+  const [preference, choose] = useState<boolean | null>(null)
+  const cards = preference ?? narrow
+  const anchor = useRef<{ trigger: HTMLButtonElement; top: number } | null>(null)
+  const reader = useRef<HTMLElement | null>(null)
+  const open = !!current && !!vocabulary.data
+  useEffect(() => {
+    if (!anchor.current) return
+    if (!selected) {
+      const { trigger, top } = anchor.current
+      anchor.current = null
+      trigger.focus({ preventScroll: true })
+      window.scrollTo(0, top)
+    } else if (open) {
+      reader.current?.focus({ preventScroll: true })
+      reader.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [open, selected])
   const unconfirmed = entries.data?.unconfirmed ?? 0
   function resetSelection() {
     setChecked([])
     setReviewIds([])
   }
-  const go = (nextCategory: string | null, material: string | null, versionNo?: number) => {
+  const go = (
+    nextCategory: string | null,
+    material: string | null,
+    versionNo?: number,
+    holding?: string,
+  ) => {
     if (category !== nextCategory) resetSelection()
-    router.replace(paths.library(nextCategory, material, versionNo, activeFolder))
+    router.replace(paths.library(nextCategory, material, versionNo, activeFolder, holding), {
+      scroll: false,
+    })
   }
   const set = (patch: Partial<Filters>) => {
     resetSelection()
@@ -307,30 +334,16 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
           )
         }}
       />
-      <nav aria-label={t('categories')} className="flex flex-wrap gap-1 border-b">
-        {[null, ...categoriesOf(counts)].map((code) => (
-          <button
-            key={code ?? 'all'}
-            type="button"
-            aria-current={code === category ? 'page' : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-              code === category ? 'border-primary font-medium' : 'border-transparent'
-            }`}
-            onClick={() => go(code, null)}
-          >
-            {code === null ? t('all') : tc.has(code) ? tc(code) : code}
-            <span className="text-muted-foreground ml-1 text-xs">
-              {code === null ? (entries.data?.overall ?? 0) : (counts[code] ?? 0)}
-            </span>
-          </button>
-        ))}
-        <div className="flex-1" />
-        <Link href={paths.upload} className="text-primary self-center px-2 text-sm underline">
-          {t('upload')}
-        </Link>
-      </nav>
-
-      <section aria-label={t('filters')} className="flex flex-wrap items-end gap-2 text-sm">
+      <ShelfFilters
+        filters={filters}
+        set={set}
+        vocabulary={vocabulary.data}
+        years={entries.data?.years}
+        counts={entries.data?.basis_counts}
+        category={category}
+        clearCategory={() => go(null, null)}
+      />
+      <div className="flex flex-wrap items-center gap-2">
         <select
           className={selectClass}
           aria-label={t('order')}
@@ -346,82 +359,25 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
             </option>
           ))}
         </select>
-        <Input
-          className="w-40"
-          aria-label={t('filterSubject')}
-          placeholder={t('filterSubject')}
-          value={filters.subject}
-          onChange={(event) => set({ subject: event.target.value })}
-        />
-        <select
-          className={selectClass}
-          aria-label={t('filterClass')}
-          value={filters.docClass}
-          onChange={(event) => set({ docClass: event.target.value, docType: '' })}
-        >
-          <option value="">{t('filterClass')}</option>
-          {Object.entries(vocabulary.data?.doc_classes ?? {}).map(([code, item]) => (
-            <option key={code} value={code}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={selectClass}
-          aria-label={t('filterType')}
-          value={filters.docType}
-          onChange={(event) => set({ docType: event.target.value })}
-        >
-          <option value="">{t('filterType')}</option>
-          {Object.entries(vocabulary.data?.doc_types ?? {})
-            .filter(([, type]) => !filters.docClass || type.class === filters.docClass)
-            .map(([code, type]) => (
-              <option key={code} value={code}>
-                {type.name}
-              </option>
-            ))}
-        </select>
-        <select
-          className={selectClass}
-          aria-label={t('filterYear')}
-          value={filters.year}
-          onChange={(event) => set({ year: event.target.value })}
-        >
-          <option value="">{t('filterYear')}</option>
-          {(entries.data?.years ?? []).map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </select>
-        <select
-          className={selectClass}
-          aria-label={t('filterShown')}
-          value={filters.shownTo}
-          onChange={(event) => set({ shownTo: event.target.value })}
-        >
-          <option value="">{t('filterShown')}</option>
-          {DISPLAY_APPS.map((app) => (
-            <option key={app} value={`app:${app}`}>
-              {app}
-            </option>
-          ))}
-          <option value="market">{t('use.market')}</option>
-          <option value="none">{t('shownNowhere')}</option>
-        </select>
-        <label className="inline-flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={filters.unconfirmed}
-            onChange={(event) => set({ unconfirmed: event.target.checked })}
-          />
-          {t('filterUnconfirmed')}
-        </label>
-        <Button type="button" size="sm" variant="ghost" onClick={() => set(EMPTY_FILTERS)}>
-          {t('clear')}
-        </Button>
-      </section>
 
+        <div role="group" aria-label={t('view')} className="flex gap-1">
+          {(['list', 'cards'] as const).map((mode) => (
+            <Button
+              key={mode}
+              size="sm"
+              type="button"
+              variant={(mode === 'cards') === cards ? 'secondary' : 'ghost'}
+              aria-pressed={(mode === 'cards') === cards}
+              onClick={() => choose(mode === 'cards')}
+            >
+              {t(mode)}
+            </Button>
+          ))}
+        </div>
+        <Link href={paths.upload} className="text-primary ml-auto px-2 text-sm underline">
+          {t('upload')}
+        </Link>
+      </div>
       {checked.length ? (
         <section className="bg-muted flex flex-wrap items-center gap-2 rounded-lg p-2 text-sm">
           <span>{t('checked', { count: selectedRows.length })}</span>
@@ -484,119 +440,23 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
             </p>
           ) : null}
           {shown.length ? (
-            <table className="w-full text-sm">
-              <thead className="text-muted-foreground text-left text-xs">
-                <tr>
-                  <th className="w-6 p-2">
-                    <input
-                      type="checkbox"
-                      aria-label={t('checkAll')}
-                      checked={selectedRows.length > 0 && selectedRows.length === shown.length}
-                      onChange={(event) =>
-                        setChecked(event.target.checked ? shown.map(rowKey) : [])
-                      }
-                    />
-                  </th>
-                  <th className="p-2">{t('name')}</th>
-                  <th className="p-2">{t('description')}</th>
-                  <th className="p-2">{t('status')}</th>
-                  <th className="p-2">{t('license')}</th>
-                  <th className="p-2">{t('size')}</th>
-                  <th className="p-2">{t('shown')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((entry) => {
-                  const d = entry.material.description
-                  const id = entry.material.material_id
-                  const typeName = d.doc_type
-                    ? (vocabulary.data?.doc_types[d.doc_type]?.name ?? d.doc_type)
-                    : null
-                  return (
-                    <tr
-                      key={rowKey(entry)}
-                      draggable
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = 'copyMove'
-                        event.dataTransfer.setData('application/x-library', 'selection')
-                        dragged.current = {
-                          rows: pickedIds.has(rowKey(entry))
-                            ? targets
-                            : [
-                                {
-                                  material_id: id,
-                                  version_no: entry.version.version_no,
-                                  name: entry.material.name,
-                                },
-                              ],
-                        }
-                      }}
-                      onDragEnd={() => {
-                        dragged.current = null
-                      }}
-                      className={`border-t ${current && rowKey(entry) === rowKey(current) ? 'bg-muted/60' : ''}`}
-                    >
-                      <td className="p-2">
-                        <input
-                          type="checkbox"
-                          aria-label={entry.material.name}
-                          checked={pickedIds.has(rowKey(entry))}
-                          onChange={(event) =>
-                            setChecked(
-                              event.target.checked
-                                ? [...selectedIds, rowKey(entry)]
-                                : selectedIds.filter((x) => x !== rowKey(entry)),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="p-2">
-                        <button
-                          type="button"
-                          className="text-left font-medium break-all hover:underline"
-                          onClick={() => go(category, id, entry.version.version_no)}
-                        >
-                          {entry.material.name}
-                        </button>{' '}
-                        <span className="text-xs">v{entry.version.version_no}</span>
-                        <span className="text-muted-foreground block text-xs">
-                          {t(`origin.${entry.material.content_origin}`)}
-                          {' · '}
-                          {t('versionCount', { count: entry.visible_version_count })}
-                        </span>
-                      </td>
-                      <td className="p-2 text-xs">
-                        {[d.subject, typeName, d.period_end ?? d.disclosed_on, d.data_format]
-                          .filter(Boolean)
-                          .join(' · ') || t('noDescription')}
-                      </td>
-                      <td className="p-2 text-xs">
-                        {d.status === 'unconfirmed' ? (
-                          <span className="rounded bg-amber-100 px-1 text-amber-900">
-                            {t('statusUnconfirmed')}
-                          </span>
-                        ) : (
-                          t(`statusName.${d.status}`)
-                        )}
-                      </td>
-                      <td className="p-2 text-xs">{t(`licenseName.${entry.holding.license}`)}</td>
-                      <td className="p-2 text-xs">{formatBytes(entry.version.size_bytes)}</td>
-                      <td className="p-2">
-                        <div className="flex flex-wrap gap-1">
-                          {entry.shown.map((use) => (
-                            <UseTag key={use} use={use} />
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <ShelfResults
+              shown={shown}
+              current={current}
+              vocabulary={vocabulary.data}
+              dragged={dragged}
+              selectedIds={selectedIds}
+              setChecked={setChecked}
+              onOpen={(entry, trigger) => {
+                anchor.current = { trigger, top: window.scrollY }
+                go(category, entry.material.material_id, entry.version.version_no, entry.holding_id)
+              }}
+              cards={cards}
+            />
           ) : null}
         </section>
         {current && vocabulary.data ? (
-          <aside className="min-w-0 lg:border-l lg:pl-6">
+          <aside ref={reader} tabIndex={-1} className="min-w-0 scroll-mt-20 lg:border-l lg:pl-6">
             <MaterialDetail
               key={rowKey(current)}
               entry={current}
@@ -616,20 +476,4 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
       </div>
     </div>
   )
-}
-
-function UseTag({ use }: { use: string }) {
-  const t = useTranslations('library.shelf.use')
-  const parsed = parseUse(use)
-  const label =
-    parsed.kind === 'app'
-      ? parsed.app
-      : parsed.kind === 'market'
-        ? t('market')
-        : parsed.kind === 'expert'
-          ? parsed.version
-            ? t('frozenExpert', { expert: parsed.expert, version: parsed.version })
-            : t('expert', { expert: parsed.expert })
-          : parsed.use
-  return <span className="bg-muted rounded px-1.5 py-0.5 text-[0.7rem]">{label}</span>
 }

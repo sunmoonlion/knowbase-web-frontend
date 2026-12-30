@@ -107,7 +107,7 @@ export function MaterialDetail({
   onClose: () => void
 }) {
   const t = useTranslations('library.detail')
-  const tc = useTranslations('library.categories')
+  const tc = useTranslations('library.shelf.basisNames')
   const holding = libraryLocation(useSearchParams())?.holding ?? null
   const id = entry.material.material_id
   const actions = useLibraryActions(csrfToken)
@@ -118,7 +118,7 @@ export function MaterialDetail({
           <h2 className="text-lg font-semibold break-all">{entry.material.name}</h2>
           <p className="text-muted-foreground text-xs">
             v{entry.version.version_no} ·{' '}
-            {tc.has(entry.category) ? tc(entry.category) : entry.category}
+            {tc.has(entry.holding.basis) ? tc(entry.holding.basis) : entry.holding.basis}
             {' · '}
             {t('versions', { count: entry.visible_version_count })}
           </p>
@@ -264,7 +264,13 @@ function VersionsSection({
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 className="font-medium underline"
-                href={paths.library(location?.category, id, v.version_no, location?.folder)}
+                href={paths.library(
+                  location?.category,
+                  id,
+                  v.version_no,
+                  location?.folder,
+                  location?.version === v.version_no ? location.holding : null,
+                )}
                 aria-current={v.version_no === entry.version.version_no ? 'page' : undefined}
               >
                 v{v.version_no}

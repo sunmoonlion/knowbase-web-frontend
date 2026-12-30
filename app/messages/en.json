@@ -261,8 +261,8 @@
       "format_unreadable": "Unable to parse this original safely."
     },
     "categories": {
-      "uploaded": "Uploaded",
-      "collected": "Collected for me",
+      "uploaded": "Uploaded or converted",
+      "collected": "Collected or referenced",
       "purchased": "Purchased",
       "output": "Outputs"
     },
@@ -459,7 +459,6 @@
       "filterSubject": "Subject",
       "filterClass": "Class",
       "filterType": "Type",
-      "filterYear": "Year",
       "filterShown": "Shown to",
       "shownNowhere": "Shown nowhere",
       "filterUnconfirmed": "Unconfirmed only",
@@ -516,7 +515,28 @@
       "nextPage": "Next page",
       "page": "Page {page}",
       "restarted": "The list changed. Showing the first page again.",
-      "total": "{count} materials"
+      "total": "{count} materials",
+      "source": "Acquired via",
+      "list": "List",
+      "cards": "Cards",
+      "advanced": "More filters",
+      "industry": "Industry of research subject",
+      "format": "Format",
+      "remove": "Remove filter",
+      "reportYear": "Report year",
+      "publicYear": "Disclosure year",
+      "mixedYear": "Year by document type",
+      "reportPeriod": "Report period",
+      "disclosure": "Disclosure date",
+      "view": "View",
+      "basisNames": {
+        "upload": "Uploaded",
+        "collect": "Collected",
+        "purchase": "Purchased",
+        "reference": "Referenced",
+        "output": "Work output",
+        "convert": "Converted"
+      }
     },
     "consents": {
       "kind": {

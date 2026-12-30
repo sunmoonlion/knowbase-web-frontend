@@ -42,6 +42,7 @@ export const conversionSchema = z.object({
 })
 
 export const entrySchema = z.object({
+  holding_id: z.string().uuid(),
   visible_version_count: z.number().int().positive(),
   category: z.string(),
   material: z.object({
@@ -71,7 +72,7 @@ export const shelfPageSchema = z
     items: z.array(entrySchema).max(50),
     total: count,
     overall: count,
-    counts: z.record(z.string(), count),
+    basis_counts: z.record(z.string(), count),
     years: z.array(z.number().int()),
     unconfirmed: count,
     next_cursor: z.string().min(1).nullable(),
