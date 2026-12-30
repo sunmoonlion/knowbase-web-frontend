@@ -138,6 +138,26 @@
     }
   },
   "library": {
+    "favorites": {
+      "title": "My favorites",
+      "lead": "Visibility is checked on each visit. Removing a favorite does not affect existing task references.",
+      "success": "Removed version {version} from favorites. Operation {id}",
+      "unknown": "Result pending. Check operation {id} without resubmitting.",
+      "rejected": "The record or your access has changed. Check the latest list.",
+      "failed": "Visibility could not be verified.",
+      "loading": "Checking…",
+      "empty": "No visible favorites.",
+      "check": "Check this operation",
+      "prev": "Previous",
+      "next": "Next",
+      "refresh": "Refresh list",
+      "remove": "Remove favorite",
+      "download": "Download public original",
+      "version": "Saved at version {version}",
+      "other": "Open my own version {version}",
+      "closed": "Public access is no longer available.",
+      "unavailable": "The original is unavailable. Refresh the list to check."
+    },
     "form": {
       "pending": "to confirm",
       "docType": "Type",

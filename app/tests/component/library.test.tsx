@@ -14,6 +14,7 @@ import {
   SettingsPanel,
   UploadPanel,
 } from '@/features/library'
+import { FavoritePanel } from '@/features/library/ui/favorite-panel'
 import messages from '@/messages/zh-CN.json'
 
 let search = new URLSearchParams()
@@ -1769,4 +1770,48 @@ describe('供给提醒', () => {
     await screen.findByText(messages.supply.gone)
     expect(network).not.toHaveBeenCalled()
   })
+})
+
+it('公开失效只列本人独立版本，取消失联查回后刷新不可覆盖回执', async () => {
+  const item = {
+    material_id: crypto.randomUUID(),
+    name: 'food.csv',
+    revision: 1,
+    version_no: 2,
+    public: false,
+    sources: [{ holding_id: crypto.randomUUID(), basis: 'reference', version_no: 3 }],
+  }
+  const t = messages.library.favorites
+  let writes = 0
+  let id = ''
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith('/remove')) {
+        writes++
+        id = JSON.parse(String(init?.body)).operation
+        throw new Error('offline')
+      }
+      if (id && path.endsWith('/' + id))
+        return json({
+          operation: id,
+          material_id: item.material_id,
+          version_no: 2,
+          revision: 2,
+          saved: false,
+        })
+      return id ? json({}, 503) : json({ items: [item], more: false })
+    }),
+  )
+  page(<FavoritePanel csrfToken={'c'.repeat(32)} initial={null} />)
+  fireEvent.click(screen.getByRole('button', { name: t.title }))
+  expect(await screen.findByText(item.name)).toBeDefined()
+  expect(screen.queryByText(t.download)).toBeNull()
+  expect(screen.getByRole('link').getAttribute('href')).toContain('version_no=3')
+  fireEvent.click(screen.getByRole('button', { name: t.remove }))
+  fireEvent.click(await screen.findByRole('button', { name: t.check }))
+  expect(await screen.findByText(t.failed)).toBeDefined()
+  expect(screen.getByRole('status').textContent).toContain(id)
+  expect(screen.queryByText(item.name)).toBeNull()
+  expect(writes).toBe(1)
 })

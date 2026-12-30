@@ -482,3 +482,31 @@ export const methodPageSchema = z.object({
   next_cursor: z.string().min(1).nullable(),
 })
 export type MethodKind = z.infer<typeof methodSummary>['kind']
+
+const favoriteLocator = z.object({
+  material_id: z.uuid(),
+  version_no: z.number().int().positive(),
+  revision: z.number().int().positive(),
+})
+export const favoritePageSchema = z.object({
+  items: z.array(
+    favoriteLocator.extend({
+      name: z.string(),
+      public: z.boolean(),
+      sources: z.array(
+        z.object({
+          holding_id: z.uuid(),
+          version_no: z.number().int().positive(),
+          basis: z.enum(['upload', 'collect', 'purchase', 'reference', 'output', 'convert']),
+        }),
+      ),
+    }),
+  ),
+  more: z.boolean(),
+})
+export const removalSchema = favoriteLocator.extend({
+  operation: z.uuid(),
+  saved: z.literal(false),
+})
+export type Favorite = z.infer<typeof favoritePageSchema>['items'][number]
+export type FavoriteRemoval = z.infer<typeof removalSchema>

@@ -31,6 +31,7 @@ import {
   type Filters,
 } from '../model/library'
 import { MarkActions } from './reading-marks'
+import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
@@ -228,6 +229,7 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   return (
     <div className="space-y-5">
       <ResumeDisplay />
+      <FavoritePanel csrfToken={csrfToken} initial={location?.favoriteOperation ?? null} />
       {usage.data ? (
         <section aria-label={t('space')} className="space-y-1">
           <div className="flex justify-between text-xs">

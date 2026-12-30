@@ -138,6 +138,26 @@
     }
   },
   "library": {
+    "favorites": {
+      "title": "我的收藏",
+      "lead": "收藏只保留原版位置。每次打开都要重新核对可见范围。取消收藏不会影响已有任务引用。",
+      "success": "已取消第 {version} 版的收藏。操作号 {id}",
+      "unknown": "结果待核，请按原操作号查回，勿重复提交。操作号 {id}",
+      "rejected": "记录已变化或无权办理，请核对最新状态。",
+      "failed": "暂时无法核实可见内容。",
+      "loading": "正在核对…",
+      "empty": "没有可见的收藏。",
+      "check": "查回这次操作",
+      "prev": "上一页",
+      "next": "下一页",
+      "refresh": "刷新列表",
+      "remove": "取消收藏",
+      "download": "下载公开原件",
+      "version": "收藏于第 {version} 版",
+      "other": "查看本人持有的第 {version} 版",
+      "closed": "公开依据已失效。",
+      "unavailable": "原件暂不可用，请刷新列表核对。"
+    },
     "form": {
       "pending": "待确认",
       "docType": "类型",
