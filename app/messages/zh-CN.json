@@ -112,7 +112,7 @@
     "brand": "knowbase",
     "navigation": "knowbase 导航",
     "nav": {
-      "library": "我的数据",
+      "library": "我的知识库",
       "upload": "上传",
       "consents": "我的授权",
       "subscriptions": "我的订阅",
@@ -121,8 +121,8 @@
   },
   "pages": {
     "library": {
-      "title": "我的数据",
-      "lead": "我名下的全部资料：我上传的、为我采集的、买来的、产出。在这里看、改描述、决定展示给哪个应用。"
+      "title": "我的知识库",
+      "lead": "查看本人取得的知识和方法，按版本核对来源与使用范围。"
     },
     "upload": {
       "title": "上传",
@@ -369,6 +369,36 @@
       "explain": "删只是从栏里拿掉：买家、钉住的测试与专家版本照旧能读。",
       "confirm": "确认删",
       "cancel": "不删了"
+    },
+    "methods": {
+      "assets": "资产类型",
+      "knowledge": "知识",
+      "tool": "工具方法",
+      "expert": "专家方法",
+      "search": "搜索方法",
+      "hint": "名称、用途或输入输出",
+      "all": "全部来源",
+      "source": "取得来源",
+      "author": "本人孵化",
+      "market": "市场取得",
+      "order": "排序",
+      "recent": "相关性和更新时间",
+      "name": "按名称",
+      "missing": "无法核实你持有的这个版本。请检查原链接或回到取得记录核对。",
+      "unavailable": "暂时无法核实个人方法清单。",
+      "retry": "重新核对",
+      "more": "加载更多",
+      "empty": "当前条件下没有已收录的版本。",
+      "total": "共 {count} 个版本",
+      "loading": "正在核对…",
+      "conflict": "同一版本的记录有冲突，请向来源核实。",
+      "close": "返回列表",
+      "inputs": "需要提供",
+      "outputs": "可以交付",
+      "conditions": "适用范围和限制",
+      "absent": "原记录未说明",
+      "digest": "版本摘要",
+      "rights": "这份记录只证明你持有此版本。编排或执行还需另行核实权限。"
     },
     "shelf": {
       "space": "空间",

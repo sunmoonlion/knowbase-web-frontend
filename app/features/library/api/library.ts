@@ -6,6 +6,9 @@ import type { z } from 'zod'
 
 import {
   accountSchema,
+  heldMethodSchema,
+  methodPageSchema,
+  type MethodKind,
   entriesSchema,
   type DisplayRequest,
   type DisplayPreview,
@@ -503,4 +506,48 @@ export function useLibraryActions(csrfToken: string) {
     process,
     acknowledge,
   }
+}
+
+const currentHolding = {
+  gcTime: 0,
+  staleTime: 0,
+  retry: false,
+  refetchOnWindowFocus: true,
+} as const
+
+export function useHeldMethod(kind: MethodKind, id: string | null) {
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'held-method', kind, id],
+    enabled: !!id,
+    queryFn: async () => {
+      if (!id) throw new LibraryContractError()
+      const data = await get(heldMethodSchema, BASE + '/methods/' + seg(id))
+      if (data.id !== id || data.kind !== kind || data.conflict) throw new LibraryContractError()
+      return data
+    },
+  })
+}
+
+export function useMethods(kind: MethodKind, query: string, source: string, order: string) {
+  return useInfiniteQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'methods', kind, query, source, order],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const params = new URLSearchParams({ kind, order })
+      if (query) params.set('q', query)
+      if (source) params.set('source', source)
+      if (pageParam) params.set('cursor', pageParam)
+      const page = await get(methodPageSchema, BASE + '/methods?' + params)
+      if (
+        page.items.some(
+          (item) => item.kind !== kind || (source && !item.sources.some((s) => s === source)),
+        )
+      )
+        throw new LibraryContractError()
+      return page
+    },
+    getNextPageParam: (page) => page.next_cursor,
+  })
 }

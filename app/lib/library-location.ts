@@ -11,8 +11,13 @@ export function libraryLocation(search: Search) {
   const version = search.get('version_no')
   const operation = search.get('displayOperation')
   const holding = search.get('holding_id')
+  const kind = search.get('method_kind')
+  const method = search.get('method_holding')
   if (
     fields.library.some((key) => search.getAll(key).length > 1) ||
+    (kind !== null && kind !== 'tool' && kind !== 'expert') ||
+    (method !== null && (!kind || !uuidPattern.test(method))) ||
+    (kind !== null && [material, category, version, operation, holding].some((v) => v !== null)) ||
     (material !== null && !/^[A-Za-z0-9-]{1,64}$/.test(material)) ||
     (category !== null && !/^[a-z_]{1,32}$/.test(category)) ||
     (version !== null && (!material || !/^[1-9][0-9]{0,8}$/.test(version))) ||
@@ -21,5 +26,13 @@ export function libraryLocation(search: Search) {
     (operation !== null && !uuidPattern.test(operation))
   )
     return null
-  return { category, material, holding, version: version ? Number(version) : null, operation }
+  return {
+    kind,
+    method,
+    category,
+    material,
+    holding,
+    version: version ? Number(version) : null,
+    operation,
+  } as const
 }

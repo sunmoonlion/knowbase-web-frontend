@@ -61,7 +61,9 @@ test('workspace route renders only after the paired backend validates its opaque
   expect(response?.headers()['cache-control']).toContain('no-store')
   await expect(page.locator('[data-route-class="authenticated-workspace"]')).toBeVisible()
   await expect(page).toHaveURL(/\/en\/library$/)
-  await expect(page.getByRole('heading', { name: 'My data', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'My knowledge library', exact: true }),
+  ).toBeVisible()
   const menu = page.getByRole('button', { name: 'Account menu' })
   await expect(menu).toHaveAccessibleDescription('1 unread reminder')
   await expect(page.getByRole('button', { name: 'Preferences unavailable. Retry' })).toBeVisible()

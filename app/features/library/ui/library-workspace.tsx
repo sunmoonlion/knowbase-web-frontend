@@ -33,15 +33,44 @@ import {
   yearsOf,
   type Filters,
 } from '../model/library'
+import { MethodShelf, methodLink } from './method-shelf'
 import { DisplayChange, ResumeDisplay } from './display-change'
 import { ErrorNote } from './error-note'
 import { ImpactList, MaterialDetail } from './material-detail'
 
 const selectClass = 'h-8 rounded-lg border border-input bg-transparent px-2 text-sm'
 
-// 我的数据（0044 第 2.1 节）：只列我名下有的，按取得依据分栏；地址里的 category、
-// material 决定在哪一栏、选中哪一份（knowmart「交易记录」的直达链接就是这个地址）。
 export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
+  const search = useSearchParams()
+  const location = libraryLocation(search)
+  const t = useTranslations('library.methods')
+  const kind = location?.kind
+  return (
+    <div className="space-y-4">
+      <nav aria-label={t('assets')} className="flex flex-wrap gap-1">
+        {(['knowledge', 'tool', 'expert'] as const).map((type) => (
+          <Link
+            key={type}
+            href={type === 'knowledge' ? paths.library() : methodLink(type)}
+            aria-current={type === (kind ?? 'knowledge') ? 'page' : undefined}
+            className="hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium"
+          >
+            {t(type)}
+          </Link>
+        ))}
+      </nav>
+      {kind ? (
+        <MethodShelf key={kind} kind={kind} selected={location.method} />
+      ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
+        <p role="alert">{t('missing')}</p>
+      ) : (
+        <KnowledgeShelf csrfToken={csrfToken} />
+      )}
+    </div>
+  )
+}
+
+function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
   const t = useTranslations('library.shelf')
   const tc = useTranslations('library.categories')
   const router = useRouter()

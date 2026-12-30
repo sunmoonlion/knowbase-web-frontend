@@ -514,6 +514,52 @@ describe('授权清单', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it.each(['exact', 'wrong kind', 'wrong id', 'conflict', 'lost'])(
+    '方法原版回程 %s',
+    async (mode) => {
+      const id = '4bdb21a3-b4df-448e-a782-926310765030'
+      const item = {
+        id,
+        method_id: 'e08fa971-6fb4-44cb-8a25-b2d9e2fefd2d',
+        kind: 'tool',
+        version: 1,
+        digest: 'sha256:' + '1'.repeat(64),
+        title: '两仓核验',
+        purpose: '复核明细',
+        sources: ['market'],
+        conflict: false,
+        eligibility: 'unverified',
+        updated_at: '2026-12-01T04:00:00Z',
+      }
+      search = new URLSearchParams({ method_kind: 'tool', method_holding: id })
+      const req = routes((url) => {
+        if (url.includes('/library/methods?'))
+          return json({ items: [item], total: 1, next_cursor: null })
+        if (url.endsWith('/methods/' + id))
+          return mode === 'lost'
+            ? json({}, 404)
+            : json({
+                ...item,
+                id: mode === 'wrong id' ? item.method_id : id,
+                kind: mode === 'wrong kind' ? 'expert' : 'tool',
+                conflict: mode === 'conflict',
+                inputs: ['订单号'],
+                outputs: ['分仓库存明细'],
+                conditions: [],
+              })
+      })
+      vi.stubGlobal('fetch', req)
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      if (mode === 'exact') expect(await screen.findByText('分仓库存明细')).toBeVisible()
+      else {
+        expect(await screen.findByRole('alert')).toBeVisible()
+        expect(screen.queryByText('分仓库存明细')).toBeNull()
+      }
+      expect(screen.queryByRole('button', { name: /执行|使用此版/ })).toBeNull()
+      expect(req.mock.calls.every(([url]) => url.includes('/library/methods'))).toBe(true)
+    },
+  )
+
   it.each(['original', 'wrong version', 'revoked', 'ambiguous'])(
     '资料回程只开当前人获准的指定版 %s',
     async (mode) => {

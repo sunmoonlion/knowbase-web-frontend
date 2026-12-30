@@ -1,5 +1,13 @@
 {
-  "library": ["category", "material", "version_no", "holding_id", "displayOperation"],
+  "library": [
+    "category",
+    "material",
+    "version_no",
+    "holding_id",
+    "displayOperation",
+    "method_kind",
+    "method_holding"
+  ],
   "consents": [
     "material_id",
     "version_no",

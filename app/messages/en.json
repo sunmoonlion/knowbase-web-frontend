@@ -112,7 +112,7 @@
     "brand": "knowbase",
     "navigation": "knowbase navigation",
     "nav": {
-      "library": "My data",
+      "library": "My knowledge library",
       "upload": "Upload",
       "consents": "Permissions",
       "subscriptions": "My subscriptions",
@@ -121,8 +121,8 @@
   },
   "pages": {
     "library": {
-      "title": "My data",
-      "lead": "Everything in my name: uploaded, collected for me, purchased, and outputs. View it, fix descriptions and decide where it is shown."
+      "title": "My knowledge library",
+      "lead": "Find your knowledge and methods, check each version and review its source and scope."
     },
     "upload": {
       "title": "Upload",
@@ -369,6 +369,36 @@
       "explain": "Deleting only removes it from your columns: buyers, pinned tests and expert versions can still read it.",
       "confirm": "Confirm delete",
       "cancel": "Keep it"
+    },
+    "methods": {
+      "assets": "Asset type",
+      "knowledge": "Knowledge",
+      "tool": "Tool methods",
+      "expert": "Expert methods",
+      "search": "Search methods",
+      "hint": "Name, purpose, inputs or outputs",
+      "all": "All sources",
+      "source": "Source",
+      "author": "Created by me",
+      "market": "From the market",
+      "order": "Sort",
+      "recent": "Relevance and last updated",
+      "name": "Name",
+      "missing": "This version could not be verified for your account. Check the link or your original receipt.",
+      "unavailable": "Your methods could not be verified.",
+      "retry": "Check again",
+      "more": "Load more",
+      "empty": "No recorded versions match these filters.",
+      "total": "{count, plural, one {# version} other {# versions}}",
+      "loading": "Checking…",
+      "conflict": "The records for this version disagree. Check with the source.",
+      "close": "Back to list",
+      "inputs": "Inputs",
+      "outputs": "Outputs",
+      "conditions": "Scope and limits",
+      "absent": "Not specified in the record",
+      "digest": "Version digest",
+      "rights": "This records ownership. Planning and execution permissions are checked separately."
     },
     "shelf": {
       "space": "Space",

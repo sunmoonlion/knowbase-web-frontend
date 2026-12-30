@@ -314,3 +314,28 @@ export type Account = z.infer<typeof accountSchema>
 export type Expert = z.infer<typeof expertSchema>
 export type PlatformConsent = z.infer<typeof platformConsentSchema>
 export type Subscription = z.infer<typeof subscriptionSchema>
+
+const methodSummary = z.object({
+  id: z.string().uuid(),
+  method_id: z.string().uuid(),
+  version: z.number().int().positive(),
+  digest: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+  kind: z.enum(['tool', 'expert']),
+  title: z.string().min(1),
+  purpose: z.string().min(1),
+  sources: z.array(z.enum(['author', 'market'])).min(1),
+  conflict: z.boolean(),
+  eligibility: z.literal('unverified'),
+  updated_at: isoDateTime,
+})
+export const heldMethodSchema = methodSummary.extend({
+  inputs: z.array(z.string()),
+  outputs: z.array(z.string()),
+  conditions: z.array(z.string()),
+})
+export const methodPageSchema = z.object({
+  items: z.array(methodSummary),
+  total: z.number().int().nonnegative(),
+  next_cursor: z.string().min(1).nullable(),
+})
+export type MethodKind = z.infer<typeof methodSummary>['kind']
