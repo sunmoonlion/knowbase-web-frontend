@@ -7,6 +7,11 @@ import type { z } from 'zod'
 
 import {
   accountSchema,
+  folderTreeSchema,
+  folderImpactSchema,
+  folderReceiptSchema,
+  type FolderReceipt,
+  type Organize,
   heldMethodSchema,
   methodPageSchema,
   type MethodKind,
@@ -205,6 +210,72 @@ export function useMaterialUses(id: string) {
     queryKey: [...keys.all, 'uses', id],
     queryFn: () => get(useSchema.array(), material(id) + '/uses'),
   })
+}
+
+const folders = BASE + '/folders'
+
+function checkTargets(request: Organize, results: FolderReceipt['results']) {
+  const targets = request.targets ?? []
+  if (
+    targets.length !== results.length ||
+    results.some(
+      (item, i) =>
+        item.material_id !== targets[i].material_id || item.version_no !== targets[i].version_no,
+    )
+  )
+    throw new LibraryContractError()
+}
+
+export function useFolders(csrfToken: string, operation: string | null) {
+  const refresh = useRefresh()
+  const tree = useQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'folders'],
+    queryFn: () => get(folderTreeSchema, folders),
+  })
+  const lookup = useQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'folders', 'receipts', operation],
+    enabled: !!operation,
+    queryFn: async () => {
+      const row = await get(folderReceiptSchema, folders + '/decisions/' + seg(operation ?? ''))
+      if (row.operation_id !== operation) throw new LibraryContractError()
+      return row
+    },
+  })
+  const preview = useMutation({
+    retry: false,
+    mutationFn: async (request: Organize) => {
+      const result = parse(
+        folderImpactSchema,
+        await requestJson<unknown>(folders + '/preview', {
+          method: 'POST',
+          csrfToken,
+          body: request,
+        }),
+      )
+      checkTargets(request, result.results)
+      return result
+    },
+  })
+  const save = useMutation({
+    retry: false,
+    mutationFn: async (body: { operation_id: string; request: Organize; preview_id: string }) => {
+      const receipt = parse(
+        folderReceiptSchema,
+        await requestJson<unknown>(folders + '/decisions', { method: 'POST', csrfToken, body }),
+      )
+      if (
+        receipt.operation_id !== body.operation_id ||
+        receipt.revision !== body.request.revision + 1
+      )
+        throw new LibraryContractError()
+      checkTargets(body.request, receipt.results)
+      return receipt
+    },
+    onSettled: refresh,
+  })
+  return { tree, lookup, preview, save }
 }
 
 export function useDisplayChange(csrfToken: string) {

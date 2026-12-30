@@ -5,6 +5,8 @@
     "version_no",
     "holding_id",
     "displayOperation",
+    "folder",
+    "folderOperation",
     "method_kind",
     "method_holding"
   ],

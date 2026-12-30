@@ -3,7 +3,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 
 import { libraryLocation } from '@/lib/library-location'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,7 @@ import {
   usagePercent,
   type Filters,
 } from '../model/library'
+import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf, methodLink } from './method-shelf'
@@ -120,6 +121,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
 }
 
 function VersionChoices({ id, category }: { id: string; category: string | null }) {
+  const folder = libraryLocation(useSearchParams())?.folder
   const versions = useVersions(id)
   const t = useTranslations('library.shelf')
   return (
@@ -130,7 +132,7 @@ function VersionChoices({ id, category }: { id: string; category: string | null 
           <Link
             className="text-primary underline"
             key={v.version_no}
-            href={paths.library(category, id, v.version_no)}
+            href={paths.library(category, id, v.version_no, folder)}
           >
             v{v.version_no}
           </Link>
@@ -146,6 +148,8 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   const search = useSearchParams()
   const location = libraryLocation(search)
   const category = location?.category ?? null
+  const activeFolder = location?.folder ?? null
+  const dragged = useRef<FolderDrag | null>(null)
   const selected = location?.material ?? null
   const version = location?.version ?? null
   const pinned = useEntry(selected, version, location?.holding ?? null)
@@ -159,6 +163,7 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   const [order, setOrder] = useState('recent')
   const entries = useEntries({
     order,
+    folder: activeFolder,
     category,
     q: query,
     subject: filters.subject.trim(),
@@ -196,7 +201,7 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
   }
   const go = (nextCategory: string | null, material: string | null, versionNo?: number) => {
     if (category !== nextCategory) resetSelection()
-    router.replace(paths.library(nextCategory, material, versionNo))
+    router.replace(paths.library(nextCategory, material, versionNo, activeFolder))
   }
   const set = (patch: Partial<Filters>) => {
     resetSelection()
@@ -278,6 +283,24 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
         </section>
       ) : null}
 
+      <LibraryFolders
+        csrfToken={csrfToken}
+        active={activeFolder}
+        targets={targets}
+        dragged={dragged}
+        onSelect={(value) => {
+          resetSelection()
+          router.replace(paths.library(category, null, null, value))
+        }}
+        onResult={(items) => {
+          setReviewIds([])
+          setChecked(
+            items
+              .filter((row) => row.status === 'missing_source' || row.status === 'unavailable')
+              .map((row) => row.material_id + ':' + row.version_no),
+          )
+        }}
+      />
       <nav aria-label={t('categories')} className="flex flex-wrap gap-1 border-b">
         {[null, ...categoriesOf(counts)].map((code) => (
           <button
@@ -486,6 +509,25 @@ function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string
                   return (
                     <tr
                       key={rowKey(entry)}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'copyMove'
+                        event.dataTransfer.setData('application/x-library', 'selection')
+                        dragged.current = {
+                          rows: pickedIds.has(rowKey(entry))
+                            ? targets
+                            : [
+                                {
+                                  material_id: id,
+                                  version_no: entry.version.version_no,
+                                  name: entry.material.name,
+                                },
+                              ],
+                        }
+                      }}
+                      onDragEnd={() => {
+                        dragged.current = null
+                      }}
                       className={`border-t ${current && rowKey(entry) === rowKey(current) ? 'bg-muted/60' : ''}`}
                     >
                       <td className="p-2">

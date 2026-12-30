@@ -1,5 +1,7 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
+import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
@@ -190,6 +192,7 @@ function VersionsSection({
   const t = useTranslations('library.detail')
   const format = useFormatter()
   const id = entry.material.material_id
+  const location = libraryLocation(useSearchParams())
   const versions = useVersions(id)
   const displays = useMaterialUses(id)
   const addVersion = useAddVersion(csrfToken)
@@ -208,7 +211,7 @@ function VersionsSection({
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 className="font-medium underline"
-                href={paths.library(null, id, v.version_no)}
+                href={paths.library(location?.category, id, v.version_no, location?.folder)}
                 aria-current={v.version_no === entry.version.version_no ? 'page' : undefined}
               >
                 v{v.version_no}

@@ -384,9 +384,22 @@ export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
 
 // —— 地址（不带语言：i18n 的 Link 自己加） ——
 
+export function remember(key: 'displayOperation' | 'folderOperation', operation: string | null) {
+  const url = new URL(window.location.href)
+  if (operation) url.searchParams.set(key, operation)
+  else url.searchParams.delete(key)
+  window.history.replaceState(window.history.state, '', url)
+}
+
 export const paths = {
-  library: (category?: string | null, material?: string | null, version?: number | null) => {
+  library: (
+    category?: string | null,
+    material?: string | null,
+    version?: number | null,
+    folder?: string | null,
+  ) => {
     const query = new URLSearchParams()
+    if (folder) query.set('folder', folder)
     if (category) query.set('category', category)
     if (material) query.set('material', material)
     if (material && version) query.set('version_no', String(version))

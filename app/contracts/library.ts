@@ -255,20 +255,52 @@ const affectedGrantSchema = z.object({
   expires_at: isoDateTime,
 })
 
-const displayTargetSchema = z.object({
+const materialTargetSchema = z.object({
   material_id: z.string().uuid(),
   version_no: z.number().int().positive(),
 })
+const folderSchema = z.object({
+  id: z.string().uuid(),
+  parent: z.string().uuid().nullable(),
+  name: z.string().min(1),
+})
+export const folderTreeSchema = z.object({ revision: count, items: z.array(folderSchema) })
+const folderResultSchema = materialTargetSchema.extend({
+  status: z.enum(['changed', 'unchanged', 'missing_source', 'unavailable']),
+})
+export const folderImpactSchema = z.object({
+  subtree: z.array(z.string().uuid()),
+  affected: count,
+  unfiled: count,
+  results: z.array(folderResultSchema),
+  preview_id: z.string().uuid(),
+})
+export const folderReceiptSchema = folderImpactSchema.pick({ results: true }).extend({
+  operation_id: z.string().uuid(),
+  revision: count,
+  selected: z.string().uuid().nullable(),
+})
+export type Folder = z.infer<typeof folderSchema>
+export type FolderReceipt = z.infer<typeof folderReceiptSchema>
+export type Organize = {
+  revision: number
+  action: 'create' | 'rename' | 'move' | 'delete' | 'add' | 'transfer' | 'remove'
+  folder?: string
+  destination?: string
+  name?: string
+  targets?: z.infer<typeof materialTargetSchema>[]
+}
+
 const displayRequestSchema = z.object({
   app: z.enum(['knowbench', 'knowlab']),
   visible: z.boolean(),
-  targets: z.array(displayTargetSchema).min(1).max(200),
+  targets: z.array(materialTargetSchema).min(1).max(200),
 })
 export const displayPreviewSchema = z.object({
   request: displayRequestSchema,
   revision: z.string().uuid(),
   preview_id: z.string().uuid(),
-  changes: displayTargetSchema.array(),
+  changes: materialTargetSchema.array(),
   unchanged_grants: affectedGrantSchema.array(),
 })
 export const displayReceiptSchema = z.object({

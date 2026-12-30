@@ -155,6 +155,7 @@ function routes(
   return vi.fn(async (url: string, init?: RequestInit) => {
     const found = extra(url, init)
     if (found) return found
+    if (url.endsWith('/library/folders')) return json({ revision: 0, items: [] })
     if (url.endsWith('/vocabulary')) return json(VOCABULARY)
     if (url.endsWith('/usage')) return json(USAGE)
     if (url.endsWith('/account')) return json(ACCOUNT)
@@ -543,6 +544,128 @@ describe('授权清单', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it('建立文件夹发生版本冲突保留名称，确认丢包只查原号，目录失联仍显示回执', async () => {
+    const t = messages.library.folders
+    const parent = crypto.randomUUID()
+    const created = crypto.randomUUID()
+    const preview = crypto.randomUUID()
+    let revision = 2,
+      checks = 0,
+      writes = 0,
+      last = ''
+    const previews: unknown[] = []
+    search = new URLSearchParams({ folder: parent })
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.endsWith('/folders') && checks) throw new Error('offline')
+        if (url.endsWith('/folders'))
+          return json({ revision, items: [{ id: parent, name: '原目录', parent: null }] })
+        if (url.endsWith('/folders/preview')) {
+          previews.push(JSON.parse(String(init?.body)))
+          if (previews.length === 1) {
+            revision++
+            return json({ code: 'folder_changed' }, 409)
+          }
+          return json({ preview_id: preview, results: [], affected: 0, unfiled: 0, subtree: [] })
+        }
+        if (url.endsWith('/folders/decisions')) {
+          writes++
+          const body = JSON.parse(String(init?.body))
+          last = body.operation_id
+          expect(body.preview_id).toBe(preview)
+          expect(new URL(window.location.href).searchParams.get('folderOperation')).toBe(last)
+          throw new Error('lost')
+        }
+        if (url.endsWith('/folders/decisions/' + last)) {
+          checks++
+          return json({ revision: 4, operation_id: last, selected: created, results: [] })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const create = await screen.findByRole('button', { name: t.create })
+    await waitFor(() => expect(create).toBeEnabled())
+    fireEvent.click(create)
+    fireEvent.change(screen.getByLabelText(t.name), { target: { value: ' 观点 ' } })
+    fireEvent.click(screen.getByRole('button', { name: t.preview }))
+    expect(await screen.findByText(t.changed)).toBeVisible()
+    expect(screen.getByLabelText(t.name)).toHaveValue(' 观点 ')
+    fireEvent.click(screen.getByRole('button', { name: t.preview }))
+    fireEvent.click(await screen.findByRole('button', { name: t.confirm }))
+    expect(await screen.findByRole('button', { name: t.back })).toBeVisible()
+    expect(previews).toEqual(
+      [2, 3].map((revision) => ({
+        action: 'create',
+        revision,
+        destination: parent,
+        name: '观点',
+        targets: [],
+      })),
+    )
+    expect(screen.queryByRole('button', { name: t.confirm })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: t.back }))
+    expect(await screen.findByText(t.offline)).toBeVisible()
+    expect(screen.getByText(t.done.replace('{id}', last))).toBeVisible()
+    expect(screen.queryByRole('button', { name: t.confirm })).toBeNull()
+    expect(replace).toHaveBeenCalledWith('/library?folder=' + created)
+    expect([writes, checks]).toEqual([1, 1])
+    expect(new URL(window.location.href).searchParams.has('folderOperation')).toBe(false)
+  })
+
+  it('批量整理保留失败行，不能在全部知识下移动资料', async () => {
+    const t = messages.library.folders
+    const dest = crypto.randomUUID()
+    const rows = ['分区甲', '分区乙'].map((name) => entry(crypto.randomUUID(), 'uploaded', name))
+    const results = rows.map((row, i) => ({
+      material_id: row.material.material_id,
+      version_no: 1,
+      status: i ? 'unavailable' : 'changed',
+    }))
+    const writes: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.endsWith('/folders'))
+          return json({ revision: 1, items: [{ id: dest, name: '库存', parent: null }] })
+        if (url.includes('/library/materials?')) return json(shelf(rows))
+        if (url.endsWith('/folders/preview'))
+          return json({
+            preview_id: crypto.randomUUID(),
+            affected: 1,
+            unfiled: 0,
+            subtree: [],
+            results,
+          })
+        if (url.endsWith('/folders/decisions')) {
+          const decision = JSON.parse(String(init?.body))
+          writes.push(decision.request)
+          return json({ operation_id: decision.operation_id, revision: 2, selected: null, results })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByLabelText('全选本页'))
+    expect(screen.queryByRole('button', { name: t.transfer })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: t.add }))
+    fireEvent.change(screen.getByRole('combobox', { name: t.destination }), {
+      target: { value: dest },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t.preview }))
+    expect(await screen.findByText(t.rights)).toBeVisible()
+    expect(writes).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: t.confirm }))
+    await waitFor(() => expect(screen.getByLabelText('分区甲')).not.toBeChecked())
+    expect(screen.getByLabelText('分区乙')).toBeChecked()
+    expect(writes).toEqual([
+      {
+        action: 'add',
+        destination: dest,
+        revision: 1,
+        targets: results.map(({ material_id, version_no }) => ({ material_id, version_no })),
+      },
+    ])
+  })
   it('翻页清除勾选，游标撤回重查首页，原版直达不依赖本页', async () => {
     const earlier = entry('past', 'purchased', '独立原件.pdf')
     const first = entry('a', 'uploaded', '第一份.pdf')
@@ -623,6 +746,7 @@ describe('LibraryWorkspace', () => {
       'tool',
     ])
     expect(requests.every((u) => u.searchParams.get('limit') === '3')).toBe(true)
+    all.addEventListener('click', (event) => event.preventDefault(), { once: true })
     fireEvent.click(all)
     expect(await screen.findByLabelText(ENTRIES[0].material.name)).toBeVisible()
     expect(requests).toHaveLength(4)

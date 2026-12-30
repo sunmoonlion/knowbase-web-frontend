@@ -118,6 +118,13 @@ it.each([
   ['/zh-CN/library?method_kind=tool&method_holding=bad', '/zh-CN/library'],
   ['/zh-CN/library?method_kind=not_a_kind', '/zh-CN/library'],
   ['/zh-CN/library?displayOperation=private', '/zh-CN/library'],
+  [
+    '/zh-CN/library?folder=unfiled&folderOperation=4bdb21a3-b4df-448e-a782-926310765030',
+    '/zh-CN/library?folder=unfiled&folderOperation=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
+  ['/zh-CN/library?method_kind=tool&folder=unfiled', '/zh-CN/library'],
+  ['/zh-CN/library?folderOperation=x', '/zh-CN/library'],
+  ['/zh-CN/library?folder=private', '/zh-CN/library'],
   ['/zh-CN/upload?from=knowbench&ref=one&ref=two', '/zh-CN/upload'],
   ['/zh-CN/resume?ref=bad', '/zh-CN/resume'],
   [

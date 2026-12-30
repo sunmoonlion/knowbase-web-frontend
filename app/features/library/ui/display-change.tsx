@@ -13,13 +13,7 @@ import { ErrorNote } from './error-note'
 
 type Row = DisplayRequest['targets'][number] & { name: string }
 
-function remember(operation: string | null) {
-  const url = new URL(window.location.href)
-  if (operation) url.searchParams.set('displayOperation', operation)
-  else url.searchParams.delete('displayOperation')
-  window.history.replaceState(window.history.state, '', url)
-}
-
+import { remember } from '../model/library'
 function Result({ receipt }: { receipt: DisplayReceipt }) {
   const t = useTranslations('library.display')
   const current = receipt.preview
@@ -105,7 +99,7 @@ export function DisplayChange({
   const confirm = () => {
     if (!data || pending || writing.current || !data.changes.length) return
     const operation = crypto.randomUUID()
-    remember(operation)
+    remember('displayOperation', operation)
     writing.current = true
     save.mutate(
       { operation, current: data },
@@ -113,7 +107,7 @@ export function DisplayChange({
         onSettled: (_result, err) => {
           writing.current = false
           if (err instanceof ApiClientError && [400, 401, 403, 404, 409, 422].includes(err.status))
-            remember(null)
+            remember('displayOperation', null)
           preview.reset()
         },
       },
@@ -124,7 +118,7 @@ export function DisplayChange({
       <ResumeDisplay
         operation={save.variables.operation}
         onResume={() => {
-          remember(null)
+          remember('displayOperation', null)
           save.reset()
         }}
       />

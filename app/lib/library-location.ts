@@ -10,6 +10,8 @@ export function libraryLocation(search: Search) {
   const category = search.get('category')
   const version = search.get('version_no')
   const operation = search.get('displayOperation')
+  const folder = search.get('folder')
+  const folderOperation = search.get('folderOperation')
   const holding = search.get('holding_id')
   const kind = search.get('method_kind')
   const method = search.get('method_holding')
@@ -17,12 +19,17 @@ export function libraryLocation(search: Search) {
     fields.library.some((key) => search.getAll(key).length > 1) ||
     (kind !== null && kind !== 'tool' && kind !== 'expert') ||
     (method !== null && (!kind || !uuidPattern.test(method))) ||
-    (kind !== null && [material, category, version, operation, holding].some((v) => v !== null)) ||
+    (kind !== null &&
+      [material, category, version, operation, holding, folder, folderOperation].some(
+        (v) => v !== null,
+      )) ||
     (material !== null && !/^[A-Za-z0-9-]{1,64}$/.test(material)) ||
     (category !== null && !/^[a-z_]{1,32}$/.test(category)) ||
     (version !== null && (!material || !/^[1-9][0-9]{0,8}$/.test(version))) ||
     (holding !== null && (!version || !uuidPattern.test(holding))) ||
     (material !== null && search.getAll('from').includes('knowmart') && !holding) ||
+    (folder !== null && folder !== 'unfiled' && !uuidPattern.test(folder)) ||
+    (folderOperation !== null && !uuidPattern.test(folderOperation)) ||
     (operation !== null && !uuidPattern.test(operation))
   )
     return null
@@ -30,6 +37,8 @@ export function libraryLocation(search: Search) {
     kind,
     method,
     category,
+    folder,
+    folderOperation,
     material,
     holding,
     version: version ? Number(version) : null,
