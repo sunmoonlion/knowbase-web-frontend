@@ -30,6 +30,7 @@ import {
   usagePercent,
   type Filters,
 } from '../model/library'
+import { ReadingOffers } from './reading-reference'
 import { MarkActions } from './reading-marks'
 import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
@@ -60,65 +61,67 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   }
   const kind = location?.kind
   return (
-    <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
-      <form
-        role="search"
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const text = draft.trim()
-          if (!text) {
-            clear()
-            return
-          }
-          if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
-          setQuery(text)
-          setGrouped(true)
-        }}
-      >
-        <Input
-          type="search"
-          className="min-w-36 flex-1"
-          maxLength={200}
-          value={draft}
-          onChange={(event) => {
-            const value = event.target.value
-            if (!value && query) clear()
-            else setDraft(value)
+    <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
+      <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
+        <form
+          role="search"
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const text = draft.trim()
+            if (!text) {
+              clear()
+              return
+            }
+            if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
+            setQuery(text)
+            setGrouped(true)
           }}
-          aria-label={t('hint')}
-          placeholder={t('hint')}
-        />
-        <Button type="submit">{t('search')}</Button>
-        {query && (
-          <Button type="button" variant="outline" onClick={clear}>
-            {t('clearSearch')}
-          </Button>
+        >
+          <Input
+            type="search"
+            className="min-w-36 flex-1"
+            maxLength={200}
+            value={draft}
+            onChange={(event) => {
+              const value = event.target.value
+              if (!value && query) clear()
+              else setDraft(value)
+            }}
+            aria-label={t('hint')}
+            placeholder={t('hint')}
+          />
+          <Button type="submit">{t('search')}</Button>
+          {query && (
+            <Button type="button" variant="outline" onClick={clear}>
+              {t('clearSearch')}
+            </Button>
+          )}
+        </form>
+        <nav aria-label={t('assets')} className="flex flex-wrap gap-1">
+          {(['knowledge', 'tool', 'expert'] as const).map((type) => (
+            <Link
+              key={type}
+              href={type === 'knowledge' ? paths.library() : methodLink(type)}
+              onClick={() => setGrouped(false)}
+              aria-current={!grouped && type === (kind ?? 'knowledge') ? 'page' : undefined}
+              className="hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium"
+            >
+              {t(type)}
+            </Link>
+          ))}
+        </nav>
+        {grouped ? (
+          <AssetSearch query={query} open={() => setGrouped(false)} />
+        ) : kind ? (
+          <MethodShelf key={kind} kind={kind} query={query} selected={location.method} />
+        ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
+          <p role="alert">{t('missing')}</p>
+        ) : (
+          <KnowledgeShelf csrfToken={csrfToken} query={query} />
         )}
-      </form>
-      <nav aria-label={t('assets')} className="flex flex-wrap gap-1">
-        {(['knowledge', 'tool', 'expert'] as const).map((type) => (
-          <Link
-            key={type}
-            href={type === 'knowledge' ? paths.library() : methodLink(type)}
-            onClick={() => setGrouped(false)}
-            aria-current={!grouped && type === (kind ?? 'knowledge') ? 'page' : undefined}
-            className="hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium"
-          >
-            {t(type)}
-          </Link>
-        ))}
-      </nav>
-      {grouped ? (
-        <AssetSearch query={query} open={() => setGrouped(false)} />
-      ) : kind ? (
-        <MethodShelf key={kind} kind={kind} query={query} selected={location.method} />
-      ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
-        <p role="alert">{t('missing')}</p>
-      ) : (
-        <KnowledgeShelf csrfToken={csrfToken} query={query} />
-      )}
-    </MarkActions>
+      </MarkActions>
+    </ReadingOffers>
   )
 }
 

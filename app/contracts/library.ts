@@ -168,6 +168,20 @@ export const readingPageSchema = source.extend({
     .max(50),
   total: position,
 })
+export const readingReceiptSchema = z.object({
+  operation: z.string().uuid(),
+  reference: z.string().uuid(),
+  expires_at: z.string().datetime({ offset: true }),
+  withdrawn_at: z.string().datetime({ offset: true }).nullable(),
+})
+export type ReadingReceipt = z.infer<typeof readingReceiptSchema>
+export type OfferInput = {
+  read_id: string
+  number: number
+  start?: number
+  end?: number
+  purpose: 'chat' | 'work' | 'expert'
+}
 export type ReadingPage = z.infer<typeof readingPageSchema>
 export type ReadWindow = {
   seek?: number

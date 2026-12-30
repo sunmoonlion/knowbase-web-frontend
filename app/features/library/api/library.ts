@@ -9,6 +9,8 @@ import {
   accountSchema,
   conversionSchema,
   readingPageSchema,
+  readingReceiptSchema,
+  type OfferInput,
   type ReadWindow,
   marksSchema,
   markReceiptSchema,
@@ -612,6 +614,28 @@ export function useReadingPage(
       return page
     },
   })
+}
+
+export async function readingDecision(
+  operation: string,
+  csrfToken: string,
+  action?: OfferInput | 'withdraw',
+) {
+  const root = BASE + '/reading-references'
+  const url = root + '/' + seg(operation)
+  const receipt = action
+    ? parse(
+        readingReceiptSchema,
+        await requestJson(action === 'withdraw' ? url + '/withdraw' : root, {
+          method: 'POST',
+          csrfToken,
+          body: action === 'withdraw' ? undefined : { ...action, operation },
+        }),
+      )
+    : await get(readingReceiptSchema, url)
+  if (receipt.operation !== operation || (action === 'withdraw' && !receipt.withdrawn_at))
+    throw new LibraryContractError()
+  return receipt
 }
 
 export const markKeys = [...keys.all, 'marks'] as const

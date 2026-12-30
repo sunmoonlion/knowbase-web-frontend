@@ -13,6 +13,7 @@ import type {
 } from '@/contracts/library'
 import { ApiClientError } from '@/lib/common/api-client'
 import { markDecision, markKeys } from '../api/library'
+import { ReadingSelection } from './reading-reference'
 import { remember } from '../model/library'
 
 type Actions = {
@@ -298,6 +299,13 @@ export function MarkEditor({
           </Button>
         )}
       </div>
+      <ReadingSelection
+        page={page}
+        number={draft?.number ?? number}
+        start={draft?.start}
+        end={draft?.end}
+        disabled={invalid || control.blocked || control.denied}
+      />
       {invalid && <p role="alert">{t('invalid')}</p>}
       {draft && (
         <div className="space-y-2 [overflow-wrap:anywhere]">

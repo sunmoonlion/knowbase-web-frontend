@@ -7,6 +7,7 @@ describe('where knowledge takes people', () => {
   it('limits the account menu to registered destinations and forbids return URLs', () => {
     expect(destinations).toEqual({
       'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
+      'knowbench.reading': { target: 'knowbench', segments: ['dashboard'], params: ['reading'] },
       'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
       'knowbase.library': { target: 'knowbase', segments: ['library'] },
     })

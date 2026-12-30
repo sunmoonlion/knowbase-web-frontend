@@ -862,7 +862,7 @@ describe('LibraryWorkspace', () => {
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
     expect(screen.getByRole('searchbox')).toHaveValue('')
   })
-  it.each(['lost', 'revoked', 'conflict'])(
+  it.each(['lost', 'revoked', 'conflict', 'reading'])(
     '核对阅读标记 %s，查回和另存不重放旧请求',
     async (mode) => {
       const t = messages.library.marks
@@ -871,6 +871,7 @@ describe('LibraryWorkspace', () => {
       item.version.media_type = 'text/plain'
       const read_id = crypto.randomUUID()
       const mark_id = crypto.randomUUID()
+      const reference = crypto.randomUUID()
       const writes: Record<string, unknown>[] = []
       let checks = 0
       const original = {
@@ -909,8 +910,27 @@ describe('LibraryWorkspace', () => {
             })
           if (url.endsWith('/1/marks')) {
             if (checks) throw new Error('refresh unavailable')
-            if (mode !== 'conflict') return json([])
+            if (mode !== 'conflict' && mode !== 'reading') return json([])
             return json([writes.length ? { ...original, note: '先存', revision: 2 } : original])
+          }
+          if (url.endsWith('/cross-app/links'))
+            return json({
+              app: 'knowbase',
+              targets: { knowbench: { web_base_url: 'https://work.example' } },
+            })
+          if (url.endsWith('/reading-references')) {
+            writes.push(JSON.parse(String(init?.body)))
+            throw new Error('lost response')
+          }
+          if (url.includes('/reading-references/' + writes[0]?.operation)) {
+            checks++
+            expect(init?.method).toBe(url.endsWith('/withdraw') ? 'POST' : 'GET')
+            return json({
+              operation: writes[0].operation,
+              reference,
+              expires_at: new Date(Date.now() + 900000).toISOString(),
+              withdrawn_at: url.endsWith('/withdraw') ? new Date().toISOString() : null,
+            })
           }
           if (url.endsWith('/library/marks')) {
             const body = JSON.parse(String(init?.body))
@@ -944,6 +964,30 @@ describe('LibraryWorkspace', () => {
       const click = async (name: string | RegExp) =>
         fireEvent.click(await screen.findByRole('button', { name }))
       await click(messages.library.reader.open)
+      if (mode === 'reading') {
+        const r = messages.library.readingOffer
+        fireEvent.click(await screen.findByText(/我的阅读位置和标记/))
+        await click(/保存划线及批注 · 原件/)
+        fireEvent.click(await screen.findByText(r.title))
+        expect(await screen.findByText('📈', { selector: 'blockquote' })).toBeVisible()
+        fireEvent.change(screen.getByLabelText(r.purpose), { target: { value: 'work' } })
+        await click(r.issue)
+        await click(r.lookup)
+        const link = await screen.findByRole('link', { name: r.open })
+        expect(link).toHaveAttribute(
+          'href',
+          'https://work.example/zh-CN/dashboard?reading=' + reference + '&from=knowbase',
+        )
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(writes).toEqual([
+          { read_id, start: 1, end: 2, number: 1, purpose: 'work', operation: expect.any(String) },
+        ])
+        await click(r.withdraw)
+        expect(await screen.findByText(r.withdrawn)).toBeVisible()
+        expect(screen.queryByRole('link', { name: r.open })).toBeNull()
+        expect(checks).toBe(2)
+        return
+      }
       if (mode === 'conflict') {
         fireEvent.click(await screen.findByText(/我的阅读位置和标记/))
         await click(/保存划线及批注 · 原件/)
