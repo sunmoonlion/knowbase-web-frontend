@@ -50,7 +50,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const category = location?.category ?? null
   const selected = location?.material ?? null
   const version = location?.version ?? null
-  const pinned = useEntry(selected, version)
+  const pinned = useEntry(selected, version, location?.holding ?? null)
   const entries = useEntries()
   const vocabulary = useVocabulary()
   const usage = useUsage()

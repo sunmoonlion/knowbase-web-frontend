@@ -115,15 +115,17 @@ export function useEntries() {
   })
 }
 
-export function useEntry(id: string | null, version: number | null) {
+export function useEntry(id: string | null, version: number | null, holding: string | null) {
   return useQuery({
-    queryKey: [...keys.entry(id ?? ''), 'version', version],
+    queryKey: [...keys.entry(id ?? ''), 'version', version, holding],
     enabled: id !== null && version !== null,
     gcTime: 0,
     retry: false,
     queryFn: async () => {
       if (!id || !version) throw new LibraryContractError()
-      const entry = await get(entrySchema, material(id) + '?version_no=' + version)
+      const params = new URLSearchParams({ version_no: String(version) })
+      if (holding) params.set('holding_id', holding)
+      const entry = await get(entrySchema, material(id) + '?' + params.toString())
       if (
         entry.material.material_id !== id ||
         entry.version.version_no !== version ||

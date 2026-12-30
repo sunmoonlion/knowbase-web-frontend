@@ -26,7 +26,7 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
   }
   if (page === 'resume' && (query.size !== 1 || !uuidPattern.test(query.get('ref') ?? '')))
     return path
-  if (page === 'library' && !libraryLocation(query)) return path
+  if (page === 'library' && !libraryLocation(entries)) return path
   return query.size ? `${path}?${query}` : path
 }
 
@@ -37,6 +37,8 @@ export function pagePath(locale: string, page: keyof typeof fields, query: Query
     if (Array.isArray(value)) value.forEach((item) => params.append(key, item))
     else if (value !== undefined) params.append(key, value)
   }
+  // 旧订单地址没有成交依据。仅在筛选前识别来源，不把来源带入登录事务。
+  if (page === 'library' && [query.from].flat().includes('knowmart')) params.set('from', 'knowmart')
   return locationPath(locale, page, params)
 }
 

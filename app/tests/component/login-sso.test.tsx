@@ -106,6 +106,13 @@ it.each([
   ['/zh-CN/library?displayOperation=private', '/zh-CN/library'],
   ['/zh-CN/upload?from=knowbench&ref=one&ref=two', '/zh-CN/upload'],
   ['/zh-CN/resume?ref=bad', '/zh-CN/resume'],
+  [
+    '/zh-CN/library?material=m-1&version_no=2&holding_id=4bdb21a3-b4df-448e-a782-926310765030&from=knowmart',
+    '/zh-CN/library?material=m-1&version_no=2&holding_id=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
+  ['/zh-CN/library?material=m-1&holding_id=4bdb21a3-b4df-448e-a782-926310765030', '/zh-CN/library'],
+  ['/zh-CN/library?material=m-1&version_no=2&holding_id=bad', '/zh-CN/library'],
+  ['/zh-CN/library?category=purchased&material=m-1&from=knowmart', '/zh-CN/library'],
   ['/zh-CN/library?version_no=4', '/zh-CN/library'],
   ['/zh-CN/library/../login', '/zh-CN/library'],
   [

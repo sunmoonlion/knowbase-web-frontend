@@ -524,6 +524,7 @@ describe('LibraryWorkspace', () => {
         latest.version.version_no =
           2
       search = new URLSearchParams('material=m-up&version_no=1')
+      if (mode === 'revoked') search.set('holding_id', '4bdb21a3-b4df-448e-a782-926310765030')
       if (mode === 'ambiguous') search.append('version_no', '2')
       const lookups: string[] = []
       vi.stubGlobal(
@@ -555,7 +556,12 @@ describe('LibraryWorkspace', () => {
         expect(screen.queryByRole('article')).not.toBeInTheDocument()
       }
       expect(lookups).toEqual(
-        mode === 'ambiguous' ? [] : ['/api/web/v1/library/materials/m-up?version_no=1'],
+        mode === 'ambiguous'
+          ? []
+          : [
+              '/api/web/v1/library/materials/m-up?' +
+                search.toString().slice('material=m-up&'.length),
+            ],
       )
       fireEvent.click(await screen.findByRole('button', { name: latest.material.name }))
       expect(replace).toHaveBeenCalledWith('/library?material=m-up&version_no=2')

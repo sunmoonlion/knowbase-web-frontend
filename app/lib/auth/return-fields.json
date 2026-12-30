@@ -1,5 +1,5 @@
 {
-  "library": ["category", "material", "version_no", "displayOperation"],
+  "library": ["category", "material", "version_no", "holding_id", "displayOperation"],
   "consents": [
     "material_id",
     "version_no",

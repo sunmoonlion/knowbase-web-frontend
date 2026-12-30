@@ -10,13 +10,16 @@ export function libraryLocation(search: Search) {
   const category = search.get('category')
   const version = search.get('version_no')
   const operation = search.get('displayOperation')
+  const holding = search.get('holding_id')
   if (
     fields.library.some((key) => search.getAll(key).length > 1) ||
     (material !== null && !/^[A-Za-z0-9-]{1,64}$/.test(material)) ||
     (category !== null && !/^[a-z_]{1,32}$/.test(category)) ||
     (version !== null && (!material || !/^[1-9][0-9]{0,8}$/.test(version))) ||
+    (holding !== null && (!version || !uuidPattern.test(holding))) ||
+    (material !== null && search.getAll('from').includes('knowmart') && !holding) ||
     (operation !== null && !uuidPattern.test(operation))
   )
     return null
-  return { category, material, version: version ? Number(version) : null, operation }
+  return { category, material, holding, version: version ? Number(version) : null, operation }
 }
