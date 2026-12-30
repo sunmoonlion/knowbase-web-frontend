@@ -57,7 +57,23 @@ export const entrySchema = z.object({
   shown: z.array(z.string()),
 })
 
-export const entriesSchema = z.array(entrySchema)
+const count = z.number().int().nonnegative()
+export const shelfPageSchema = z
+  .object({
+    items: z.array(entrySchema).max(50),
+    total: count,
+    overall: count,
+    counts: z.record(z.string(), count),
+    years: z.array(z.number().int()),
+    unconfirmed: count,
+    next_cursor: z.string().min(1).nullable(),
+  })
+  .refine(
+    ({ items, total, overall }) =>
+      total <= overall &&
+      items.length <= total &&
+      new Set(items.map((item) => item.material.material_id)).size === items.length,
+  )
 
 export const usageSchema = z.object({
   bytes_used: z.number().int(),

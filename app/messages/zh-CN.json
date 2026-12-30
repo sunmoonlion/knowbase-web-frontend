@@ -189,7 +189,8 @@
       "uploading": "正在上传…",
       "submit": "上传",
       "willReturn": "传完回到原来的页面",
-      "quotaHint": "删掉不用的资料可以腾出空间。"
+      "quotaHint": "删掉不用的资料可以腾出空间。",
+      "recheckName": "重新核对同名资料"
     },
     "license": {
       "title": "许可档",
@@ -375,8 +376,8 @@
       "knowledge": "知识",
       "tool": "工具方法",
       "expert": "专家方法",
-      "search": "搜索方法",
-      "hint": "名称、用途或输入输出",
+      "search": "搜索个人库",
+      "hint": "搜索知识、工具方法和专家方法",
       "all": "全部来源",
       "source": "取得来源",
       "author": "本人孵化",
@@ -387,7 +388,6 @@
       "missing": "无法核实你持有的这个版本。请检查原链接或回到取得记录核对。",
       "unavailable": "暂时无法核实个人方法清单。",
       "retry": "重新核对",
-      "more": "加载更多",
       "empty": "当前条件下没有已收录的版本。",
       "total": "共 {count} 个版本",
       "loading": "正在核对…",
@@ -398,7 +398,11 @@
       "conditions": "适用范围和限制",
       "absent": "原记录未说明",
       "digest": "版本摘要",
-      "rights": "这份记录只证明你持有此版本。编排或执行还需另行核实权限。"
+      "rights": "这份记录只证明你持有此版本。编排或执行还需另行核实权限。",
+      "clearSearch": "清空搜索",
+      "failedGroup": "暂时无法核对这一组。",
+      "none": "没有找到符合条件的内容。",
+      "seeAll": "查看全部{group}"
     },
     "shelf": {
       "space": "空间",
@@ -429,7 +433,7 @@
       "loading": "加载中…",
       "empty": "还没有资料。上传一份试试。",
       "noMatch": "没有对得上的。",
-      "checkAll": "全选",
+      "checkAll": "全选本页",
       "name": "名字",
       "description": "描述",
       "status": "确认",
@@ -454,13 +458,25 @@
         "via_expert": "可经专家给别人用",
         "sale": "可以出售"
       },
-      "chooseVersion": "有多个可用版本，请从目录选择具体版本。",
+      "chooseVersion": "请选择要查看的获准版本。",
       "notFound": "暂时无法打开这份资料。请核对地址、版本和当前账号。",
       "use": {
         "market": "交给 knowmart",
         "expert": "专家 {expert}",
         "frozenExpert": "专家 {expert}@{version}"
-      }
+      },
+      "order": "知识排序",
+      "orderLabel": {
+        "recent": "相关性和更新时间",
+        "name": "按名称",
+        "period": "按报告期",
+        "disclosed": "按披露日期"
+      },
+      "prevPage": "上一页",
+      "nextPage": "下一页",
+      "page": "第 {page} 页",
+      "restarted": "清单已变化，已从第一页重新查询。",
+      "total": "共 {count} 份资料"
     },
     "consents": {
       "kind": {

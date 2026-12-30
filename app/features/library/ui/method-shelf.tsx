@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { AssetPages } from './asset-pages'
 import type { MethodKind } from '@/contracts/library'
 import { Link } from '@/i18n/navigation'
 
@@ -74,17 +74,13 @@ function MethodDetail({ kind, selected }: Props) {
   )
 }
 
-export function MethodShelf({ kind, selected }: Props) {
+export function MethodShelf({ kind, selected, query }: Props & { query: string }) {
   const t = useTranslations('library.methods')
-  const [query, setQuery] = useState('')
   const [source, setSource] = useState('')
   const [order, setOrder] = useState('recent')
   const results = useMethods(kind, query, source, order)
   const select = 'h-10 max-w-full rounded-lg border border-input bg-background px-2'
-  const pages =
-    results.isSuccess && (!results.isFetching || results.isFetchingNextPage)
-      ? results.data.pages
-      : []
+  const page = results.data
   return (
     <div className="grid min-w-0 items-start gap-4 text-sm lg:grid-cols-2">
       {selected && <MethodDetail kind={kind} selected={selected} />}
@@ -93,23 +89,6 @@ export function MethodShelf({ kind, selected }: Props) {
           'min-w-0 space-y-3 ' + (selected ? 'lg:col-start-1 lg:row-start-1' : 'lg:col-span-2')
         }
       >
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            setQuery(String(new FormData(e.currentTarget).get('q') ?? '').trim())
-          }}
-        >
-          <Input
-            type="search"
-            name="q"
-            maxLength={200}
-            aria-label={t('hint')}
-            placeholder={t('hint')}
-            className="min-w-36 flex-1"
-          />
-          <Button type="submit">{t('search')}</Button>
-        </form>
         <div className="flex flex-wrap gap-2">
           <select
             aria-label={t('source')}
@@ -138,50 +117,38 @@ export function MethodShelf({ kind, selected }: Props) {
               {t('retry')}
             </Button>
           </p>
-        ) : !pages.length ? (
+        ) : !page ? (
           <p role="status">{t('loading')}</p>
         ) : (
           <>
-            <p role="status">
-              {pages[0].total ? t('total', { count: pages[0].total }) : t('empty')}
-            </p>
+            <p role="status">{page.total ? t('total', { count: page.total }) : t('empty')}</p>
             <ul className="space-y-2">
-              {pages
-                .flatMap((p) => p.items)
-                .map((item) => (
-                  <li
-                    key={item.id}
-                    className="space-y-1 rounded-xl border p-3 [overflow-wrap:anywhere]"
-                  >
-                    {item.conflict ? (
-                      <p>
-                        {item.title} · v{item.version} · {t('conflict')}
-                      </p>
-                    ) : (
-                      <Link
-                        className="text-primary inline-block py-1 font-semibold underline"
-                        aria-current={selected === item.id ? 'page' : undefined}
-                        href={methodLink(kind, item.id)}
-                      >
-                        {item.title} · v{item.version}
-                      </Link>
-                    )}
-                    <p>{item.purpose}</p>
-                    <p className="text-muted-foreground text-xs">
-                      {item.sources.map((s) => t(s)).join(' / ')} · {item.digest.slice(7, 19)}
+              {page.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="space-y-1 rounded-xl border p-3 [overflow-wrap:anywhere]"
+                >
+                  {item.conflict ? (
+                    <p>
+                      {item.title} · v{item.version} · {t('conflict')}
                     </p>
-                  </li>
-                ))}
+                  ) : (
+                    <Link
+                      className="text-primary inline-block py-1 font-semibold underline"
+                      aria-current={selected === item.id ? 'page' : undefined}
+                      href={methodLink(kind, item.id)}
+                    >
+                      {item.title} · v{item.version}
+                    </Link>
+                  )}
+                  <p>{item.purpose}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {item.sources.map((s) => t(s)).join(' / ')} · {item.digest.slice(7, 19)}
+                  </p>
+                </li>
+              ))}
             </ul>
-            {results.hasNextPage && (
-              <Button
-                variant="outline"
-                disabled={results.isFetching}
-                onClick={() => void results.fetchNextPage()}
-              >
-                {t('more')}
-              </Button>
-            )}
+            <AssetPages pages={results} />
           </>
         )}
       </section>

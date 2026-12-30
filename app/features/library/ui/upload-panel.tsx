@@ -14,7 +14,7 @@ import {
   errorCode,
   useAccount,
   useAddVersion,
-  useEntries,
+  useSameName,
   useRecognize,
   useUpload,
   useUsage,
@@ -49,7 +49,6 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const vocabulary = useVocabulary()
   const usage = useUsage()
   const account = useAccount()
-  const entries = useEntries()
   const recognize = useRecognize(csrfToken)
   const upload = useUpload(csrfToken)
   const addVersion = useAddVersion(csrfToken)
@@ -64,8 +63,9 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const [asVersionOf, setAsVersionOf] = useState<string | null>(null)
   const [tooLarge, setTooLarge] = useState(false)
 
+  const entries = useSameName(file && !tooLarge ? file.name : null)
   const recognized = useMemo(() => recognizedFields(recognition, prefill), [recognition, prefill])
-  const duplicates = file && entries.data ? duplicatesOf(entries.data, file.name, draft) : []
+  const duplicates = file && entries.isSuccess ? duplicatesOf(entries.data, file.name, draft) : []
   const direct = Boolean(origin.data)
   const maxBytes = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
   const accept = (usage.data?.accepted ?? ['.pdf', '.xlsx', '.xls', '.csv', '.txt', '.md']).join(
@@ -182,6 +182,14 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
       {file && !tooLarge && <ErrorNote error={vocabulary.error} />}
       {file && !tooLarge && vocabulary.data ? (
         <>
+          {entries.isError && (
+            <div role="alert">
+              <ErrorNote error={entries.error} />
+              <Button type="button" variant="outline" onClick={() => void entries.refetch()}>
+                {t('recheckName')}
+              </Button>
+            </div>
+          )}
           {duplicates.length ? (
             <section className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
               <p className="font-medium">{t('duplicate')}</p>
@@ -289,6 +297,10 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                 onClick={submit}
                 disabled={
                   busy ||
+                  !entries.isSuccess ||
+                  entries.isFetching ||
+                  (asVersionOf !== null &&
+                    !duplicates.some((e) => e.material.material_id === asVersionOf)) ||
                   Boolean(draft.partialYear) ||
                   (attestNeeded && !attest && asVersionOf === null)
                 }

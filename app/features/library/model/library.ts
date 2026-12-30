@@ -5,8 +5,8 @@ import type { Description, Entry, Recognition, Vocabulary } from '@/contracts/li
 
 export const KNOWN_CATEGORIES = ['uploaded', 'collected', 'purchased', 'output'] as const
 
-export function categoriesOf(entries: Entry[]): string[] {
-  const extra = [...new Set(entries.map((e) => e.category))].filter(
+export function categoriesOf(counts: Record<string, number>): string[] {
+  const extra = Object.keys(counts).filter(
     (c) => !(KNOWN_CATEGORIES as readonly string[]).includes(c),
   )
   return [...KNOWN_CATEGORIES, ...extra.sort()]
@@ -92,45 +92,6 @@ export const EMPTY_FILTERS: Filters = {
   year: '',
   shownTo: '',
   unconfirmed: false,
-}
-
-function yearOf(d: Description): string | null {
-  const day = d.period_end ?? d.disclosed_on
-  return day ? day.slice(0, 4) : null
-}
-
-export function applyFilters(entries: Entry[], category: string | null, filters: Filters) {
-  const subject = filters.subject.trim().toUpperCase()
-  return entries.filter((entry) => {
-    const d = entry.material.description
-    if (category && entry.category !== category) return false
-    if (subject && !(d.subject ?? '').toUpperCase().includes(subject)) return false
-    if (filters.docClass && d.doc_class !== filters.docClass) return false
-    if (filters.docType && d.doc_type !== filters.docType) return false
-    if (filters.year && yearOf(d) !== filters.year) return false
-    if (filters.shownTo === 'none' && entry.shown.length > 0) return false
-    if (filters.shownTo && filters.shownTo !== 'none' && !entry.shown.includes(filters.shownTo))
-      return false
-    if (filters.unconfirmed && d.status !== 'unconfirmed') return false
-    return true
-  })
-}
-
-export function countsByCategory(entries: Entry[]) {
-  const counts: Record<string, number> = {}
-  for (const entry of entries) counts[entry.category] = (counts[entry.category] ?? 0) + 1
-  return counts
-}
-
-export function yearsOf(entries: Entry[]) {
-  return [...new Set(entries.map((e) => yearOf(e.material.description)).filter(Boolean))].sort(
-    (a, b) => (b as string).localeCompare(a as string),
-  ) as string[]
-}
-
-export function unconfirmedCount(entries: Entry[]) {
-  return entries.filter((e) => e.material.mine && e.material.description.status === 'unconfirmed')
-    .length
 }
 
 // —— 空间 ——

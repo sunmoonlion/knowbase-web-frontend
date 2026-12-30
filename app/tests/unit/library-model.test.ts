@@ -5,8 +5,6 @@ import { describe, expect, it } from 'vitest'
 import type { Entry, Recognition, Vocabulary } from '@/contracts/library'
 import {
   EMPTY_DRAFT,
-  EMPTY_FILTERS,
-  applyFilters,
   categoriesOf,
   descriptionBody,
   duplicatesOf,
@@ -73,7 +71,7 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
 
 describe('分栏与筛选', () => {
   it('known categories come first and new ones from the backend are kept', () => {
-    expect(categoriesOf([entry('a'), entry('b', {}, 'shared')])).toEqual([
+    expect(categoriesOf({ uploaded: 1, shared: 1 })).toEqual([
       'uploaded',
       'collected',
       'purchased',
@@ -91,22 +89,6 @@ describe('分栏与筛选', () => {
       'version_no=3',
     ])
       expect(location(query)).toBeNull()
-  })
-
-  it('filters by category, subject, year, shown-to and unconfirmed', () => {
-    const shown = { ...entry('s'), shown: ['app:knowbench'] }
-    const draft = entry('d', {
-      description: { ...entry('d').material.description, status: 'unconfirmed', subject: null },
-    })
-    const all = [shown, draft, entry('p', {}, 'purchased')]
-    expect(
-      applyFilters(all, 'purchased', EMPTY_FILTERS).map((e) => e.material.material_id),
-    ).toEqual(['p'])
-    expect(applyFilters(all, null, { ...EMPTY_FILTERS, subject: '600519' })).toHaveLength(2)
-    expect(applyFilters(all, null, { ...EMPTY_FILTERS, shownTo: 'app:knowbench' })).toEqual([shown])
-    expect(applyFilters(all, null, { ...EMPTY_FILTERS, shownTo: 'none' })).toHaveLength(2)
-    expect(applyFilters(all, null, { ...EMPTY_FILTERS, unconfirmed: true })).toEqual([draft])
-    expect(applyFilters(all, null, { ...EMPTY_FILTERS, year: '2024' })).toEqual([])
   })
 
   it('the library address carries category and material for links from knowmart', () => {

@@ -3,7 +3,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import { libraryLocation } from '@/lib/library-location'
 import { Button } from '@/components/ui/button'
@@ -17,22 +17,21 @@ import {
   useEntry,
   useLibraryActions,
   useUsage,
+  useVersions,
   useVocabulary,
 } from '../api/library'
 import {
   DISPLAY_APPS,
   EMPTY_FILTERS,
-  applyFilters,
   categoriesOf,
-  countsByCategory,
   formatBytes,
   parseUse,
   paths,
-  unconfirmedCount,
   usagePercent,
-  yearsOf,
   type Filters,
 } from '../model/library'
+import { AssetSearch } from './asset-search'
+import { AssetPages } from './asset-pages'
 import { MethodShelf, methodLink } from './method-shelf'
 import { DisplayChange, ResumeDisplay } from './display-change'
 import { ErrorNote } from './error-note'
@@ -44,33 +43,103 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   const search = useSearchParams()
   const location = libraryLocation(search)
   const t = useTranslations('library.methods')
+  const router = useRouter()
+  const [draft, setDraft] = useState('')
+  const [query, setQuery] = useState('')
+  const [grouped, setGrouped] = useState(false)
+  const [origin, setOrigin] = useState('')
+  function clear() {
+    setDraft('')
+    setQuery('')
+    setGrouped(false)
+    if (origin) router.replace(origin)
+    setOrigin('')
+  }
   const kind = location?.kind
   return (
     <div className="space-y-4">
+      <form
+        role="search"
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const text = draft.trim()
+          if (!text) {
+            clear()
+            return
+          }
+          if (!query) setOrigin('/library' + (search.size ? '?' + search : ''))
+          setQuery(text)
+          setGrouped(true)
+        }}
+      >
+        <Input
+          type="search"
+          className="min-w-36 flex-1"
+          maxLength={200}
+          value={draft}
+          onChange={(event) => {
+            const value = event.target.value
+            if (!value && query) clear()
+            else setDraft(value)
+          }}
+          aria-label={t('hint')}
+          placeholder={t('hint')}
+        />
+        <Button type="submit">{t('search')}</Button>
+        {query && (
+          <Button type="button" variant="outline" onClick={clear}>
+            {t('clearSearch')}
+          </Button>
+        )}
+      </form>
       <nav aria-label={t('assets')} className="flex flex-wrap gap-1">
         {(['knowledge', 'tool', 'expert'] as const).map((type) => (
           <Link
             key={type}
             href={type === 'knowledge' ? paths.library() : methodLink(type)}
-            aria-current={type === (kind ?? 'knowledge') ? 'page' : undefined}
+            onClick={() => setGrouped(false)}
+            aria-current={!grouped && type === (kind ?? 'knowledge') ? 'page' : undefined}
             className="hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground rounded-lg px-3 py-2 text-sm font-medium"
           >
             {t(type)}
           </Link>
         ))}
       </nav>
-      {kind ? (
-        <MethodShelf key={kind} kind={kind} selected={location.method} />
+      {grouped ? (
+        <AssetSearch query={query} open={() => setGrouped(false)} />
+      ) : kind ? (
+        <MethodShelf key={kind} kind={kind} query={query} selected={location.method} />
       ) : !location && (search.has('method_holding') || search.has('method_kind')) ? (
         <p role="alert">{t('missing')}</p>
       ) : (
-        <KnowledgeShelf csrfToken={csrfToken} />
+        <KnowledgeShelf csrfToken={csrfToken} query={query} />
       )}
     </div>
   )
 }
 
-function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
+function VersionChoices({ id, category }: { id: string; category: string | null }) {
+  const versions = useVersions(id)
+  const t = useTranslations('library.shelf')
+  return (
+    <div className="flex flex-wrap gap-3 py-3 text-sm">
+      <p role="status">{t(versions.isError ? 'notFound' : 'chooseVersion')}</p>
+      {versions.isSuccess &&
+        versions.data.map((v) => (
+          <Link
+            className="text-primary underline"
+            key={v.version_no}
+            href={paths.library(category, id, v.version_no)}
+          >
+            v{v.version_no}
+          </Link>
+        ))}
+    </div>
+  )
+}
+
+function KnowledgeShelf({ csrfToken, query }: { csrfToken: string; query: string }) {
   const t = useTranslations('library.shelf')
   const tc = useTranslations('library.categories')
   const router = useRouter()
@@ -80,7 +149,6 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
   const selected = location?.material ?? null
   const version = location?.version ?? null
   const pinned = useEntry(selected, version, location?.holding ?? null)
-  const entries = useEntries()
   const vocabulary = useVocabulary()
   const usage = useUsage()
   const account = useAccount()
@@ -88,15 +156,19 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [selectedIds, setChecked] = useState<string[]>([])
 
-  const all = useMemo(() => entries.data ?? [], [entries.data])
-  const shown = useMemo(() => {
-    const entries = applyFilters(all, category, filters)
-    return [
-      ...new Map(
-        entries.map((e) => [e.material.material_id + ':' + e.version.version_no, e]),
-      ).values(),
-    ]
-  }, [all, category, filters])
+  const [order, setOrder] = useState('recent')
+  const entries = useEntries({
+    order,
+    category,
+    q: query,
+    subject: filters.subject.trim(),
+    doc_class: filters.docClass,
+    doc_type: filters.docType,
+    year: filters.year,
+    shown_to: filters.shownTo,
+    unconfirmed: filters.unconfirmed ? 'true' : null,
+  })
+  const shown = entries.data?.items ?? []
   const pickedIds = new Set(selectedIds)
   const rowKey = (entry: (typeof shown)[number]) =>
     entry.material.material_id + ':' + entry.version.version_no
@@ -114,16 +186,22 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
     reviewIds.every((id) => checked.includes(id))
   const impacts = useQueries({ queries: reviewing ? reviewIds.map(impactQuery) : [] })
   const [deleting, setDeleting] = useState(false)
-  const counts = countsByCategory(all)
-  const matches = selected ? all.filter((e) => e.material.material_id === selected) : []
-  const ambiguous = !version && new Set(matches.map(rowKey)).size > 1
-  const candidate = version ? pinned.data : matches[0]
-  const current =
-    entries.isSuccess && matches.length > 0 && !ambiguous && !pinned.isError ? candidate : null
-  const unconfirmed = unconfirmedCount(all)
-  const go = (nextCategory: string | null, material: string | null, versionNo?: number) =>
+  const counts = entries.data?.counts ?? {}
+  const ambiguous = !version && pinned.isSuccess && pinned.data.visible_version_count > 1
+  const current = pinned.isSuccess && !ambiguous ? pinned.data : null
+  const unconfirmed = entries.data?.unconfirmed ?? 0
+  function resetSelection() {
+    setChecked([])
+    setReviewIds([])
+  }
+  const go = (nextCategory: string | null, material: string | null, versionNo?: number) => {
+    if (category !== nextCategory) resetSelection()
     router.replace(paths.library(nextCategory, material, versionNo))
-  const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch })
+  }
+  const set = (patch: Partial<Filters>) => {
+    resetSelection()
+    setFilters({ ...filters, ...patch })
+  }
 
   async function removeChecked() {
     if (deleting || !reviewing || !impacts.every((q) => q.isSuccess && !q.isFetching)) return
@@ -201,7 +279,7 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
       ) : null}
 
       <nav aria-label={t('categories')} className="flex flex-wrap gap-1 border-b">
-        {[null, ...categoriesOf(all)].map((code) => (
+        {[null, ...categoriesOf(counts)].map((code) => (
           <button
             key={code ?? 'all'}
             type="button"
@@ -213,7 +291,7 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
           >
             {code === null ? t('all') : tc.has(code) ? tc(code) : code}
             <span className="text-muted-foreground ml-1 text-xs">
-              {code === null ? all.length : (counts[code] ?? 0)}
+              {code === null ? (entries.data?.overall ?? 0) : (counts[code] ?? 0)}
             </span>
           </button>
         ))}
@@ -224,6 +302,21 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
       </nav>
 
       <section aria-label={t('filters')} className="flex flex-wrap items-end gap-2 text-sm">
+        <select
+          className={selectClass}
+          aria-label={t('order')}
+          value={order}
+          onChange={(event) => {
+            resetSelection()
+            setOrder(event.target.value)
+          }}
+        >
+          {(['recent', 'name', 'period', 'disclosed'] as const).map((v) => (
+            <option key={v} value={v}>
+              {t('orderLabel.' + v)}
+            </option>
+          ))}
+        </select>
         <Input
           className="w-40"
           aria-label={t('filterSubject')}
@@ -266,7 +359,7 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
           onChange={(event) => set({ year: event.target.value })}
         >
           <option value="">{t('filterYear')}</option>
-          {yearsOf(all).map((year) => (
+          {(entries.data?.years ?? []).map((year) => (
             <option key={year} value={year}>
               {year}
             </option>
@@ -295,7 +388,7 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
           />
           {t('filterUnconfirmed')}
         </label>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => set(EMPTY_FILTERS)}>
           {t('clear')}
         </Button>
       </section>
@@ -348,11 +441,17 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
 
       <div className={current ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
         <section aria-label={t('title')} className="overflow-x-auto">
+          <AssetPages pages={entries} onChange={resetSelection} />
+          {entries.data && (
+            <p role="status" className="text-muted-foreground pb-2 text-xs">
+              {t('total', { count: entries.data.total })}
+            </p>
+          )}
           {entries.isPending ? <p className="text-sm">{t('loading')}</p> : null}
           <ErrorNote error={entries.error} />
           {entries.data && shown.length === 0 ? (
             <p className="text-muted-foreground py-8 text-center text-sm">
-              {all.length === 0 ? t('empty') : t('noMatch')}
+              {(entries.data?.overall ?? 0) === 0 ? t('empty') : t('noMatch')}
             </p>
           ) : null}
           {shown.length ? (
@@ -459,9 +558,11 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
             />
           </aside>
         ) : null}
-        {!location || (selected && entries.isSuccess && !current && !pinned.isFetching) ? (
+        {ambiguous && selected ? (
+          <VersionChoices id={selected} category={category} />
+        ) : !location || (selected && pinned.isError) ? (
           <p role="status" className="text-muted-foreground text-sm">
-            {t(ambiguous ? 'chooseVersion' : 'notFound')}
+            {t('notFound')}
           </p>
         ) : null}
       </div>

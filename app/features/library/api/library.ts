@@ -2,6 +2,7 @@
 
 // 我的数据的取数：同源 /api/web/v1/library，凭本人会话；改动带 CSRF。答复一律过 zod。
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { z } from 'zod'
 
 import {
@@ -9,7 +10,8 @@ import {
   heldMethodSchema,
   methodPageSchema,
   type MethodKind,
-  entriesSchema,
+  type Entry,
+  shelfPageSchema,
   type DisplayRequest,
   type DisplayPreview,
   displayPreviewSchema,
@@ -91,7 +93,6 @@ export function errorCode(error: unknown): string | null {
 
 export const keys = {
   all: ['knowbase', 'library'] as const,
-  entries: () => [...keys.all, 'entries'] as const,
   entry: (id: string) => [...keys.all, 'entry', id] as const,
   usage: () => [...keys.all, 'usage'] as const,
 }
@@ -110,29 +111,88 @@ export function useUsage() {
   return useQuery({ queryKey: keys.usage(), queryFn: () => get(usageSchema, `${BASE}/usage`) })
 }
 
-// 总栏一次取全，分栏、筛选在页面上做（每栏的数也要）
-export function useEntries() {
+const currentHolding = {
+  gcTime: 0,
+  staleTime: 0,
+  retry: false,
+  refetchOnWindowFocus: true,
+} as const
+
+type PageState = { scope: string; history: string[]; expired: boolean }
+
+function useAssetPage<T extends { next_cursor: string | null }>(
+  scope: string,
+  read: (url: string) => Promise<T>,
+) {
+  const [state, set] = useState<PageState>({ scope, history: [], expired: false })
+  const changed = state.scope !== scope
+  const history = changed ? [] : state.history
+  const cursor = history.at(-1)
+  const url = cursor ? scope + '&cursor=' + seg(cursor) : scope
+  const result = useQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'page', url],
+    queryFn: () => read(url),
+  })
+  const expired = !!cursor && errorCode(result.error) === 'cursor_expired'
+  if (changed || expired) set({ scope, history: [], expired })
+  const data = result.isSuccess ? result.data : undefined
+  const next = data?.next_cursor
+  return {
+    ...result,
+    data,
+    expired: state.expired,
+    page: history.length + 1,
+    previous: cursor
+      ? () => set({ scope, history: history.slice(0, -1), expired: false })
+      : undefined,
+    next: next ? () => set({ scope, history: [...history, next], expired: false }) : undefined,
+  }
+}
+
+export function useEntries(filters: Record<string, string | null | undefined>) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
+  return useAssetPage(BASE + '/materials?' + params, (url) => get(shelfPageSchema, url))
+}
+
+// 上传只查本人同名资料，描述由用户继续编辑时无需重新扫描整库。
+export function useSameName(name: string | null) {
   return useQuery({
-    queryKey: keys.entries(),
-    queryFn: () => get(entriesSchema, `${BASE}/materials`),
+    ...currentHolding,
+    enabled: !!name,
+    queryKey: [...keys.all, 'same-name', name],
+    queryFn: async ({ signal }) => {
+      if (!name) throw new LibraryContractError()
+      const params = new URLSearchParams({ same_name: name, limit: '50' })
+      const items: Entry[] = []
+      for (;;) {
+        signal.throwIfAborted()
+        const page = await get(shelfPageSchema, BASE + '/materials?' + params)
+        items.push(...page.items)
+        if (!page.next_cursor) return items
+        if (!page.items.length || items.length >= page.total) throw new LibraryContractError()
+        params.set('cursor', page.next_cursor)
+      }
+    },
   })
 }
 
 export function useEntry(id: string | null, version: number | null, holding: string | null) {
   return useQuery({
     queryKey: [...keys.entry(id ?? ''), 'version', version, holding],
-    enabled: id !== null && version !== null,
-    gcTime: 0,
-    retry: false,
+    ...currentHolding,
+    enabled: id !== null,
     queryFn: async () => {
-      if (!id || !version) throw new LibraryContractError()
-      const params = new URLSearchParams({ version_no: String(version) })
+      if (!id || (holding && !version)) throw new LibraryContractError()
+      const params = new URLSearchParams()
+      if (version) params.set('version_no', String(version))
       if (holding) params.set('holding_id', holding)
-      const entry = await get(entrySchema, material(id) + '?' + params.toString())
+      const entry = await get(entrySchema, material(id) + (params.size ? '?' + params : ''))
       if (
         entry.material.material_id !== id ||
-        entry.version.version_no !== version ||
-        (entry.holding.version_no !== null && entry.holding.version_no !== version)
+        (version !== null && entry.version.version_no !== version) ||
+        (entry.holding.version_no !== null && entry.holding.version_no !== entry.version.version_no)
       )
         throw new LibraryContractError()
       return entry
@@ -218,6 +278,7 @@ export function useDisplayReceipt(id: string | null) {
 
 export function useVersions(id: string) {
   return useQuery({
+    ...currentHolding,
     queryKey: [...keys.entry(id), 'versions'],
     queryFn: () => get(versionSchema.array(), `${material(id)}/versions`),
   })
@@ -508,13 +569,6 @@ export function useLibraryActions(csrfToken: string) {
   }
 }
 
-const currentHolding = {
-  gcTime: 0,
-  staleTime: 0,
-  retry: false,
-  refetchOnWindowFocus: true,
-} as const
-
 export function useHeldMethod(kind: MethodKind, id: string | null) {
   return useQuery({
     ...currentHolding,
@@ -529,25 +583,24 @@ export function useHeldMethod(kind: MethodKind, id: string | null) {
   })
 }
 
-export function useMethods(kind: MethodKind, query: string, source: string, order: string) {
-  return useInfiniteQuery({
-    ...currentHolding,
-    queryKey: [...keys.all, 'methods', kind, query, source, order],
-    initialPageParam: null as string | null,
-    queryFn: async ({ pageParam }) => {
-      const params = new URLSearchParams({ kind, order })
-      if (query) params.set('q', query)
-      if (source) params.set('source', source)
-      if (pageParam) params.set('cursor', pageParam)
-      const page = await get(methodPageSchema, BASE + '/methods?' + params)
-      if (
-        page.items.some(
-          (item) => item.kind !== kind || (source && !item.sources.some((s) => s === source)),
-        )
+export function useMethods(
+  kind: MethodKind,
+  query: string,
+  source: string,
+  order: string,
+  limit = 30,
+) {
+  const params = new URLSearchParams({ kind, order, limit: String(limit) })
+  if (query) params.set('q', query)
+  if (source) params.set('source', source)
+  return useAssetPage(BASE + '/methods?' + params, async (url) => {
+    const page = await get(methodPageSchema, url)
+    if (
+      page.items.some(
+        (item) => item.kind !== kind || (source && !item.sources.some((s) => s === source)),
       )
-        throw new LibraryContractError()
-      return page
-    },
-    getNextPageParam: (page) => page.next_cursor,
+    )
+      throw new LibraryContractError()
+    return page
   })
 }

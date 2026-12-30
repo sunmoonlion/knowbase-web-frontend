@@ -128,6 +128,27 @@ function json(body: unknown, status = 200) {
   })
 }
 
+function shelf(
+  items: ReturnType<typeof entry>[],
+  next: string | null = null,
+  total = items.length,
+) {
+  return {
+    items,
+    overall: total,
+    total,
+    years: [2025],
+    unconfirmed: 0,
+    counts: Object.fromEntries(
+      items.map((item) => [
+        item.category,
+        items.filter((r) => r.category === item.category).length,
+      ]),
+    ),
+    next_cursor: next,
+  }
+}
+
 function routes(
   extra: (url: string, init?: RequestInit) => Response | undefined = () => undefined,
 ) {
@@ -137,7 +158,14 @@ function routes(
     if (url.endsWith('/vocabulary')) return json(VOCABULARY)
     if (url.endsWith('/usage')) return json(USAGE)
     if (url.endsWith('/account')) return json(ACCOUNT)
-    if (url.endsWith('/library/materials')) return json(ENTRIES)
+    if (url.endsWith('/library/materials/m-buy')) return json(ENTRIES[1])
+    if (url.includes('/library/materials?') && init?.method !== 'POST') {
+      const params = new URL(url, 'https://base.test').searchParams
+      const rows = ENTRIES.filter(
+        (r) => !params.get('category') || params.get('category') === r.category,
+      )
+      return json(shelf(rows))
+    }
     if (url.endsWith('/experts')) return json([])
     if (url.includes('/versions')) return json([ENTRIES[1].version])
     if (url.includes('/cross-app/origin')) return json(null)
@@ -515,6 +543,93 @@ describe('授权清单', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it('翻页清除勾选，游标撤回重查首页，原版直达不依赖本页', async () => {
+    const earlier = entry('past', 'purchased', '独立原件.pdf')
+    const first = entry('a', 'uploaded', '第一份.pdf')
+    const second = entry('b', 'uploaded', '第二份.pdf')
+    search = new URLSearchParams('material=past&version_no=1')
+    let starts = 0
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('materials/past?version_no=1')) return json(earlier)
+        if (url.includes('/materials?')) {
+          const cursor = new URL(url, 'https://base.test').searchParams.get('cursor')
+          if (cursor === 'stale') return json({ code: 'cursor_expired' }, 409)
+          if (cursor === 'next') return json(shelf([second], 'stale', 3))
+          starts++
+          return json(shelf([first], 'next', 3))
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    expect(await screen.findByRole('article', { name: earlier.material.name })).toBeVisible()
+    fireEvent.click(await screen.findByLabelText('全选本页'))
+    expect(screen.getByLabelText(first.material.name)).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    expect(await screen.findByLabelText(second.material.name)).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: '删' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    expect(await screen.findByText(messages.library.shelf.restarted)).toBeVisible()
+    expect(await screen.findByLabelText(first.material.name)).not.toBeChecked()
+    expect(starts).toBe(2)
+  })
+
+  it('没指定版本且有两版时必须选一版', async () => {
+    const item = { ...ENTRIES[0], visible_version_count: 2 }
+    search = new URLSearchParams({ material: item.material.material_id })
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/materials/m-up')) return json(item)
+        if (url.endsWith('/versions'))
+          return json([item.version, { ...item.version, version_no: 2 }])
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    expect(await screen.findByRole('link', { name: 'v1' })).toHaveAttribute(
+      'href',
+      '/library?material=m-up&version_no=1',
+    )
+    expect(await screen.findByRole('link', { name: 'v2' })).toHaveAttribute(
+      'href',
+      '/library?material=m-up&version_no=2',
+    )
+    expect(screen.queryByRole('article')).toBeNull()
+  })
+
+  it('个人库搜索分别查三类，关键词不写入链接，清空恢复原栏', async () => {
+    const requests: URL[] = []
+    search = new URLSearchParams({ category: 'uploaded' })
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        const req = new URL(url, 'https://base.test')
+        if (req.searchParams.get('q') !== '年报') return
+        requests.push(req)
+        if (req.pathname.endsWith('methods'))
+          return json({ items: [], total: 0, next_cursor: null })
+        if (req.pathname.endsWith('materials')) return json(shelf([ENTRIES[0]]))
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '年报' } })
+    fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
+    const all = await screen.findByRole('link', { name: '查看全部知识' })
+    expect(all).toHaveAttribute('href', '/library')
+    expect(requests.map((u) => u.searchParams.get('kind') ?? 'knowledge').sort()).toEqual([
+      'expert',
+      'knowledge',
+      'tool',
+    ])
+    expect(requests.every((u) => u.searchParams.get('limit') === '3')).toBe(true)
+    fireEvent.click(all)
+    expect(await screen.findByLabelText(ENTRIES[0].material.name)).toBeVisible()
+    expect(requests).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: '清空搜索' }))
+    expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
   it('两笔交易都只给第 2 版，列表和详情都只算一个获准版本', async () => {
     const item = entry('m-only', 'purchased', '同版成交.csv')
     item.material.current_version = item.holding.version_no = item.version.version_no = 2
@@ -522,7 +637,7 @@ describe('LibraryWorkspace', () => {
     vi.stubGlobal(
       'fetch',
       routes((url) => {
-        if (url.endsWith('/library/materials')) return json([item, item])
+        if (url.includes('/library/materials?')) return json(shelf([item]))
         if (url.endsWith('/materials/m-only?version_no=2')) return json(item)
         if (url.endsWith('/versions')) return json([item.version])
       }),
@@ -596,7 +711,7 @@ describe('LibraryWorkspace', () => {
       vi.stubGlobal(
         'fetch',
         routes((url) => {
-          if (url.endsWith('/library/materials')) return json([latest])
+          if (url.includes('/library/materials?')) return json(shelf([latest]))
           if (url.includes('/materials/m-up?')) {
             lookups.push(url)
             if (mode === 'revoked') return json({ code: 'version_not_found' }, 404)
@@ -641,6 +756,8 @@ describe('LibraryWorkspace', () => {
     const one = entry(id, 'uploaded', '第一份.pdf'),
       two = entry(other, 'uploaded', '第二份.pdf')
     one.version.version_no = 2
+    one.material.current_version = 2
+    one.holding.version_no = 2
     const scope = {
       app: 'knowbench',
       visible: !single,
@@ -675,7 +792,8 @@ describe('LibraryWorkspace', () => {
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
-        if (url.endsWith('/library/materials')) return json([one, two])
+        if (url.endsWith('/materials/' + one.material.material_id)) return json(one)
+        if (url.includes('/library/materials?')) return json(shelf([one, two]))
         if (url.endsWith('/versions')) return json([{ ...one.version, version_no: 1 }, one.version])
         if (url.endsWith('/uses'))
           return json([
@@ -766,7 +884,8 @@ describe('LibraryWorkspace', () => {
       vi.stubGlobal(
         'fetch',
         routes((url) => {
-          if (url.endsWith('/library/materials')) return json([item])
+          if (url.endsWith('/materials/' + item.material.material_id)) return json(item)
+          if (url.includes('/library/materials?')) return json(shelf([item]))
           if (url.includes('reads')) {
             urls.push(url)
             if (url.endsWith(path)) return json({ items: [receipt], next_before: first })
@@ -816,7 +935,7 @@ describe('LibraryWorkspace', () => {
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
-        if (url.endsWith('/library/materials')) return json(rows)
+        if (url.includes('/library/materials?')) return json(shelf(rows))
         if (url.endsWith('/impact'))
           return json({
             market: false,
@@ -837,10 +956,10 @@ describe('LibraryWorkspace', () => {
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
     fireEvent.click(await screen.findByRole('checkbox', { name: 'a.txt' }))
     fireEvent.change(screen.getByLabelText('主体'), { target: { value: '000858' } })
-    expect(screen.getByLabelText('全选')).not.toBeChecked()
+    expect(await screen.findByLabelText('全选本页')).not.toBeChecked()
     expect(screen.queryByRole('button', { name: '删' })).toBeNull()
     fireEvent.change(screen.getByLabelText('主体'), { target: { value: '' } })
-    fireEvent.click(screen.getByLabelText('全选'))
+    fireEvent.click(await screen.findByLabelText('全选本页'))
     const run = async () => {
       fireEvent.click(screen.getByRole('button', { name: '删' }))
       const confirm = await screen.findByRole('button', { name: '确认删除' })
@@ -879,7 +998,8 @@ describe('LibraryWorkspace', () => {
     vi.stubGlobal(
       'fetch',
       routes((url) => {
-        if (url.endsWith('/library/materials')) return json([item])
+        if (url.endsWith('/materials/' + item.material.material_id)) return json(item)
+        if (url.includes('/library/materials?')) return json(shelf([item]))
         if (url.endsWith('/impact')) return json({ code: 'request_failed' }, 503)
         return undefined
       }),
@@ -934,13 +1054,43 @@ describe('UploadPanel', () => {
     read_first_page: true,
   }
 
+  it('同名资料的完全相同描述在第二页时仍须提示，查证失败不能按无重复提交', async () => {
+    const name = '同名研报.pdf'
+    const old = entry('first', 'uploaded', name),
+      match = entry('second', 'uploaded', name)
+    Object.assign(match.material.description, recognition.description)
+    const cursors: (string | null)[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/recognitions')) return json(recognition)
+        const params = new URL(url, 'https://base.test').searchParams
+        if (params.get('same_name') !== name) return
+        const cursor = params.get('cursor')
+        cursors.push(cursor)
+        if (!cursor) return json(shelf([old], 'resume', 2))
+        if (cursors.length === 2) return json({ code: 'cursor_expired' }, 409)
+        return json(shelf([match], null, 2))
+      }),
+    )
+    const { container } = page(<UploadPanel csrfToken="csrf" />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], name)] } })
+    const retry = await screen.findByRole('button', { name: messages.library.upload.recheckName })
+    expect(screen.getByRole('button', { name: messages.library.upload.submit })).toBeDisabled()
+    fireEvent.click(retry)
+    expect(await screen.findByText(messages.library.upload.duplicate)).toBeVisible()
+    expect(cursors).toEqual([null, 'resume', null, 'resume'])
+    expect(screen.getAllByRole('radio', { name: /同名研报/ })).toHaveLength(1)
+  })
+
   it('recognises first, needs the attestation for a higher license, then uploads', async () => {
     const sent: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
         if (url.includes('/recognitions')) return json(recognition)
-        if (url.includes('/library/materials?')) {
+        if (url.includes('/library/materials?') && !url.includes('same_name=')) {
           sent.push({ url, init })
           return json(entry('m-new', 'uploaded', '茅台.pdf'), 201)
         }
@@ -1049,7 +1199,7 @@ describe('UploadPanel', () => {
             return_url: 'https://knowbench.example/back?ref=t%3A9',
           })
         if (url.includes('/recognitions')) return json(recognition)
-        if (url.includes('/library/materials?')) {
+        if (url.includes('/library/materials?') && !url.includes('same_name=')) {
           sent.push(url)
           return json(entry('m-new', 'uploaded', '年报.pdf'), 201)
         }

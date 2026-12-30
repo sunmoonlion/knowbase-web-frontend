@@ -189,7 +189,8 @@
       "uploading": "Uploading…",
       "submit": "Upload",
       "willReturn": "You will return to the previous page",
-      "quotaHint": "Delete material you no longer need to free space."
+      "quotaHint": "Delete material you no longer need to free space.",
+      "recheckName": "Check for duplicates again"
     },
     "license": {
       "title": "License",
@@ -375,8 +376,8 @@
       "knowledge": "Knowledge",
       "tool": "Tool methods",
       "expert": "Expert methods",
-      "search": "Search methods",
-      "hint": "Name, purpose, inputs or outputs",
+      "search": "Search my library",
+      "hint": "Search knowledge, tools and expert methods",
       "all": "All sources",
       "source": "Source",
       "author": "Created by me",
@@ -387,7 +388,6 @@
       "missing": "This version could not be verified for your account. Check the link or your original receipt.",
       "unavailable": "Your methods could not be verified.",
       "retry": "Check again",
-      "more": "Load more",
       "empty": "No recorded versions match these filters.",
       "total": "{count, plural, one {# version} other {# versions}}",
       "loading": "Checking…",
@@ -398,7 +398,11 @@
       "conditions": "Scope and limits",
       "absent": "Not specified in the record",
       "digest": "Version digest",
-      "rights": "This records ownership. Planning and execution permissions are checked separately."
+      "rights": "This records ownership. Planning and execution permissions are checked separately.",
+      "clearSearch": "Clear search",
+      "failedGroup": "This group is unavailable.",
+      "none": "No results for this search.",
+      "seeAll": "View all {group}"
     },
     "shelf": {
       "space": "Space",
@@ -429,7 +433,7 @@
       "loading": "Loading…",
       "empty": "No material yet. Try uploading one.",
       "noMatch": "Nothing matches.",
-      "checkAll": "Select all",
+      "checkAll": "Select this page",
       "name": "Name",
       "description": "Description",
       "status": "Confirmed",
@@ -454,13 +458,25 @@
         "via_expert": "Via experts",
         "sale": "For sale"
       },
-      "chooseVersion": "Please select a specific version from the library.",
+      "chooseVersion": "Select a version you can access.",
       "notFound": "Cannot open this material. Check the link, version and current account.",
       "use": {
         "market": "knowmart",
         "expert": "Expert {expert}",
         "frozenExpert": "Expert {expert}@{version}"
-      }
+      },
+      "order": "Sort knowledge",
+      "orderLabel": {
+        "recent": "Relevance and last update",
+        "name": "Name",
+        "period": "Reporting period",
+        "disclosed": "Disclosure date"
+      },
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "page": "Page {page}",
+      "restarted": "The list changed. Showing the first page again.",
+      "total": "{count} materials"
     },
     "consents": {
       "kind": {
