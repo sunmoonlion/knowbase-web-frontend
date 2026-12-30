@@ -384,7 +384,10 @@ export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
 
 // —— 地址（不带语言：i18n 的 Link 自己加） ——
 
-export function remember(key: 'displayOperation' | 'folderOperation', operation: string | null) {
+export function remember(
+  key: 'displayOperation' | 'folderOperation' | 'markOperation',
+  operation: string | null,
+) {
   const url = new URL(window.location.href)
   if (operation) url.searchParams.set(key, operation)
   else url.searchParams.delete(key)

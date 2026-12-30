@@ -9,6 +9,9 @@ import {
   accountSchema,
   readingPageSchema,
   type ReadWindow,
+  marksSchema,
+  markReceiptSchema,
+  type MarkChange,
   folderTreeSchema,
   folderImpactSchema,
   folderReceiptSchema,
@@ -525,7 +528,7 @@ export function useSubscriptions() {
 function pinnedFile(
   id: string,
   versionNo: number,
-  action: 'content' | 'reader' | 'renditions',
+  action: 'content' | 'reader' | 'renditions' | 'marks',
   holding?: string | null,
 ) {
   return (
@@ -575,7 +578,11 @@ export function useReadingPage(
         page.sheet !== query.sheet ||
         page.sheets.length <= page.sheet ||
         page.scanned < page.total ||
-        page.rows.length !== Math.min(query.limit, Math.max(0, page.total - query.offset)) ||
+        (query.seek === undefined
+          ? page.offset !== query.offset
+          : page.offset % query.limit !== 0 ||
+            !page.rows.some((row) => row.number === query.seek)) ||
+        page.rows.length !== Math.min(query.limit, Math.max(0, page.total - page.offset)) ||
         new Set(page.rows.map((r) => r.number)).size !== page.rows.length ||
         page.rows.some((row) => row.values.length !== width)
       )
@@ -585,6 +592,35 @@ export function useReadingPage(
   })
 }
 
+export const markKeys = [...keys.all, 'marks'] as const
+export function useMarks(id: string, version: number) {
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...markKeys, id, version],
+    queryFn: () => get(marksSchema, pinnedFile(id, version, 'marks')),
+  })
+}
+export async function markDecision(operation: string, change?: MarkChange, csrfToken?: string) {
+  const receipt = change
+    ? parse(
+        markReceiptSchema,
+        await requestJson(BASE + '/marks', {
+          method: 'POST',
+          csrfToken,
+          body: { ...change, operation },
+        }),
+      )
+    : await get(markReceiptSchema, BASE + '/marks/' + seg(operation))
+  if (
+    receipt.operation !== operation ||
+    (change &&
+      (receipt.action !== change.action ||
+        receipt.revision !== change.expected + 1 ||
+        ('mark_id' in change && change.mark_id !== receipt.mark_id)))
+  )
+    throw new LibraryContractError()
+  return receipt
+}
 // —— 改 ——
 
 function useRefresh() {

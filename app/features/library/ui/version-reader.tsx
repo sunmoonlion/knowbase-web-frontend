@@ -1,11 +1,12 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useContext, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { Entry, ReadingPage, ReadingPin, ReadWindow } from '@/contracts/library'
-import { useReadingPage, useRenditions } from '../api/library'
+import type { Entry, ReadingMark, ReadingPage, ReadingPin, ReadWindow } from '@/contracts/library'
+import { useMarks, useReadingPage, useRenditions } from '../api/library'
+import { Controls, MarkEditor, MarkList, sameReading, useNote } from './reading-marks'
 import { ErrorNote } from './error-note'
 
 type Props = { entry: Entry; holding: string | null; csrfToken: string }
@@ -22,13 +23,21 @@ const select = 'block h-10 max-w-full rounded-lg border px-2 bg-background text-
 
 export function VersionReader(props: Props) {
   const t = useTranslations('library.reader')
+  const control = useContext(Controls)!
   const [open, setOpen] = useState(false)
   return (
     <section className="min-w-0 space-y-3">
-      <Button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? t('close') : t('open')}
+      <Button
+        type="button"
+        aria-expanded={open && !control.denied}
+        onClick={() => {
+          setOpen(control.denied || !open)
+          control.clear()
+        }}
+      >
+        {open && !control.denied ? t('close') : t('open')}
       </Button>
-      {open && <ChooseReading {...props} />}
+      {open && !control.denied && <ChooseReading {...props} />}
     </section>
   )
 }
@@ -49,13 +58,37 @@ function ChooseReading(props: Props) {
       if (status === 'ready' && sha256 && (kind === 'pages' || kind === 'text'))
         variants.set([kind, rendition_no, sha256].join('-'), { kind, sha256, rendition_no })
     }
+  const list = useMarks(entry.material.material_id, entry.version.version_no)
+  const m = useTranslations('library.marks')
+  const [focus, setFocus] = useState<ReadingMark>()
+  const [jump, setJump] = useState(0)
   const pin = variants.get(choice)
+  const stale = focus && (focus.sha256 !== entry.version.sha256 || !sameReading(focus, pin))
+  function locate(mark: ReadingMark) {
+    const r = mark.rendition
+    setFocus(mark)
+    setJump((v) => v + 1)
+    setChoice(r ? [r.kind, r.rendition_no, r.sha256].join('-') : 'raw')
+  }
   return (
     <>
+      {list.isSuccess && <MarkList marks={list.data} go={locate} />}
+      {list.isError && (
+        <Button type="button" variant="outline" onClick={() => void list.refetch()}>
+          {m('retry')}
+        </Button>
+      )}
       {variants.size > 0 && (
         <label className="block text-sm">
           {t('method')}
-          <select className={select} value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <select
+            className={select}
+            value={choice}
+            onChange={(e) => {
+              setFocus(undefined)
+              setChoice(e.target.value)
+            }}
+          >
             {raw ? (
               <option value="raw">{t('sourceFile')}</option>
             ) : (
@@ -77,8 +110,16 @@ function ChooseReading(props: Props) {
           </Button>
         </p>
       )}
-      {(raw && choice === 'raw') || pin ? (
-        <Reader key={choice} {...props} pin={pin} />
+      {stale ? (
+        <p role="alert">{m('stale')}</p>
+      ) : (raw && choice === 'raw') || pin ? (
+        <Reader
+          key={choice + jump}
+          {...props}
+          pin={pin}
+          focus={focus}
+          marks={list.isSuccess ? list.data : undefined}
+        />
       ) : all.isPending ? (
         <p>{t('checking')}</p>
       ) : !variants.size || choice ? (
@@ -88,9 +129,25 @@ function ChooseReading(props: Props) {
   )
 }
 
-function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }) {
+function Reader({
+  entry,
+  holding,
+  csrfToken,
+  pin,
+  focus,
+  marks,
+}: Props & { pin?: ReadingPin; focus?: ReadingMark; marks?: ReadingMark[] }) {
   const t = useTranslations('library.reader')
-  const [query, setQuery] = useState(start)
+  const [query, changeWindow] = useState<ReadWindow>(
+    focus ? { ...start, sheet: focus.sheet, seek: focus.number } : start,
+  )
+  const editor = useNote(focus)
+  function setQuery(next: ReadWindow) {
+    editor[1](null)
+    changeWindow(next)
+  }
+  const container = useRef<HTMLDivElement>(null)
+  const labelsForMarks = useTranslations('library.marks')
   const [term, setTerm] = useState('')
   const [field, setField] = useState<number | null>(null)
   const [chart, setChart] = useState<number | null>(null)
@@ -105,6 +162,11 @@ function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }
     return (
       <div className="space-y-2">
         <ErrorNote error={result.error} />
+        {query.seek && (
+          <Button type="button" onClick={() => setQuery(start)}>
+            {labelsForMarks('stale')}
+          </Button>
+        )}
         <Button type="button" variant="outline" onClick={() => void result.refetch()}>
           {t('reload')}
         </Button>
@@ -117,8 +179,18 @@ function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }
       {label}
     </option>
   ))
-  const update = (change: Partial<ReadWindow>) => setQuery({ ...query, offset: 0, ...change })
-  const last = query.offset + page.rows.length
+  const update = (change: Partial<ReadWindow>) =>
+    setQuery({ ...query, seek: undefined, offset: 0, ...change })
+  const last = page.offset + page.rows.length
+  const target = query.seek ? focus : undefined
+  const ranges =
+    marks?.filter(
+      (row) =>
+        row.kind === 'highlight' &&
+        row.sheet === query.sheet &&
+        row.sha256 === page.sha256 &&
+        sameReading(row, pin),
+    ) ?? []
   return (
     <div className="min-w-0 space-y-3 rounded-lg border p-3 text-sm break-words">
       <form
@@ -225,7 +297,7 @@ function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }
           version: page.version_no,
           scanned: page.scanned,
           count: page.total,
-          start: last ? query.offset + 1 : 0,
+          start: last ? page.offset + 1 : 0,
           end: last,
         })}
       </p>
@@ -234,32 +306,60 @@ function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }
           {query.field === null ? t('all') : labels[query.field]} · {query.term}
         </p>
       )}
-      {page.kind !== 'table' ? (
-        <ol>
-          {page.rows.map((row) => (
-            <li
-              key={row.number}
-              value={row.number}
-              className={
-                page.kind === 'pages'
-                  ? 'border-b py-3 whitespace-pre-wrap'
-                  : 'list-inside list-decimal whitespace-pre-wrap'
-              }
-            >
-              {page.kind === 'pages' ? t('page', { page: row.number }) : null}
-              {row.values[0] || (page.kind === 'pages' ? t('blankPage') : null)}
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <Grid key={JSON.stringify([query, chart])} page={page} labels={labels} chart={chart} />
+      <div ref={container}>
+        {page.kind !== 'table' ? (
+          <ol>
+            {page.rows.map((row) => (
+              <li
+                key={row.number}
+                value={row.number}
+                aria-current={target?.number === row.number || undefined}
+                ref={(el) => {
+                  if (el && target?.number === row.number) el.scrollIntoView?.({ block: 'nearest' })
+                }}
+                className={
+                  page.kind === 'pages'
+                    ? 'aria-current:bg-muted border-b py-3 whitespace-pre-wrap'
+                    : 'aria-current:bg-muted list-inside list-decimal whitespace-pre-wrap'
+                }
+              >
+                {page.kind === 'pages' ? t('page', { page: row.number }) : null}
+                {row.values[0] ? (
+                  <span data-reading-number={row.number}>
+                    {markedText(row.values[0], row.number, ranges)}
+                  </span>
+                ) : page.kind === 'pages' ? (
+                  t('blankPage')
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <Grid
+            key={JSON.stringify([query, chart])}
+            page={page}
+            labels={labels}
+            chart={chart}
+            seek={query.seek}
+          />
+        )}
+      </div>
+      {marks && (
+        <MarkEditor
+          key={JSON.stringify(query)}
+          page={page}
+          marks={marks}
+          focus={target}
+          editor={editor}
+          container={container}
+        />
       )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
-          disabled={!query.offset}
-          onClick={() => update({ offset: query.offset - query.limit })}
+          disabled={!page.offset}
+          onClick={() => update({ offset: page.offset - query.limit })}
         >
           {t('prev')}
         </Button>
@@ -276,6 +376,21 @@ function Reader({ entry, holding, csrfToken, pin }: Props & { pin?: ReadingPin }
   )
 }
 
+function markedText(value: string, number: number, ranges: ReadingMark[]) {
+  const selected = ranges.filter((m) => m.number === number).sort((a, b) => a.start! - b.start!)
+  if (!selected.length) return value
+  const text = Array.from(value)
+  const parts = []
+  let pos = 0
+  for (const m of selected) {
+    if (m.end! <= pos || m.end! > text.length) continue
+    if (pos < m.start!) parts.push(text.slice(pos, m.start!).join(''))
+    parts.push(<mark key={m.mark_id}>{text.slice(Math.max(pos, m.start!), m.end!).join('')}</mark>)
+    pos = m.end!
+  }
+  return [...parts, text.slice(pos).join('')]
+}
+
 function numeric(raw: string | null) {
   const value = raw?.trim()
   if (!value || !/^[-+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(value)) return null
@@ -287,7 +402,9 @@ function Grid({
   page,
   labels,
   chart,
+  seek,
 }: {
+  seek?: number
   page: ReadingPage
   labels: string[]
   chart: number | null
@@ -340,7 +457,14 @@ function Grid({
             </thead>
             <tbody>
               {page.rows.map((row) => (
-                <tr className="border-t" key={row.number}>
+                <tr
+                  aria-current={row.number === seek || undefined}
+                  ref={(el) => {
+                    if (el && row.number === seek) el.scrollIntoView?.({ block: 'nearest' })
+                  }}
+                  className="aria-current:bg-muted border-t"
+                  key={row.number}
+                >
                   <th scope="row">{row.number}</th>
                   {row.values.map((_, i) => (
                     <td className="max-w-64 break-all whitespace-pre-wrap" key={i}>

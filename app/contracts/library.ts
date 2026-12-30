@@ -149,6 +149,8 @@ const source = z.object({
   scanned: position,
 })
 export const readingPageSchema = source.extend({
+  read_id: z.string().uuid(),
+  offset: position,
   version_no: rowIndex,
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   sheets: z.array(z.string()).min(1).max(50),
@@ -160,6 +162,7 @@ export const readingPageSchema = source.extend({
 })
 export type ReadingPage = z.infer<typeof readingPageSchema>
 export type ReadWindow = {
+  seek?: number
   rendition?: ReadingPin
   sheet: number
   term: string
@@ -170,6 +173,46 @@ export type ReadWindow = {
   limit: number
 }
 
+const markKey = z.object({ mark_id: z.string().uuid(), revision: rowIndex })
+const markKind = z.enum(['position', 'bookmark', 'highlight'])
+export const markReceiptSchema = markKey.extend({
+  operation: z.string().uuid(),
+  action: z.union([markKind, z.enum(['edit', 'remove'])]),
+  item_id: z.string().uuid(),
+  version_no: rowIndex,
+})
+export const marksSchema = markKey
+  .extend({
+    kind: markKind,
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    rendition: readingPin.nullable(),
+    sheet: position,
+    number: rowIndex,
+    start: position.nullable(),
+    end: rowIndex.nullable(),
+    note: z.string(),
+  })
+  .refine((m) =>
+    m.kind === 'highlight'
+      ? m.start !== null && m.end !== null && m.start < m.end
+      : m.start === null && m.end === null && !m.note,
+  )
+  .array()
+export type ReadingMark = z.infer<typeof marksSchema>[number]
+export type MarkReceipt = z.infer<typeof markReceiptSchema>
+export type MarkChange = { expected: number } & (
+  | { action: 'bookmark' | 'position'; read_id: string; number: number }
+  | {
+      action: 'highlight'
+      read_id: string
+      number: number
+      start: number
+      end: number
+      note: string
+    }
+  | { action: 'edit'; mark_id: string; note: string }
+  | { action: 'remove'; mark_id: string }
+)
 const readReceipt = z.object({
   reading: source
     .extend({

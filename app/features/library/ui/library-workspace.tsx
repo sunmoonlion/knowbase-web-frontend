@@ -30,6 +30,7 @@ import {
   usagePercent,
   type Filters,
 } from '../model/library'
+import { MarkActions } from './reading-marks'
 import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
@@ -58,7 +59,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
   }
   const kind = location?.kind
   return (
-    <div className="space-y-4">
+    <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
       <form
         role="search"
         className="flex flex-wrap items-center gap-2"
@@ -116,7 +117,7 @@ export function LibraryWorkspace({ csrfToken }: { csrfToken: string }) {
       ) : (
         <KnowledgeShelf csrfToken={csrfToken} query={query} />
       )}
-    </div>
+    </MarkActions>
   )
 }
 

@@ -155,6 +155,7 @@ function routes(
   return vi.fn(async (url: string, init?: RequestInit) => {
     const found = extra(url, init)
     if (found) return found
+    if (url.endsWith('/marks')) return json([])
     if (url.endsWith('/library/folders')) return json({ revision: 0, items: [] })
     if (url.endsWith('/vocabulary')) return json(VOCABULARY)
     if (url.endsWith('/usage')) return json(USAGE)
@@ -754,6 +755,128 @@ describe('LibraryWorkspace', () => {
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
     expect(screen.getByRole('searchbox')).toHaveValue('')
   })
+  it.each(['lost', 'revoked', 'conflict'])(
+    '核对阅读标记 %s，查回和另存不重放旧请求',
+    async (mode) => {
+      const t = messages.library.marks
+      const id = crypto.randomUUID()
+      const item = entry(id, 'uploaded', '笔记.txt')
+      item.version.media_type = 'text/plain'
+      const read_id = crypto.randomUUID()
+      const mark_id = crypto.randomUUID()
+      const writes: Record<string, unknown>[] = []
+      let checks = 0
+      const original = {
+        mark_id,
+        revision: 1,
+        kind: 'highlight',
+        start: 1,
+        end: 2,
+        note: '旧注',
+        number: 1,
+        sha256: item.version.sha256,
+        sheet: 0,
+        rendition: null,
+      }
+      search = new URLSearchParams({ material: id, version_no: '1' })
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.endsWith('/materials/' + id + '?version_no=1')) return json(item)
+          if (url.endsWith('/versions')) return json([item.version])
+          if (url.endsWith('/renditions')) return json([])
+          if (url.endsWith('/reader'))
+            return json({
+              kind: 'lines',
+              sha256: item.version.sha256,
+              version_no: 1,
+              read_id,
+              offset: 0,
+              sheet: 0,
+              sheets: [''],
+              columns: [],
+              rows: [{ number: 1, values: ['甲📈乙'] }],
+              scanned: 1,
+              total: 1,
+            })
+          if (url.endsWith('/1/marks')) {
+            if (checks) throw new Error('refresh unavailable')
+            if (mode !== 'conflict') return json([])
+            return json([writes.length ? { ...original, note: '先存', revision: 2 } : original])
+          }
+          if (url.endsWith('/library/marks')) {
+            const body = JSON.parse(String(init?.body))
+            writes.push(body)
+            if (mode === 'lost') throw new Error('lost')
+            if (mode === 'revoked') return json({ code: 'not_found' }, 404)
+            if (writes.length === 1) return json({ code: 'mark_changed' }, 409)
+            return json({
+              operation: body.operation,
+              action: body.action,
+              item_id: id,
+              mark_id: crypto.randomUUID(),
+              version_no: 1,
+              revision: 1,
+            })
+          }
+          if (url.endsWith('/marks/' + writes[0]?.operation)) {
+            checks++
+            return json({
+              operation: writes[0].operation,
+              action: 'bookmark',
+              version_no: 1,
+              item_id: id,
+              mark_id,
+              revision: 1,
+            })
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const click = async (name: string | RegExp) =>
+        fireEvent.click(await screen.findByRole('button', { name }))
+      await click(messages.library.reader.open)
+      if (mode === 'conflict') {
+        fireEvent.click(await screen.findByText(/我的阅读位置和标记/))
+        await click(/保存划线及批注 · 原件/)
+        fireEvent.change(await screen.findByLabelText(t.note), { target: { value: '本地' } })
+        await click(t.edit)
+        expect(await screen.findByText(/最新修订 2 · 先存/)).toBeVisible()
+        expect(screen.getByLabelText(t.note)).toHaveValue('本地')
+        await click(t.copy)
+        await waitFor(() => expect(writes).toHaveLength(2))
+        expect(writes[0]).toMatchObject({ action: 'edit', expected: 1, note: '本地', mark_id })
+        expect(writes[1]).toMatchObject({
+          action: 'highlight',
+          expected: 0,
+          read_id,
+          start: 1,
+          end: 2,
+          note: '本地',
+        })
+        expect(writes[1].operation).not.toEqual(writes[0].operation)
+        await waitFor(() => expect(screen.queryByLabelText(t.note)).toBeNull())
+        return
+      }
+      await click(t.bookmark)
+      if (mode === 'revoked') {
+        expect(await screen.findByText(t.rejected)).toBeVisible()
+        expect(screen.queryByText('甲📈乙')).toBeNull()
+      } else {
+        await screen.findByText(/办理结果待核/)
+        const op = String(writes[0].operation)
+        expect(new URL(window.location.href).searchParams.get('markOperation')).toBe(op)
+        expect(screen.getByRole('button', { name: t.bookmark })).toBeDisabled()
+        await click(t.lookup)
+        expect(await screen.findByText(t.retry)).toBeVisible()
+        expect(screen.getByText(new RegExp(op))).toHaveTextContent(/加书签.*修订 1/)
+        expect(checks).toBe(1)
+      }
+      expect(writes).toHaveLength(1)
+      expect(writes[0]).toMatchObject({ action: 'bookmark', read_id, number: 1 })
+    },
+  )
   it('选择指定加工修订，保留不连续的原页码，错版不能沿用预览', async () => {
     const item = entry('doc', 'uploaded', '采集原件.pdf')
     const t = messages.library.reader
@@ -796,6 +919,8 @@ describe('LibraryWorkspace', () => {
               { number: 6, values: ['一箱'] },
               { number: 8, values: ['一斤'] },
             ],
+            read_id: crypto.randomUUID(),
+            offset: 0,
             scanned: 2,
             total: 2,
           })
@@ -808,7 +933,7 @@ describe('LibraryWorkspace', () => {
     expect(visited).toEqual([])
     expect(within(picker).getAllByRole('option')).toHaveLength(3)
     fireEvent.change(picker, { target: { value: 'pages-2-' + selection.sha256 } })
-    expect(await screen.findByText('第 8 页 · 一斤')).toBeVisible()
+    expect((await screen.findByText('一斤')).closest('li')).toHaveTextContent('第 8 页 · 一斤')
     expect(visited).toEqual([selection])
     fireEvent.change(picker, { target: { value: 'pages-1-' + 'a'.repeat(64) } })
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
@@ -844,6 +969,8 @@ describe('LibraryWorkspace', () => {
               columns: ['主体', '价格（元）'],
               sheet: 0,
               sheets: [''],
+              read_id: crypto.randomUUID(),
+              offset: req.offset,
               scanned: 21,
               total: 21,
               kind: 'table',
