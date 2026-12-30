@@ -138,7 +138,7 @@ export function AccountMenu({
       ? '1 unread reminder'
       : count + ' unread reminders'
     : count + ' 条未读提醒'
-  const [links, setLinks] = useState<CrossAppLinks>()
+  const [links, setLinks] = useState<CrossAppLinks | null>()
   const [failed, setFailed] = useState(false)
   const live = useLiveDraft()
   const [draftFailed, setDraftFailed] = useState(false)
@@ -150,23 +150,26 @@ export function AccountMenu({
     ? ['User center', 'My account', 'Messages', 'Service hall']
     : ['用户中心', '我的账户', '消息中心', '服务大厅']
   useEffect(() => {
-    if (!open) return
+    if (!open || links !== undefined) return
     let current = true
     fetchCrossAppLinks()
       .then((v) => {
-        if (current) setLinks(v)
+        if (current) setLinks(v.app === 'knowbase' ? v : null)
       })
       .catch(() => {
-        if (current) setFailed(true)
+        if (current) setLinks(null)
       })
+    return () => {
+      current = false
+    }
+  }, [open, links])
+  useEffect(() => {
+    if (!open) return
     function hide() {
       if (document.hidden) dialog.current?.close()
     }
     document.addEventListener('visibilitychange', hide)
-    return () => {
-      current = false
-      document.removeEventListener('visibilitychange', hide)
-    }
+    return () => document.removeEventListener('visibilitychange', hide)
   }, [open])
   function link(section: Section, ref?: string) {
     return links
@@ -226,10 +229,6 @@ export function AccountMenu({
     }
   }
   const help = link('hall')
-  const library =
-    links && links.app !== 'knowbase'
-      ? crossAppHref({ links, locale, destination: destinations['knowbase.library'] })
-      : null
   return (
     <>
       <button
@@ -313,7 +312,7 @@ export function AccountMenu({
           ))
         ) : (
           <p role="status" className="p-2">
-            {links || failed
+            {links !== undefined
               ? en
                 ? 'User center unavailable'
                 : '用户中心暂不可用'
@@ -322,20 +321,9 @@ export function AccountMenu({
                 : '正在核对…'}
           </p>
         )}
-        {library && (
-          <a
-            {...crossAppAnchorProps}
-            href={library}
-            className="hover:bg-muted block rounded px-2 py-2.5"
-          >
-            {en ? 'My library' : '我的知识库'}
-          </a>
-        )}
-        {links?.app === 'knowbase' && (
-          <a href={`/${locale}/library`} className="hover:bg-muted block rounded px-2 py-2.5">
-            {en ? 'My library' : '我的知识库'}
-          </a>
-        )}
+        <a href={`/${locale}/library`} className="hover:bg-muted block rounded px-2 py-2.5">
+          {en ? 'My library' : '我的知识库'}
+        </a>
         {failed && help && (
           <p role="alert" className="mt-2 border-t pt-2">
             {draftFailed

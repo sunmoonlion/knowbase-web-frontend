@@ -50,3 +50,21 @@ it('hides stale counts after a newer revision and rejects the old card', async (
   await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(3))
   expect(screen.queryByText('3 unread reminders')).toBeNull()
 })
+
+function openMenu() {
+  menu()
+  const dialog = document.querySelector('dialog')!
+  dialog.showModal = () => {
+    dialog.open = true
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+}
+
+it('keeps the local library accessible if the site list fails', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) =>
+    String(path).endsWith('/links') ? new Response(null, { status: 503 }) : Response.json(card),
+  )
+  openMenu()
+  await screen.findByText('User center unavailable')
+  expect(screen.getByRole('link', { name: 'My library' })).toHaveAttribute('href', '/en/library')
+})
