@@ -7,6 +7,8 @@ import type { z } from 'zod'
 
 import {
   accountSchema,
+  originalPageSchema,
+  type ReadWindow,
   folderTreeSchema,
   folderImpactSchema,
   folderReceiptSchema,
@@ -520,8 +522,62 @@ export function useSubscriptions() {
 }
 
 // 下载某一版：普通链接，凭会话 Cookie
-export function downloadHref(id: string, versionNo: number) {
-  return `${material(id)}/versions/${versionNo}/content`
+function pinnedFile(
+  id: string,
+  versionNo: number,
+  action: 'content' | 'reader',
+  holding?: string | null,
+) {
+  return (
+    material(id) +
+    '/versions/' +
+    versionNo +
+    '/' +
+    action +
+    (holding ? '?holding_id=' + seg(holding) : '')
+  )
+}
+
+export function downloadHref(id: string, versionNo: number, holding?: string | null) {
+  return pinnedFile(id, versionNo, 'content', holding)
+}
+
+export function useOriginal(
+  entry: Entry,
+  holding: string | null,
+  query: ReadWindow,
+  csrfToken: string,
+) {
+  const id = entry.material.material_id
+  const { version_no, sha256 } = entry.version
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...keys.entry(id), 'original', version_no, sha256, holding, query],
+    queryFn: async ({ signal }) => {
+      const page = parse(
+        originalPageSchema,
+        await requestJson<unknown>(pinnedFile(id, version_no, 'reader', holding), {
+          method: 'POST',
+          csrfToken,
+          signal,
+          body: { sha256, ...query },
+        }),
+      )
+      const width = page.kind === 'table' ? page.columns.length : 1
+      if (
+        page.version_no !== version_no ||
+        page.sha256 !== sha256 ||
+        page.sheet !== query.sheet ||
+        page.sheets.length <= page.sheet ||
+        page.scanned < page.total ||
+        page.rows.length !== Math.min(query.limit, Math.max(0, page.total - query.offset)) ||
+        new Set(page.rows.map((r) => r.number)).size !== page.rows.length ||
+        page.rows.some((row) => row.values.length !== width)
+      )
+        throw new LibraryContractError()
+      return page
+    },
+  })
 }
 
 // —— 改 ——

@@ -56,6 +56,14 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                     <summary className="cursor-pointer">
                       {t('receipt', { id: r.receipt_id })}
                     </summary>
+                    {r.reading && (
+                      <p>
+                        {t('scope', {
+                          count: r.reading.scanned,
+                          positions: r.reading.returned.join(', ') || '—',
+                        })}
+                      </p>
+                    )}
                     <p>SHA-256 {r.sha256}</p>
                     {r.reference && <p>{t('reference', { id: r.reference })}</p>}
                     {r.grant_id && r.revision && (

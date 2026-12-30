@@ -5,6 +5,7 @@ import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { OriginalReader } from './original-reader'
 import { DisplayChange } from './display-change'
 import { ReadReceipts } from './read-receipts'
 
@@ -58,6 +59,7 @@ export function MaterialDetail({
 }) {
   const t = useTranslations('library.detail')
   const tc = useTranslations('library.categories')
+  const holding = libraryLocation(useSearchParams())?.holding ?? null
   const id = entry.material.material_id
   const actions = useLibraryActions(csrfToken)
   return (
@@ -76,6 +78,7 @@ export function MaterialDetail({
           {t('close')}
         </Button>
       </header>
+      <OriginalReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken} />
       {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
       <DescriptionSection
         key={`${id}:${JSON.stringify(entry.material.description)}`}
@@ -224,7 +227,15 @@ function VersionsSection({
               </span>
               <span>{formatBytes(v.size_bytes)}</span>
               <span className="font-mono text-xs">{v.sha256.slice(0, 8)}</span>
-              <a className="text-primary underline" href={downloadHref(id, v.version_no)} download>
+              <a
+                className="text-primary underline"
+                href={downloadHref(
+                  id,
+                  v.version_no,
+                  location?.version === v.version_no ? location.holding : null,
+                )}
+                download
+              >
                 {t('download')}
               </a>
               <button

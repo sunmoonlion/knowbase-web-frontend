@@ -233,7 +233,12 @@
       "request_failed": "Could not reach the server; please retry.",
       "preview_changed": "Materials or dependencies changed. Review the impact again before withdrawing.",
       "decision_conflict": "A decision or operation already exists. Check the original operation.",
-      "platform_consent_not_found": "Consent unavailable. Check the original process."
+      "platform_consent_not_found": "Consent unavailable. Check the original process.",
+      "reader_too_large": "Preview limit exceeded. Download this version or check available readings.",
+      "unknown_sheet": "Worksheet not found.",
+      "unknown_column": "Column not found.",
+      "reading_unavailable": "Inline reading is unavailable for this version.",
+      "format_unreadable": "Unable to parse this original safely."
     },
     "categories": {
       "uploaded": "Uploaded",
@@ -354,7 +359,8 @@
       "method": "Last method in path {id}",
       "call": "Read operation {id}",
       "older": "Show earlier reads",
-      "reload": "Try again"
+      "reload": "Try again",
+      "scope": "Searched {count} rows. Returned source rows {positions}."
     },
     "history": {
       "title": "Change log",
@@ -662,6 +668,35 @@
       "unavailable": "This version is unavailable",
       "applied": "Filed",
       "willChange": "Membership will change"
+    },
+    "reader": {
+      "open": "Read this version",
+      "close": "Close reader",
+      "checking": "Checking access to this version…",
+      "reload": "Check this version again",
+      "sheet": "Worksheet",
+      "field": "Search in",
+      "all": "All content",
+      "find": "Text or period",
+      "submit": "Find in this version",
+      "reset": "Clear search",
+      "column": "Column {n} · {name}",
+      "sort": "Sort by",
+      "number": "Source row",
+      "desc": "Descending",
+      "asc": "Ascending",
+      "show": "View",
+      "table": "Table",
+      "plot": "Chart · {label}",
+      "range": "v{version} · Searched {scanned} rows. Showing {start}–{end} of {count} matches.",
+      "prev": "Previous",
+      "next": "Next",
+      "uncomputed": "Formula or unreadable value",
+      "empty": "Blank",
+      "source": "Original v{version} · {sheet} · Row {row} · {column}",
+      "raw": "Source value “{value}”. No conversion.",
+      "units": "{label} · Numeric values on this page only. Units as stated in the original column, otherwise unknown.",
+      "skip": "Not plotted"
     }
   },
   "supply": {

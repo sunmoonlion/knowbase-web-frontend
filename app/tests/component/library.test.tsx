@@ -754,6 +754,66 @@ describe('LibraryWorkspace', () => {
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
     expect(screen.getByRole('searchbox')).toHaveValue('')
   })
+  it.each(['revoked', 'wrong-version'])(
+    '按成交阅读本版，图表逐项回查，换页 %s 时清空原值和出处',
+    async (mode) => {
+      const item = entry('m-only', 'purchased', '报价.csv')
+      const t = messages.library.reader
+      item.version.media_type = 'text/csv'
+      const pin = crypto.randomUUID()
+      search = new URLSearchParams('material=m-only&version_no=1&holding_id=' + pin)
+      const submitted: unknown[] = []
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.endsWith('/materials/m-only?version_no=1&holding_id=' + pin)) return json(item)
+          if (url.endsWith('/versions')) return json([item.version])
+          if (url.endsWith('/versions/1/reader?holding_id=' + pin)) {
+            const req = JSON.parse(String(init?.body))
+            submitted.push(req)
+            if (req.offset && mode === 'revoked') return json({ code: 'not_found' }, 404)
+            const rows = Array.from({ length: req.offset ? 1 : 20 }, (_, i) => ({
+              number: i + 2 + req.offset,
+              values: ['样本' + i, [null, '', '0', '-273.100'][i] ?? (i === 0 ? null : '5')],
+            }))
+            return json({
+              version_no: req.offset ? 2 : 1,
+              sha256: item.version.sha256,
+              columns: ['主体', '价格（元）'],
+              sheet: 0,
+              sheets: [''],
+              scanned: 21,
+              total: 21,
+              kind: 'table',
+              rows,
+            })
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const doc = within(await screen.findByRole('article', { name: item.material.name }))
+      expect(await doc.findByRole('link', { name: '下载' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('/versions/1/content?holding_id=' + pin),
+      )
+      expect(submitted).toHaveLength(0)
+      fireEvent.click(doc.getByRole('button', { name: t.open }))
+      fireEvent.change(await doc.findByRole('combobox', { name: t.show }), {
+        target: { value: '1' },
+      })
+      expect(doc.getAllByText(t.skip)).toHaveLength(2)
+      expect(doc.getByRole('button', { name: '0' })).toBeVisible()
+      fireEvent.click(doc.getByRole('button', { name: '-273.100' }))
+      expect(doc.getByText(/原值「-273.100」/)).toBeVisible()
+      fireEvent.click(doc.getByRole('button', { name: t.next }))
+      expect(await doc.findByRole('button', { name: t.reload })).toBeVisible()
+      expect(doc.queryByText(/-273.100/)).toBeNull()
+      expect(submitted).toEqual(
+        [0, 20].map((offset) => expect.objectContaining({ sha256: item.version.sha256, offset })),
+      )
+    },
+  )
   it('两笔交易都只给第 2 版，列表和详情都只算一个获准版本', async () => {
     const item = entry('m-only', 'purchased', '同版成交.csv')
     item.material.current_version = item.holding.version_no = item.version.version_no = 2

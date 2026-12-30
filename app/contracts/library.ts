@@ -134,7 +134,42 @@ export const historyEntrySchema = z.object({
   after: z.record(z.string(), z.unknown()),
 })
 
+const rowIndex = z.number().int().positive()
+const position = z.number().int().nonnegative()
+const source = z.object({
+  kind: z.enum(['lines', 'table']),
+  sheet: position,
+  scanned: position,
+})
+export const originalPageSchema = source.extend({
+  version_no: rowIndex,
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  sheets: z.array(z.string()).min(1).max(50),
+  columns: z.array(z.string()).max(200),
+  rows: z
+    .array(z.object({ number: rowIndex, values: z.array(z.string().nullable()).max(200) }))
+    .max(50),
+  total: position,
+})
+export type OriginalPage = z.infer<typeof originalPageSchema>
+export type ReadWindow = {
+  sheet: number
+  term: string
+  field: number | null
+  sort: number | null
+  descending: boolean
+  offset: number
+  limit: number
+}
+
 const readReceipt = z.object({
+  reading: source
+    .extend({
+      returned: z.array(rowIndex).max(50),
+      field: position.nullable(),
+      filtered: z.boolean(),
+    })
+    .nullish(),
   receipt_id: z.uuid(),
   material_id: z.uuid(),
   at: isoDateTime,
