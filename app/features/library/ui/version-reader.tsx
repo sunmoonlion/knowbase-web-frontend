@@ -4,7 +4,16 @@ import { useTranslations } from 'next-intl'
 import { useContext, useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { Entry, ReadingMark, ReadingPage, ReadingPin, ReadWindow } from '@/contracts/library'
+import { TableReader } from './table-reader'
+import { numeric, ValueBar } from './value-bar'
+import type {
+  Entry,
+  TablePin,
+  ReadingMark,
+  ReadingPage,
+  ReadingPin,
+  ReadWindow,
+} from '@/contracts/library'
 import { useMarks, useReadingPage, useRenditions } from '../api/library'
 import { Controls, MarkEditor, MarkList, sameReading, useNote } from './reading-marks'
 import { ErrorNote } from './error-note'
@@ -52,10 +61,10 @@ function ChooseReading(props: Props) {
     type.startsWith('text/') ||
     type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const [choice, setChoice] = useState(raw ? 'raw' : '')
-  const variants = new Map<string, ReadingPin>()
+  const variants = new Map<string, ReadingPin | TablePin>()
   if (all.isSuccess)
     for (const { status, kind, sha256, rendition_no } of all.data) {
-      if (status === 'ready' && sha256 && (kind === 'pages' || kind === 'text'))
+      if (status === 'ready' && sha256 && (kind === 'pages' || kind === 'text' || kind === 'table'))
         variants.set([kind, rendition_no, sha256].join('-'), { kind, sha256, rendition_no })
     }
   const list = useMarks(entry.material.material_id, entry.version.version_no)
@@ -63,7 +72,9 @@ function ChooseReading(props: Props) {
   const [focus, setFocus] = useState<ReadingMark>()
   const [jump, setJump] = useState(0)
   const pin = variants.get(choice)
-  const stale = focus && (focus.sha256 !== entry.version.sha256 || !sameReading(focus, pin))
+  const stale =
+    focus &&
+    (focus.sha256 !== entry.version.sha256 || pin?.kind === 'table' || !sameReading(focus, pin))
   function locate(mark: ReadingMark) {
     const r = mark.rendition
     setFocus(mark)
@@ -112,6 +123,8 @@ function ChooseReading(props: Props) {
       )}
       {stale ? (
         <p role="alert">{m('stale')}</p>
+      ) : pin?.kind === 'table' ? (
+        <TableReader key={choice} entry={entry} pin={pin} csrfToken={props.csrfToken} />
       ) : (raw && choice === 'raw') || pin ? (
         <Reader
           key={choice + jump}
@@ -391,13 +404,6 @@ function markedText(value: string, number: number, ranges: ReadingMark[]) {
   return [...parts, text.slice(pos).join('')]
 }
 
-function numeric(raw: string | null) {
-  const value = raw?.trim()
-  if (!value || !/^[-+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)$/.test(value)) return null
-  const n = Number(value)
-  return Number.isFinite(n) && (n !== 0 || !/[1-9]/.test(value)) ? n : null
-}
-
 function Grid({
   page,
   labels,
@@ -481,24 +487,13 @@ function Grid({
           <figcaption className="break-all">{t('units', { label: labels[chart] })}</figcaption>
           {page.rows.map((row, i) => {
             const n = bars[i]
-            const width = (n !== null && max ? Math.abs(n) / max : 0) * 50
             return (
               <div
                 key={row.number}
                 className="grid grid-cols-[3rem_1fr_30%] items-center gap-1 border-t break-all"
               >
                 <span>{row.number}</span>
-                {n === null ? (
-                  <span>{t('skip')}</span>
-                ) : (
-                  <div aria-hidden className="bg-muted relative h-5 rounded">
-                    <span className="absolute left-1/2 h-full border-l border-current" />
-                    <span
-                      className="bg-primary absolute h-full"
-                      style={{ left: (n < 0 ? 50 - width : 50) + '%', width: width + '%' }}
-                    />
-                  </div>
-                )}
+                {n === null ? <span>{t('skip')}</span> : <ValueBar n={n} max={max} />}
                 {cell(row, chart)}
               </div>
             )

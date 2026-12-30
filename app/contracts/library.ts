@@ -151,6 +151,73 @@ const readingPin = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 })
 export type ReadingPin = z.infer<typeof readingPin>
+const tablePin = readingPin.extend({ kind: z.literal('table') })
+export type TablePin = z.infer<typeof tablePin>
+export type TableWindow = {
+  layer: 'raw' | 'standard'
+  field: string
+  period_from: string | null
+  period_to: string | null
+  order: 'number' | 'field' | 'period' | 'value'
+  descending: boolean
+  source_of: string | null
+  cursor: string | null
+}
+const factRow = z.object({
+  id: z.uuid(),
+  number: rowIndex,
+  label: z.string(),
+  code: z.string().nullable(),
+  value: z
+    .string()
+    .regex(/^-?[0-9]+(?:[.][0-9]+)?$/)
+    .nullable(),
+  unit: z.string().nullable(),
+  currency: z.string(),
+  period_end: isoDate.nullable(),
+  duration: z.string().nullable(),
+  consolidation: z.string().nullable(),
+  page: z.number().int().nullable(),
+  row_no: z.number().int().nullable(),
+  statement_label: z.string().nullable(),
+  sheet: z.string().nullable(),
+  cell: z.string().nullable(),
+  rule: z.string().nullable(),
+  chart_version: position.nullable(),
+})
+export const tablePageSchema = z
+  .object({
+    read_id: z.uuid(),
+    holding_id: z.uuid(),
+    version_no: rowIndex,
+    sha256: z.string(),
+    rendition_no: rowIndex,
+    table_sha256: z.string(),
+    processor_version: z.string(),
+    quality_passed: z.boolean().nullable(),
+    layer: z.enum(['raw', 'standard']),
+    source_of: z.uuid().nullable(),
+    rows: z.array(factRow).max(50),
+    offset: position,
+    scanned: position,
+    total: position,
+    next_cursor: z.string().min(1).nullable(),
+  })
+  .refine(
+    (p) =>
+      p.scanned >= p.total &&
+      p.offset + p.rows.length <= p.total &&
+      !!p.next_cursor === p.offset + p.rows.length < p.total &&
+      new Set(p.rows.map((row) => row.id)).size === p.rows.length &&
+      new Set(p.rows.map((row) => row.number)).size === p.rows.length &&
+      p.rows.every(
+        (row) =>
+          row.number <= p.scanned &&
+          (p.layer === 'raw' ? row.code === null : !!row.code && !!row.rule),
+      ),
+  )
+export type TableRow = z.infer<typeof factRow>
+
 const source = z.object({
   rendition: readingPin.nullish(),
   kind: z.enum(['lines', 'table', 'pages']),
@@ -243,6 +310,15 @@ const readReceipt = z.object({
       field: position.nullable(),
       filtered: z.boolean(),
     })
+    .or(
+      z.object({
+        kind: z.literal('facts'),
+        layer: z.enum(['raw', 'standard']),
+        rendition: tablePin,
+        scanned: position,
+        returned: z.array(rowIndex).max(50),
+      }),
+    )
     .nullish(),
   receipt_id: z.uuid(),
   material_id: z.uuid(),

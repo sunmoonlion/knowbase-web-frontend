@@ -9,6 +9,9 @@ import {
   accountSchema,
   conversionSchema,
   readingPageSchema,
+  tablePageSchema,
+  type TablePin,
+  type TableWindow,
   readingReceiptSchema,
   type OfferInput,
   type ReadWindow,
@@ -553,7 +556,7 @@ export function useSubscriptions() {
 function pinnedFile(
   id: string,
   versionNo: number,
-  action: 'content' | 'reader' | 'renditions' | 'marks',
+  action: 'content' | 'reader' | 'renditions' | 'marks' | 'facts',
   holding?: string | null,
 ) {
   return (
@@ -568,6 +571,53 @@ function pinnedFile(
 
 export function downloadHref(id: string, versionNo: number, holding?: string | null) {
   return pinnedFile(id, versionNo, 'content', holding)
+}
+
+export function usePersonalTable(
+  entry: Entry,
+  pin: TablePin,
+  query: TableWindow,
+  csrfToken: string,
+  pageIndex: number,
+) {
+  const id = entry.material.material_id
+  const { version_no, sha256 } = entry.version
+  const holding = entry.holding_id
+  const limit = 20
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...keys.entry(id), 'facts', version_no, sha256, holding, pin, query, pageIndex],
+    queryFn: async ({ signal }) => {
+      const page = parse(
+        tablePageSchema,
+        await requestJson<unknown>(pinnedFile(id, version_no, 'facts', holding), {
+          method: 'POST',
+          csrfToken,
+          signal,
+          body: {
+            sha256,
+            rendition_no: pin.rendition_no,
+            table_sha256: pin.sha256,
+            ...query,
+            limit,
+          },
+        }),
+      )
+      if (
+        page.holding_id !== holding ||
+        page.sha256 !== sha256 ||
+        page.version_no !== version_no ||
+        page.rendition_no !== pin.rendition_no ||
+        page.table_sha256 !== pin.sha256 ||
+        page.layer !== query.layer ||
+        page.source_of !== query.source_of ||
+        page.offset !== pageIndex * limit ||
+        page.rows.length !== Math.min(limit, page.total - page.offset)
+      )
+        throw new LibraryContractError()
+      return page
+    },
+  })
 }
 
 export function useReadingPage(

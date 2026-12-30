@@ -1033,6 +1033,112 @@ describe('LibraryWorkspace', () => {
       expect(writes[0]).toMatchObject({ action: 'bookmark', read_id, number: 1 })
     },
   )
+  it('从所选表格修订追到原样行，返回后保持定位，错误凭据不能展示结果', async () => {
+    const item = entry('m-only', 'purchased', '汇总.pdf')
+    const t = messages.library.reader
+    const f = messages.library.facts
+    const pin = item.holding_id
+    const meta = {
+      kind: 'table',
+      processor: 'knowfeed',
+      processor_version: '3',
+      status: 'ready',
+      detail: {},
+      created_at: item.version.created_at,
+      ready_at: item.version.created_at,
+    }
+    const standard = {
+      id: crypto.randomUUID(),
+      number: 1,
+      label: '营业收入',
+      code: 'IS.REVENUE',
+      value: '50000.0000',
+      unit: '元',
+      currency: 'CNY',
+      period_end: '2025-12-31',
+      duration: 'year',
+      consolidation: 'parent',
+      page: null,
+      row_no: null,
+      sheet: null,
+      cell: null,
+      statement_label: null,
+      rule: 'sum',
+      chart_version: 2,
+    }
+    const raw = {
+      ...standard,
+      id: crypto.randomUUID(),
+      label: '原表收入',
+      code: null,
+      rule: null,
+      chart_version: null,
+      value: '5',
+      unit: '万元',
+      row_no: 52,
+    }
+    search = new URLSearchParams('material=m-only&version_no=1&holding_id=' + pin)
+    const requests: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/m-only?version_no=1&holding_id=' + pin)) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+        if (url.endsWith('/renditions?holding_id=' + pin))
+          return json(
+            [1, 2].map((n) => ({ ...meta, rendition_no: n, sha256: String(n).repeat(64) })),
+          )
+        if (url.endsWith('/facts?holding_id=' + pin)) {
+          const q = JSON.parse(String(init?.body))
+          requests.push(q)
+          return json({
+            read_id: crypto.randomUUID(),
+            holding_id: q.rendition_no === 1 ? pin : crypto.randomUUID(),
+            version_no: 1,
+            sha256: item.version.sha256,
+            rendition_no: q.rendition_no,
+            table_sha256: q.table_sha256,
+            processor_version: '3',
+            quality_passed: null,
+            layer: q.layer,
+            source_of: q.source_of,
+            scanned: 1,
+            total: 1,
+            offset: 0,
+            next_cursor: null,
+            rows: [q.layer === 'raw' ? raw : standard],
+          })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('button', { name: t.open }))
+    const picker = await screen.findByRole('combobox', { name: t.method })
+    const pick = (n: number) =>
+      fireEvent.change(picker, { target: { value: 'table-' + n + '-' + String(n).repeat(64) } })
+    pick(1)
+    const click = async (name: string) =>
+      fireEvent.click(await screen.findByRole('button', { name }))
+    await click('50000')
+    expect(screen.getByRole('region', { name: f.position })).toHaveFocus()
+    await click(f.locate)
+    expect(screen.getByRole('button', { name: '50000' })).toHaveFocus()
+    await click('50000')
+    await click(f.lookup)
+    expect(await screen.findByText('原表收入')).toBeVisible()
+    expect(screen.getByText(/第 52 行/)).toBeVisible()
+    expect(requests.at(-1)).toMatchObject({
+      layer: 'raw',
+      source_of: standard.id,
+      table_sha256: '1'.repeat(64),
+    })
+    await click(f.back)
+    expect(await screen.findByRole('button', { name: '50000' })).toHaveFocus()
+    pick(2)
+    expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
+    expect(screen.queryByText('50000')).toBeNull()
+  })
   it('选择指定加工修订，保留不连续的原页码，错版不能沿用预览', async () => {
     const item = entry('doc', 'uploaded', '采集原件.pdf')
     const t = messages.library.reader

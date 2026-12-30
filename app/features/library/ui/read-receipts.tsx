@@ -64,6 +64,7 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                             ' v' +
                             r.reading.rendition.rendition_no +
                             ' · '}
+                        {r.reading.kind === 'facts' && t(r.reading.layer) + ' · '}
                         {t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
                           count: r.reading.scanned,
                           positions: r.reading.returned.join(', ') || '—',
