@@ -35,6 +35,11 @@ export function ShelfResults({
   const form = useTranslations('library.form')
   const reading = useTranslations('library.readings')
   const pickedIds = new Set(selectedIds)
+  function select(input: HTMLInputElement, ids: string[]): void {
+    setChecked(ids)
+    // 首次勾选和清空时，上方的操作区与底栏一起改变列表位置。
+    requestAnimationFrame(() => input.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
+  }
   return (
     <table className={cards ? 'block w-full text-sm' : 'w-full text-sm'}>
       <thead
@@ -48,9 +53,12 @@ export function ShelfResults({
           <th className="w-6 p-2">
             <input
               type="checkbox"
+              className="scroll-mt-44 scroll-mb-32 lg:scroll-mt-24 lg:scroll-mb-16"
               aria-label={t('checkAll')}
               checked={shown.every((row) => pickedIds.has(rowKey(row)))}
-              onChange={(event) => setChecked(event.target.checked ? shown.map(rowKey) : [])}
+              onChange={(event) =>
+                select(event.currentTarget, event.target.checked ? shown.map(rowKey) : [])
+              }
             />
           </th>
           <th className="p-2">{t('name')}</th>
@@ -98,10 +106,12 @@ export function ShelfResults({
               <td className="p-2">
                 <input
                   type="checkbox"
+                  className="scroll-mt-44 scroll-mb-32 lg:scroll-mt-24 lg:scroll-mb-16"
                   aria-label={entry.material.name}
                   checked={pickedIds.has(rowKey(entry))}
                   onChange={(event) =>
-                    setChecked(
+                    select(
+                      event.currentTarget,
                       event.target.checked
                         ? [...selectedIds, rowKey(entry)]
                         : selectedIds.filter((x) => x !== rowKey(entry)),

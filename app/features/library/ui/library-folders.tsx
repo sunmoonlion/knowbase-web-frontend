@@ -13,7 +13,14 @@ import { remember, type KnowledgeView } from '../model/library'
 
 type Row = { material_id: string; version_no: number; name: string }
 type Action = Organize['action']
-type Draft = { action: Action; folder?: string; destination: string; name: string; rows: Row[] }
+type Draft = {
+  action: Action
+  folder?: string
+  destination: string
+  name: string
+  rows: Row[]
+  selection: string
+}
 export type FolderDrag = { rows: Row[] } | { folder: string }
 type Props = {
   mode: KnowledgeView
@@ -21,6 +28,7 @@ type Props = {
   csrfToken: string
   active: string | null
   targets: Row[]
+  actionsRef: RefObject<HTMLDivElement | null>
   dragged: RefObject<FolderDrag | null>
   onSelect: (folder: string | null) => void
   onResult: (items: FolderReceipt['results']) => void
@@ -42,6 +50,7 @@ export function LibraryFolders({
   csrfToken,
   active,
   targets,
+  actionsRef,
   onSelect,
   onResult,
   dragged,
@@ -76,6 +85,12 @@ export function LibraryFolders({
   )
   const impact = preview.data
   const receipt = lookup.isSuccess ? lookup.data : completed
+  const focusTarget = { ref: actionsRef, tabIndex: -1 }
+  const selection = targets.map((row) => row.material_id + ':' + row.version_no).join(',')
+  // 勾选变化只撤掉未提交的资料整理，保留目录编辑和在途回执。
+  if (draft?.rows.length && draft.selection !== selection && !save.isPending && !pending) {
+    setDraft(null)
+  }
 
   function change(value: Draft | null) {
     preview.reset()
@@ -89,6 +104,7 @@ export function LibraryFolders({
     const rows = drag && 'rows' in drag ? drag.rows : targets
     change({
       action,
+      selection,
       folder: action === 'create' || action === 'add' ? undefined : source?.id,
       destination:
         destination ??
@@ -236,7 +252,7 @@ export function LibraryFolders({
         <p role="status">{t('changed')}</p>
       )}
       {!draft && !pending && (
-        <div className="flex flex-wrap gap-2">
+        <div {...focusTarget} className="flex flex-wrap gap-2">
           {(['create', 'rename', 'move', 'delete', 'add', 'transfer', 'remove'] as const).map(
             (action) => {
               if (action !== 'create' && action !== 'add' && !selected) return null
@@ -257,7 +273,7 @@ export function LibraryFolders({
         </div>
       )}
       {pending && !lookup.isSuccess && (
-        <div role="status">
+        <div {...focusTarget} role="status">
           {t('unknown', { id: pending })}{' '}
           <Button
             variant="outline"
@@ -269,7 +285,11 @@ export function LibraryFolders({
         </div>
       )}
       {receipt && (
-        <div role="status" className="rounded-lg border p-3">
+        <div
+          {...(pending && lookup.isSuccess ? focusTarget : {})}
+          role="status"
+          className="rounded-lg border p-3"
+        >
           <p>{t('done', { id: receipt.operation_id })}</p>
           {receipt.results.map((row) => (
             <p key={row.material_id}>
@@ -292,7 +312,7 @@ export function LibraryFolders({
         </div>
       )}
       {draft && !pending && (
-        <div className="bg-muted space-y-2 rounded-lg p-3">
+        <div {...focusTarget} className="bg-muted space-y-2 rounded-lg p-3">
           <h3 className="font-semibold">
             {t(draft.action)}
             {draft.folder ? ' · ' + pathOf(items, draft.folder) : ''}

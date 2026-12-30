@@ -186,6 +186,11 @@ function VersionChoices({ id, category }: { id: string; category: string | null 
   )
 }
 
+function showActions(target: HTMLElement | null): void {
+  target?.focus({ preventScroll: true })
+  target?.scrollIntoView?.({ block: 'center' })
+}
+
 function subscribeScreen(callback: () => void) {
   const screen = window.matchMedia?.('(max-width: 639px)')
   screen?.addEventListener('change', callback)
@@ -257,6 +262,8 @@ function KnowledgeShelf({
     initial?.page,
   )
   const shown = entries.data?.items ?? []
+  const folders = useRef<HTMLDivElement>(null)
+  const batch = useRef<HTMLElement>(null)
   const pickedIds = new Set(selectedIds)
   const selectedRows = shown.filter((e) => pickedIds.has(rowKey(e)))
   const checked = [...new Set(selectedRows.map((e) => e.material.material_id))]
@@ -381,6 +388,7 @@ function KnowledgeShelf({
       ) : null}
 
       <LibraryFolders
+        actionsRef={folders}
         mode={mode}
         switchMode={(next) => {
           dragged.current = null
@@ -450,8 +458,12 @@ function KnowledgeShelf({
         </Link>
       </div>
       {checked.length ? (
-        <section className="bg-muted flex flex-wrap items-center gap-2 rounded-lg p-2 text-sm">
-          <span>{t('checked', { count: selectedRows.length })}</span>
+        <section
+          ref={batch}
+          tabIndex={-1}
+          aria-label={t('batch')}
+          className="bg-muted flex flex-wrap items-center gap-2 rounded-lg p-2 text-sm"
+        >
           <DisplayChange
             rows={targets}
             key={selectedRows.map(rowKey).join(',')}
@@ -552,7 +564,10 @@ function KnowledgeShelf({
               vocabulary={vocabulary.data}
               dragged={byType ? null : dragged}
               selectedIds={selectedIds}
-              setChecked={setChecked}
+              setChecked={(ids) => {
+                setReviewIds([])
+                setChecked(ids)
+              }}
               onOpen={(entry, trigger) => {
                 anchor.current = { trigger, top: window.scrollY }
                 go(category, entry.material.material_id, entry.version.version_no, entry.holding_id)
@@ -584,6 +599,44 @@ function KnowledgeShelf({
           </p>
         ) : null}
       </div>
+      {checked.length > 0 && !selected && (
+        <div
+          role="group"
+          aria-label={t('selection')}
+          className="bg-background sticky bottom-0 z-10 flex flex-wrap items-center gap-1 border-t py-1 pb-[max(.25rem,env(safe-area-inset-bottom))] text-sm"
+        >
+          <span role="status" className="mr-auto">
+            {t('checked', { count: selectedRows.length })}
+          </span>
+          {!byType && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => showActions(folders.current)}
+            >
+              {t('organize')}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            onClick={() => showActions(batch.current)}
+          >
+            {t('batch')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            disabled={deleting}
+            onClick={resetSelection}
+          >
+            {t('deselect')}
+          </Button>
+        </div>
+      )}
     </DisplaySession>
   )
 }
