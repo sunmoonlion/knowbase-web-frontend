@@ -34,6 +34,7 @@ export const versionSchema = z.object({
 })
 
 export const entrySchema = z.object({
+  visible_version_count: z.number().int().positive(),
   category: z.string(),
   material: z.object({
     material_id: z.string(),

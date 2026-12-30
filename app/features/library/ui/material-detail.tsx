@@ -67,7 +67,7 @@ export function MaterialDetail({
             v{entry.version.version_no} ·{' '}
             {tc.has(entry.category) ? tc(entry.category) : entry.category}
             {' · '}
-            {t('versions', { count: entry.material.current_version })}
+            {t('versions', { count: entry.visible_version_count })}
           </p>
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>

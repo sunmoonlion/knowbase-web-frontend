@@ -58,6 +58,7 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
       deleted: false,
       ...patch,
     },
+    visible_version_count: 1,
     holding: { basis: 'upload', license: 'self', version_no: null },
     version: {
       version_no: 1,

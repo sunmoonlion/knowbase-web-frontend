@@ -415,7 +415,7 @@ function KnowledgeShelf({ csrfToken }: { csrfToken: string }) {
                         <span className="text-muted-foreground block text-xs">
                           {t(`origin.${entry.material.content_origin}`)}
                           {' · '}
-                          {t('versionCount', { count: entry.material.current_version })}
+                          {t('versionCount', { count: entry.visible_version_count })}
                         </span>
                       </td>
                       <td className="p-2 text-xs">

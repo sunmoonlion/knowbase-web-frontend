@@ -92,6 +92,7 @@ function entry(id: string, category: string, name: string) {
       deleted: false,
       provenance: null,
     },
+    visible_version_count: 1,
     holding: {
       basis: category === 'purchased' ? 'purchase' : 'upload',
       license: 'self',
@@ -514,6 +515,25 @@ describe('授权清单', () => {
 })
 
 describe('LibraryWorkspace', () => {
+  it('两笔交易都只给第 2 版，列表和详情都只算一个获准版本', async () => {
+    const item = entry('m-only', 'purchased', '同版成交.csv')
+    item.material.current_version = item.holding.version_no = item.version.version_no = 2
+    search = new URLSearchParams('material=m-only&version_no=2')
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/library/materials')) return json([item, item])
+        if (url.endsWith('/materials/m-only?version_no=2')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const detail = await screen.findByRole('article', { name: item.material.name })
+    expect(within(detail).getByText(/1 个内容版本/)).toBeVisible()
+    expect(screen.getByText(/· 1 版/)).toBeVisible()
+    expect(screen.getAllByRole('button', { name: item.material.name })).toHaveLength(1)
+  })
+
   it.each(['exact', 'wrong kind', 'wrong id', 'conflict', 'lost'])(
     '方法原版回程 %s',
     async (mode) => {
