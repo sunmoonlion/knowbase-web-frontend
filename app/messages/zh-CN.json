@@ -815,6 +815,15 @@
       "stale": "原位置待核，请重新选择读法。"
     },
     "reader": {
+      "contents": "本版目录",
+      "info": "资料信息",
+      "window": "当前阅读范围",
+      "pageNumber": "第 {n} 页",
+      "rowNumber": "第 {n} 行",
+      "lineNumber": "第 {n} 行",
+      "original": "原页码或行号",
+      "locate": "定位",
+      "resetAtSource": "跳到当前范围外会清除查找和排序，按本版原位置核对。",
       "open": "阅读本版原文",
       "close": "收起原文",
       "checking": "正在核对本版权限和原件…",

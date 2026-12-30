@@ -1204,6 +1204,23 @@ describe('LibraryWorkspace', () => {
     fireEvent.change(picker, { target: { value: 'pages-2-' + selection.sha256 } })
     expect((await screen.findByText('一斤')).closest('li')).toHaveTextContent('第 8 页 · 一斤')
     expect(visited).toEqual([selection])
+    const nav = await screen.findByRole('button', { name: '本版目录' })
+    const info = screen.getByRole('button', { name: '资料信息' })
+    fireEvent.click(nav)
+    const list = within(screen.getByRole('navigation', { name: '本版目录' }))
+    expect(list.getByRole('button', { name: '第 8 页' })).toBeVisible()
+    expect(list.queryByRole('button', { name: '第 7 页' })).toBeNull()
+    fireEvent.click(list.getByRole('button', { name: '第 8 页' }))
+    expect(
+      screen.getByText('一斤', { selector: '[data-reading-number]' }).closest('li'),
+    ).toHaveAttribute('aria-current', 'true')
+    expect(await screen.findByLabelText('本页行号或页码')).toHaveValue('8')
+    fireEvent.click(info)
+    expect(screen.getByRole('region', { name: '资料信息' })).toBeVisible()
+    fireEvent.click(info)
+    expect(screen.queryByRole('region', { name: '资料信息' })).toBeNull()
+    expect(visited).toEqual([selection])
+
     fireEvent.change(picker, { target: { value: 'pages-1-' + 'a'.repeat(64) } })
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
     expect(screen.queryByText(/一斤/)).toBeNull()

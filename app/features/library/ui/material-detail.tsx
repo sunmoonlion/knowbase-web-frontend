@@ -127,24 +127,25 @@ export function MaterialDetail({
           {t('close')}
         </Button>
       </header>
-      <DeliverySource entry={entry} />
-      <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken} />
-      {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
-      <DescriptionSection
-        key={`${id}:${JSON.stringify(entry.material.description)}`}
-        entry={entry}
-        vocabulary={vocabulary}
-        actions={actions}
-      />
-      <VersionsSection entry={entry} csrfToken={csrfToken} actions={actions} />
-      <DisplaySection entry={entry} actions={actions} />
-      <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
-      {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
-      <ReadReceipts owner={entry.material.mine} id={id} />
-      {entry.material.mine ? <HistorySection id={id} /> : null}
-      {entry.material.mine ? (
-        <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />
-      ) : null}
+      <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
+        <DeliverySource entry={entry} />
+        {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
+        <DescriptionSection
+          key={`${id}:${JSON.stringify(entry.material.description)}`}
+          entry={entry}
+          vocabulary={vocabulary}
+          actions={actions}
+        />
+        <VersionsSection entry={entry} csrfToken={csrfToken} actions={actions} />
+        <DisplaySection entry={entry} actions={actions} />
+        <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
+        {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
+        <ReadReceipts owner={entry.material.mine} id={id} />
+        {entry.material.mine ? <HistorySection id={id} /> : null}
+        {entry.material.mine ? (
+          <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />
+        ) : null}
+      </VersionReader>
     </article>
   )
 }

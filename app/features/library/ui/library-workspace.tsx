@@ -426,8 +426,17 @@ function KnowledgeShelf({
         </section>
       ) : null}
 
-      <div className={current ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
-        <section aria-label={t('title')} className="overflow-x-auto">
+      <div
+        className={
+          current
+            ? 'group/asset grid gap-6 lg:grid-cols-2 lg:has-[[data-reader-open]]:grid-cols-1'
+            : ''
+        }
+      >
+        <section
+          aria-label={t('title')}
+          className="overflow-x-auto group-has-[[data-reader-open]]/asset:hidden"
+        >
           <AssetPages pages={entries} onChange={resetSelection} />
           {entries.data && (
             <p role="status" className="text-muted-foreground pb-2 text-xs">
@@ -484,7 +493,11 @@ function KnowledgeShelf({
           ) : null}
         </section>
         {current && vocabulary.data ? (
-          <aside ref={reader} tabIndex={-1} className="min-w-0 scroll-mt-20 lg:border-l lg:pl-6">
+          <aside
+            ref={reader}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-20 group-has-[[data-reader-open]]/asset:border-0 group-has-[[data-reader-open]]/asset:pl-0 lg:border-l lg:pl-6"
+          >
             <MaterialDetail
               key={rowKey(current)}
               entry={current}

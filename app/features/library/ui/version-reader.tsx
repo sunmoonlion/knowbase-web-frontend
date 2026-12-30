@@ -1,9 +1,10 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { useContext, useState, useRef } from 'react'
+import { useContext, useState, useRef, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ReadingContents } from './reading-contents'
 import { TableReader } from './table-reader'
 import { numeric, ValueBar } from './value-bar'
 import type {
@@ -30,24 +31,59 @@ const start: ReadWindow = {
 }
 const select = 'block h-10 max-w-full rounded-lg border px-2 bg-background text-sm'
 
-export function VersionReader(props: Props) {
+export function VersionReader({ children, ...props }: Props & { children: ReactNode }) {
   const t = useTranslations('library.reader')
   const control = useContext(Controls)!
   const [open, setOpen] = useState(false)
+  const [info, toggle] = useState(false)
+  const reading = open && !control.denied
+  const top = useRef<HTMLDivElement>(null)
   return (
-    <section className="min-w-0 space-y-3">
-      <Button
-        type="button"
-        aria-expanded={open && !control.denied}
-        onClick={() => {
-          setOpen(control.denied || !open)
-          control.clear()
-        }}
-      >
-        {open && !control.denied ? t('close') : t('open')}
-      </Button>
-      {open && !control.denied && <ChooseReading {...props} />}
-    </section>
+    <div data-reader-open={reading || undefined} className="min-w-0 space-y-3">
+      <div ref={top} className="flex scroll-mt-20 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          aria-expanded={reading}
+          onClick={() => {
+            setOpen(!reading)
+            toggle(!!window.matchMedia?.('(min-width: 1280px)').matches)
+            control.clear()
+            requestAnimationFrame(() => top.current?.scrollIntoView?.({ block: 'start' }))
+          }}
+        >
+          {reading ? t('close') : t('open')}
+        </Button>
+        {reading && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={info}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => toggle(!info)}
+          >
+            {t('info')}
+          </Button>
+        )}
+      </div>
+      <div className={reading ? 'flex min-w-0 flex-col-reverse gap-4 xl:flex-row' : ''}>
+        {reading && (
+          <section className="min-w-0 flex-1 space-y-3">
+            <ChooseReading {...props} />
+          </section>
+        )}
+        <section
+          aria-label={t('info')}
+          hidden={reading && !info}
+          className={
+            reading
+              ? 'min-w-0 space-y-4 break-words xl:w-72 xl:shrink-0 xl:border-l xl:pl-4'
+              : 'space-y-4'
+          }
+        >
+          {children}
+        </section>
+      </div>
+    </div>
   )
 }
 
@@ -151,11 +187,13 @@ function Reader({
   marks,
 }: Props & { pin?: ReadingPin; focus?: ReadingMark; marks?: ReadingMark[] }) {
   const t = useTranslations('library.reader')
+  const [located, setLocated] = useState<number>()
   const [query, changeWindow] = useState<ReadWindow>(
     focus ? { ...start, sheet: focus.sheet, seek: focus.number } : start,
   )
   const editor = useNote(focus)
   function setQuery(next: ReadWindow) {
+    setLocated(undefined)
     editor[1](null)
     changeWindow(next)
   }
@@ -195,7 +233,7 @@ function Reader({
   const update = (change: Partial<ReadWindow>) =>
     setQuery({ ...query, seek: undefined, offset: 0, ...change })
   const last = page.offset + page.rows.length
-  const target = query.seek ? focus : undefined
+  const active = located ?? query.seek
   const ranges =
     marks?.filter(
       (row) =>
@@ -204,7 +242,7 @@ function Reader({
         row.sha256 === page.sha256 &&
         sameReading(row, pin),
     ) ?? []
-  return (
+  const body = (
     <div className="min-w-0 space-y-3 rounded-lg border p-3 text-sm break-words">
       <form
         className="flex flex-wrap items-end gap-2"
@@ -326,9 +364,12 @@ function Reader({
               <li
                 key={row.number}
                 value={row.number}
-                aria-current={target?.number === row.number || undefined}
+                tabIndex={-1}
+                data-original={row.number}
+                aria-current={active === row.number || undefined}
                 ref={(el) => {
-                  if (el && target?.number === row.number) el.scrollIntoView?.({ block: 'nearest' })
+                  if (el && query.seek === row.number && !located)
+                    el.scrollIntoView?.({ block: 'nearest' })
                 }}
                 className={
                   page.kind === 'pages'
@@ -353,7 +394,7 @@ function Reader({
             page={page}
             labels={labels}
             chart={chart}
-            seek={query.seek}
+            seek={active}
           />
         )}
       </div>
@@ -362,7 +403,8 @@ function Reader({
           key={JSON.stringify(query)}
           page={page}
           marks={marks}
-          focus={target}
+          number={active ?? page.rows[0]?.number}
+          setNumber={setLocated}
           editor={editor}
           container={container}
         />
@@ -386,6 +428,23 @@ function Reader({
         </Button>
       </div>
     </div>
+  )
+  return (
+    <ReadingContents
+      page={page}
+      go={(n, local) => {
+        if (local) {
+          setLocated(n)
+          return
+        }
+        setTerm('')
+        setField(null)
+        setChart(null)
+        setQuery({ ...start, sheet: query.sheet, seek: n })
+      }}
+    >
+      {body}{' '}
+    </ReadingContents>
   )
 }
 
@@ -464,6 +523,8 @@ function Grid({
             <tbody>
               {page.rows.map((row) => (
                 <tr
+                  tabIndex={-1}
+                  data-original={row.number}
                   aria-current={row.number === seek || undefined}
                   ref={(el) => {
                     if (el && row.number === seek) el.scrollIntoView?.({ block: 'nearest' })

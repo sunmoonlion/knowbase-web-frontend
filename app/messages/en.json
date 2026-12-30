@@ -815,6 +815,15 @@
       "stale": "Position unavailable. Choose a reading again."
     },
     "reader": {
+      "contents": "Contents",
+      "info": "Material details",
+      "window": "Current selection",
+      "pageNumber": "Page {n}",
+      "rowNumber": "Row {n}",
+      "lineNumber": "Line {n}",
+      "original": "Page or line number",
+      "locate": "Go",
+      "resetAtSource": "Jumping outside this view clears search and sorting and checks the original position.",
       "open": "Read this version",
       "close": "Close reader",
       "checking": "Checking access to this version…",

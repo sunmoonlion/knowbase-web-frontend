@@ -211,14 +211,16 @@ export function useNote(focus?: ReadingMark) {
 export function MarkEditor({
   page,
   marks,
-  focus,
+  number,
+  setNumber,
   container,
   editor,
 }: {
   editor: ReturnType<typeof useNote>
   page: ReadingPage
   marks: ReadingMark[]
-  focus?: ReadingMark
+  number: number
+  setNumber: (n: number) => void
   container: React.RefObject<HTMLElement | null>
 }) {
   const t = useTranslations('library.marks')
@@ -229,7 +231,6 @@ export function MarkEditor({
       sameReading(m, page.rendition ?? undefined) &&
       m.sheet === page.sheet,
   )
-  const [number, setNumber] = useState(focus?.number ?? page.rows[0]?.number)
   const [draft, setDraft] = editor
   const [invalid, setInvalid] = useState(false)
   const previous = draft?.original
