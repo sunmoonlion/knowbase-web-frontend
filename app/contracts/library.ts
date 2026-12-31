@@ -245,6 +245,24 @@ const factRow = z.object({
   cell: z.string().nullable(),
   rule: z.string().nullable(),
   chart_version: position.nullable(),
+  unit_verified: z.boolean(),
+  unit_source: z
+    .enum(['row', 'statement_page', 'above_title', 'declared_elsewhere', 'missing', 'conflict'])
+    .nullable(),
+  mapping_issue: z
+    .enum([
+      'currency',
+      'period',
+      'scope',
+      'source',
+      'unit',
+      'position',
+      'ambiguous',
+      'unmapped',
+      'range',
+    ])
+    .nullable(),
+  label_parts: z.array(z.tuple([rowIndex, rowIndex, z.string()])).max(3),
 })
 export const tablePageSchema = z
   .object({

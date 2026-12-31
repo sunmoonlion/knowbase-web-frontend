@@ -1033,6 +1033,28 @@
       "back": "返回所选数值",
       "unknown": "单位未注明",
       "missing": "未提供",
+      "unverifiedCurrency": "币种待核",
+      "unitEvidence": {
+        "row": "本行注明单位",
+        "statement_page": "单位来自本表表头",
+        "above_title": "单位只出现在标题上方",
+        "declared_elsewhere": "单位只在其他位置出现",
+        "missing": "原表未注明单位",
+        "conflict": "表头标注相互冲突",
+        "unknown": "此修订未留单位出处"
+      },
+      "issue": {
+        "currency": "币种不明或不在适用范围内。",
+        "period": "时点或期间与本表不符。",
+        "scope": "合并范围不明或不适用。",
+        "source": "原件未列数值。",
+        "unit": "单位缺少依据或与目标字段不符，已保留原值。",
+        "position": "缺少原件页行或单元格位置。",
+        "ambiguous": "同一期间和口径有多行，待核对。",
+        "unmapped": "本行暂无适用的标准字段。",
+        "range": "换算值超出可保存范围。"
+      },
+      "numberOnly": "本行仅含数值",
       "unknownPlace": "未提供原件位置",
       "page": "第 {n} 页",
       "line": "第 {n} 行",

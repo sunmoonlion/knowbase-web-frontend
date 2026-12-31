@@ -1175,6 +1175,10 @@ describe('LibraryWorkspace', () => {
       statement_label: null,
       rule: 'sum',
       chart_version: 2,
+      unit_verified: true,
+      label_parts: [],
+      unit_source: null,
+      mapping_issue: null,
     }
     const raw = {
       ...standard,
@@ -1186,6 +1190,12 @@ describe('LibraryWorkspace', () => {
       value: '5',
       unit: '万元',
       row_no: 52,
+      page: 3,
+      unit_source: 'statement_page',
+      label_parts: [
+        [2, 51, '原表'],
+        [3, 52, '收入'],
+      ],
     }
     search = new URLSearchParams('material=m-only&version_no=1&holding_id=' + pin)
     const requests: unknown[] = []
@@ -1229,7 +1239,20 @@ describe('LibraryWorkspace', () => {
             total: 1,
             offset: 0,
             next_cursor: null,
-            rows: [q.layer === 'raw' ? raw : standard],
+            rows: [
+              q.layer === 'raw'
+                ? q.source_of
+                  ? raw
+                  : {
+                      ...raw,
+                      unit: '元、万元',
+                      currency: 'XXX',
+                      unit_verified: false,
+                      unit_source: 'conflict',
+                      mapping_issue: 'unit',
+                    }
+                : standard,
+            ],
           })
         }
       }),
@@ -1254,6 +1277,9 @@ describe('LibraryWorkspace', () => {
     await click(f.lookup)
     expect(await screen.findByText('原表收入')).toBeVisible()
     expect(screen.getByText(/第 52 行/)).toBeVisible()
+    await click('5')
+    expect(screen.getByText('单位来自本表表头')).toBeVisible()
+    expect(screen.getByText(/第 2 页 · 第 51 行 · 原表/)).toBeVisible()
     expect(requests.at(-1)).toMatchObject({
       layer: 'raw',
       source_of: standard.id,
@@ -1261,6 +1287,15 @@ describe('LibraryWorkspace', () => {
     })
     await click(f.back)
     expect(await screen.findByRole('button', { name: '50000' })).toHaveFocus()
+    fireEvent.change(screen.getByRole('combobox', { name: f.layer }), { target: { value: 'raw' } })
+    await click('5')
+    expect(screen.getByText('表头标注相互冲突')).toBeVisible()
+    expect(screen.getByRole('region', { name: f.position })).toHaveTextContent(
+      '币种待核 · 元、万元',
+    )
+    expect(screen.getByText('单位缺少依据或与目标字段不符，已保留原值。')).toBeVisible()
+    await click(f.chart)
+    expect(screen.getByText(t.skip)).toBeVisible()
     pick(2)
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
     expect(screen.queryByText('50000')).toBeNull()

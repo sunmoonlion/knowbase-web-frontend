@@ -1033,6 +1033,28 @@
       "back": "Back to selected value",
       "unknown": "Unit unknown",
       "missing": "Missing",
+      "unverifiedCurrency": "Currency unverified",
+      "unitEvidence": {
+        "row": "Unit printed on the row",
+        "statement_page": "Unit from this table header",
+        "above_title": "Unit only above the title",
+        "declared_elsewhere": "Unit only stated elsewhere",
+        "missing": "Unit missing from the source",
+        "conflict": "Conflicting declarations in the header",
+        "unknown": "No unit evidence saved for this revision"
+      },
+      "issue": {
+        "currency": "Currency unknown or out of scope.",
+        "period": "Date or reporting period does not match.",
+        "scope": "Scope unknown or not applicable.",
+        "source": "Value missing in the source.",
+        "unit": "Unit unverified or unsuitable for the target. Original value retained.",
+        "position": "Missing source page and row or cell location.",
+        "ambiguous": "Multiple rows for the same period and scope. Review required.",
+        "unmapped": "No approved mapping for this row.",
+        "range": "Converted value exceeds the storage limit."
+      },
+      "numberOnly": "Number only",
       "unknownPlace": "Source location unknown",
       "page": "Page {n}",
       "line": "Row {n}",

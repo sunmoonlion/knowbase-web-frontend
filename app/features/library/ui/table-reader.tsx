@@ -66,7 +66,11 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
         .join(' · ') || '—'
     )
   }
-  const unit = (row: TableRow) => [row.currency, row.unit ?? t('unknown')].join(' · ')
+  const unit = (row: TableRow) =>
+    [
+      row.currency === 'XXX' ? t('unverifiedCurrency') : row.currency,
+      row.unit ?? t('unknown'),
+    ].join(' · ')
   const amount = (row: TableRow) =>
     row.value === null ? t('missing') : row.value.replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1')
   function apply(value: TableWindow) {
@@ -300,7 +304,23 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                   </Button>
                 </>
               ) : (
-                <p>{location(current)}</p>
+                <>
+                  <p>{location(current)}</p>
+                  <p>
+                    {current.unit_source
+                      ? t(`unitEvidence.${current.unit_source}`)
+                      : t('unitEvidence.unknown')}
+                  </p>
+                  {current.mapping_issue && (
+                    <p role="status">{t(`issue.${current.mapping_issue}`)}</p>
+                  )}
+                  {current.label_parts.map(([page, line, label]) => (
+                    <p key={page + '-' + line}>
+                      {t('page', { n: page })} · {t('line', { n: line })} ·{' '}
+                      {label || t('numberOnly')}
+                    </p>
+                  ))}
+                </>
               )}
             </div>
           )}
@@ -319,7 +339,9 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                   {Object.entries(Object.groupBy(page.rows, unit)).map(([group, rows]) => {
                     const max = Math.max(
                       0,
-                      ...(rows ?? []).map((a) => Math.abs(numeric(a.value) ?? 0)),
+                      ...(rows ?? []).map((a) =>
+                        a.unit_verified ? Math.abs(numeric(a.value) ?? 0) : 0,
+                      ),
                     )
                     return (
                       <div key={group}>
@@ -334,7 +356,7 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                               <span>
                                 {row.number} · {row.label} · {period(row)}
                               </span>
-                              {n !== null && row.unit ? (
+                              {n !== null && row.unit_verified && row.unit ? (
                                 <ValueBar n={n} max={max} />
                               ) : (
                                 <span>{r('skip')}</span>
@@ -374,7 +396,12 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                           <td>{period(row)}</td>
                           <td>{choose(row)}</td>
                           <td>{unit(row)}</td>
-                          <td>{row.code ?? location(row)}</td>
+                          <td>
+                            {row.code ?? location(row)}
+                            {row.mapping_issue && current?.id !== row.id && (
+                              <p>{t(`issue.${row.mapping_issue}`)}</p>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
