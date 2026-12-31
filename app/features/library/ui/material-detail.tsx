@@ -27,6 +27,7 @@ import {
   useRenditions,
   useMaterialUses,
   useVersions,
+  useSources,
 } from '../api/library'
 import {
   LICENSES,
@@ -58,6 +59,62 @@ const deliverySource = z.object({
   incomplete: z.boolean(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 })
+
+function VersionSources({ entry }: { entry: Entry }) {
+  const t = useTranslations('library.detail.sources')
+  const format = useFormatter()
+  const [page, setPage] = useState(0)
+  const version = entry.version.version_no
+  const result = useSources(entry.material.material_id, version, entry.holding_id, page)
+  const title = t('title', { version })
+  if (result.isError) return <ErrorNote error={result.error} />
+  const data = result.data
+  return (
+    <section aria-label={title} className="space-y-2 rounded-lg border p-4 text-sm wrap-anywhere">
+      <h3 className="font-medium">{title}</h3>
+      {data?.corrected && <p>{t('corrected')}</p>}
+      {result.isPending && <p role="status">{t('loading')}</p>}
+      {data?.sources.length === 0 && <p>{t('missing')}</p>}
+      <ul className="divide-y">
+        {data?.sources.map((row, i) => (
+          <li key={i} className="py-2">
+            <strong>{t(row.decision)}</strong>
+            <p>
+              {[
+                row.issuer,
+                row.publication,
+                row.revision && t('revision', { revision: row.revision }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <p className="text-muted-foreground">
+              {[
+                row.channel,
+                format.dateTime(new Date(row.received), {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {page > 0 && (
+        <Button type="button" variant="outline" onClick={() => setPage(page - 1)}>
+          {t('previous')}
+        </Button>
+      )}
+      {data?.more && (
+        <Button type="button" variant="outline" onClick={() => setPage(page + 1)}>
+          {t('next')}
+        </Button>
+      )}
+    </section>
+  )
+}
 
 function DeliverySource({ entry }: { entry: Entry }) {
   const t = useTranslations('library.detail')
@@ -130,6 +187,12 @@ export function MaterialDetail({
       </header>
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
         <DeliverySource entry={entry} />
+        {['disclosure', 'collected'].includes(entry.material.content_origin) && (
+          <VersionSources
+            key={[id, entry.version.version_no, entry.holding_id].join('/')}
+            entry={entry}
+          />
+        )}
         {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
         <DescriptionSection
           key={`${id}:${JSON.stringify(entry.material.description)}`}

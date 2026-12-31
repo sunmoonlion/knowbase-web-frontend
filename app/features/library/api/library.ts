@@ -50,6 +50,7 @@ import {
   usageSchema,
   useSchema,
   versionSchema,
+  sourcePageSchema,
   vocabularySchema,
 } from '@/contracts/library'
 import { ApiClientError, requestJson } from '@/lib/common/api-client'
@@ -391,6 +392,15 @@ export function useVersions(id: string) {
   })
 }
 
+export function useSources(id: string, version: number, holding: string, page: number) {
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...keys.entry(id), 'sources', version, holding, page],
+    queryFn: () =>
+      get(sourcePageSchema, pinnedFile(id, version, 'sources', holding) + '&page=' + page),
+  })
+}
+
 export function useRenditions(id: string, versionNo: number, holding: string | null) {
   return useQuery({
     ...currentHolding,
@@ -601,7 +611,7 @@ export function useSubscriptions() {
 function pinnedFile(
   id: string,
   versionNo: number,
-  action: 'content' | 'reader' | 'renditions' | 'marks' | 'facts',
+  action: 'sources' | 'content' | 'reader' | 'renditions' | 'marks' | 'facts',
   holding?: string | null,
 ) {
   return (

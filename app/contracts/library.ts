@@ -36,6 +36,21 @@ export const versionSchema = z.object({
   created_at: isoDateTime,
 })
 
+export const sourcePageSchema = z.object({
+  corrected: z.boolean(),
+  more: z.boolean(),
+  sources: z.array(
+    z.object({
+      channel: z.string().nullable(),
+      issuer: z.string().nullable(),
+      publication: z.string().nullable(),
+      revision: z.string().nullable(),
+      received: isoDateTime,
+      decision: z.enum(['new', 'correction', 'forward', 'legacy']),
+    }),
+  ),
+})
+
 export const conversionSchema = z.object({
   source: z.string().uuid(),
   version: z.number().int().positive(),

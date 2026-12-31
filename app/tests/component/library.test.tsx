@@ -1748,6 +1748,42 @@ describe('LibraryWorkspace', () => {
     await click('分类')
     await waitFor(() => expect(urls.at(-1)?.get('doc_type')).toBe('annual_report'))
   })
+  it('按本人的原持有查同版转发，更正提示不替换所选版', async () => {
+    const item = entry('m-up', 'uploaded', '第一期.pdf')
+    item.material.content_origin = 'disclosure'
+    search = new URLSearchParams('material=m-up&version_no=1&holding_id=' + item.holding_id)
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.includes('/materials/m-up?')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+        if (url.endsWith('/versions/1/sources?holding_id=' + item.holding_id + '&page=0')) {
+          const source = {
+            issuer: '机构甲',
+            publication: '定期报告',
+            revision: '甲',
+            received: '2026-12-29T06:30:00Z',
+          }
+          return json({
+            corrected: true,
+            more: false,
+            sources: [
+              { ...source, decision: 'new', channel: 'primary' },
+              { ...source, decision: 'forward', channel: 'relay' },
+            ],
+          })
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const section = await screen.findByRole('region', { name: '第 1 版的出处' })
+    expect(await within(section).findByText(/来源已更正/)).toBeInTheDocument()
+    expect(section).toHaveTextContent('同版转发')
+    expect(section).toHaveTextContent('relay')
+    expect(section).not.toHaveTextContent('第 2 版')
+  })
+
   it.each(['original', 'wrong version', 'wrong holding', 'revoked', 'ambiguous'])(
     '资料回程只开当前人获准的指定版 %s',
     async (mode) => {
