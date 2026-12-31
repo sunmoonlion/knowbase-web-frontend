@@ -41,7 +41,20 @@ export function ShelfFilters({
     patch: Partial<Filters>
     removed: string[]
   } | null>(null)
-  const researchClass = v?.research.applies_to
+  const fields = v?.attributes.filter((rule) => rule.applies_to === f.docClass) ?? []
+  const label = (code: string) =>
+    form.has(code) ? form(code) : (v?.attributes.find((x) => x.code === code)?.label ?? code)
+  const update = (code: string, raw: string) => {
+    if (!v) return
+    const values = { ...f.attributes?.values }
+    if (raw.trim()) values[code] = raw
+    else delete values[code]
+    set({
+      attributes: Object.keys(values).length
+        ? { revision: f.attributes?.revision ?? v.classification_revision, values }
+        : null,
+    })
+  }
   function yearKind(group: string, code: string) {
     if (code) return isPeriodic(v, code) ? 'reportYear' : 'publicYear'
     const choices = Object.keys(v?.doc_types ?? {}).filter(
@@ -60,14 +73,15 @@ export function ShelfFilters({
       removed.push(form('priorValue', { field: yearLabel, value: f.year }))
       patch.year = ''
     }
-    if (docClass !== researchClass)
-      for (const key of ['institution', 'analyst', 'rating'] as const) {
-        if (!f[key]) continue
-        removed.push(
-          form('priorValue', { field: form(key === 'analyst' ? 'analysts' : key), value: f[key] }),
-        )
-        patch[key] = ''
+    if (docClass !== f.docClass && f.attributes) {
+      for (const [key, value] of Object.entries(f.attributes.values)) {
+        const item = v?.attributes
+          .find((r) => r.code === key)
+          ?.choices.find((c) => c.code === value)
+        removed.push(form('priorValue', { field: label(key), value: item?.label ?? value }))
       }
+      patch.attributes = null
+    }
     if (removed.length) setProposal({ name, patch, removed })
     else set(patch)
   }
@@ -105,6 +119,10 @@ export function ShelfFilters({
     f.basis && basis(f.basis),
     v?.topics[f.topic] ?? f.topic,
     f.classification ? filterNames(f.classification, v) || form('unclassified') : '',
+    ...Object.entries(f.attributes?.values ?? {}).map(([key, value]) => {
+      const item = v?.attributes.find((r) => r.code === key)?.choices.find((c) => c.code === value)
+      return form('priorValue', { field: label(key), value: item?.label ?? value })
+    }),
     v?.formats[f.dataFormat] ?? f.dataFormat,
     f.shownTo === 'market'
       ? t('use.market')
@@ -115,7 +133,7 @@ export function ShelfFilters({
     .filter(Boolean)
     .join(' · ')
   function select(
-    field: keyof Omit<Filters, 'unconfirmed' | 'classification'>,
+    field: keyof Omit<Filters, 'unconfirmed' | 'classification' | 'attributes'>,
     label: string,
     options: Options,
   ) {
@@ -193,21 +211,44 @@ export function ShelfFilters({
             </option>
           ))}
         </select>
-        {f.docClass === researchClass &&
-          (['institution', 'analyst', 'rating'] as const).map((key) => {
-            const label = form(key === 'analyst' ? 'analysts' : key)
-            return (
-              <Input
-                className="w-36"
-                key={key}
-                aria-label={label}
-                placeholder={label}
-                value={f[key]}
-                maxLength={v?.research.max_text}
-                onChange={(event) => set({ [key]: event.target.value })}
-              />
-            )
-          })}
+        {fields.map(({ code, choices, max_text }) => {
+          const name = label(code)
+          const value = f.attributes?.values[code] ?? ''
+          return choices.length ? (
+            <select
+              key={code}
+              className={selectClass}
+              value={value}
+              aria-label={name}
+              onChange={(e) => update(code, e.target.value)}
+            >
+              <option value="">{name}</option>
+              {choices.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Input
+              className="w-36"
+              key={code}
+              aria-label={name}
+              placeholder={name}
+              value={value}
+              maxLength={max_text}
+              onChange={(e) => update(code, e.target.value)}
+            />
+          )
+        })}
+        {f.attributes && v && f.attributes.revision !== v.classification_revision && (
+          <div role="alert">
+            {form('newer', { old: f.attributes.revision, current: v.classification_revision })}
+            <Button type="button" variant="outline" onClick={() => set({ attributes: null })}>
+              {t('clearAttributes')}
+            </Button>
+          </div>
+        )}
         <label className="inline-flex items-center gap-1">
           <input
             type="checkbox"

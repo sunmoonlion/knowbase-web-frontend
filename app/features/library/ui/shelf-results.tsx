@@ -2,7 +2,7 @@
 import { useTranslations } from 'next-intl'
 import type { RefObject } from 'react'
 import type { Entry, Vocabulary } from '@/contracts/library'
-import { draftOf, formatBytes, isPeriodic, isResearch, parseUse } from '../model/library'
+import { formatBytes, isPeriodic, classOf, parseUse } from '../model/library'
 import type { FolderDrag } from './library-folders'
 
 export const rowKey = (entry: Entry) => entry.material.material_id + ':' + entry.version.version_no
@@ -77,7 +77,7 @@ export function ShelfResults({
         {shown.map((entry) => {
           const d = entry.material.description
           const doc = d.doc_type ?? ''
-          const research = isResearch(vocabulary, doc) ? draftOf(d) : null
+          const research = classOf(vocabulary, doc) === 'research' ? d.attributes : null
           const period = isPeriodic(vocabulary, doc)
             ? [d.period_start, d.period_end].filter(Boolean).join(' – ')
             : null
@@ -160,7 +160,7 @@ export function ShelfResults({
                     (code) => vocabulary?.specialties.find((n) => n.code === code)?.label,
                   ),
                   research?.institution,
-                  research?.analysts,
+                  Array.isArray(research?.analysts) ? research.analysts.join('、') : null,
                   research?.rating,
                   d.data_format,
                 ]

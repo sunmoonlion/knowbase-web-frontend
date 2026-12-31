@@ -602,6 +602,7 @@
       "findKnowledge": "到市场找知识",
       "marketMissing": "暂时无法打开知识市场。",
       "clearAll": "清除查找条件",
+      "clearAttributes": "清空资料属性条件",
       "incomplete": "已查到 {count} 份，另有 {pending} 份分类待核，未计入结果。清除分类条件可查看原资料。"
     },
     "consents": {

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Entry, Recognition, Vocabulary } from '@/contracts/library'
 import {
   EMPTY_DRAFT,
+  multiText,
   descriptionBody,
   duplicatesOf,
   mergeDraft,
@@ -112,9 +113,11 @@ describe('描述与上传', () => {
       ...EMPTY_DRAFT,
       doc_type: 'research_company',
       subject: '600519.sh',
-      institution: '中信证券',
-      analysts: '张三、李四, 张三',
-      rating: '买入',
+      attributes: {
+        institution: '中信证券',
+        analysts: multiText('张三、李四, 张三'),
+        rating: '买入',
+      },
     }
     expect(descriptionBody(draft, true)).toMatchObject({
       subject: '600519.SH',
@@ -122,8 +125,14 @@ describe('描述与上传', () => {
       confirm: true,
     })
     expect(
-      descriptionBody({ ...draft, doc_type: 'annual_report', analysts: '林冬、Ada Wu' }, false)
-        .attributes,
+      descriptionBody(
+        {
+          ...draft,
+          doc_type: 'annual_report',
+          attributes: { ...draft.attributes, analysts: multiText('林冬、Ada Wu') },
+        },
+        false,
+      ).attributes,
     ).toEqual({ institution: '中信证券', analysts: ['林冬', 'Ada Wu'], rating: '买入' })
   })
 
@@ -133,7 +142,7 @@ describe('描述与上传', () => {
         ...EMPTY_DRAFT,
         doc_type: 'research_company',
         topics: ['results', 'equity'],
-        rating: '增持',
+        attributes: { rating: '增持' },
       },
       {
         name: 'a.pdf',

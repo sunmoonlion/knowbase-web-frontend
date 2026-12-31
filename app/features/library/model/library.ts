@@ -72,9 +72,7 @@ export function canAddVersion(entry: Entry) {
 
 export type Filters = {
   basis: string
-  institution: string
-  analyst: string
-  rating: string
+  attributes: { revision: number; values: Record<string, string> } | null
   topic: string
   classification: SearchGroup[] | null
   dataFormat: string
@@ -102,9 +100,7 @@ export type ShelfView = { page: AssetPageState; order: string } & (
 
 export const EMPTY_FILTERS: Filters = {
   basis: '',
-  institution: '',
-  analyst: '',
-  rating: '',
+  attributes: null,
   topic: '',
   classification: null,
   dataFormat: '',
@@ -189,13 +185,7 @@ export type Draft = Assignment & {
   edition: string
   topics: string[]
   language: string
-  institution: string
-  analysts: string
-  rating: string
-  forecast: string[]
-  market: string
-  depth: string
-  frequency: string
+  attributes: Record<string, string | string[]>
 }
 
 export const EMPTY_DRAFT: Draft = {
@@ -211,13 +201,7 @@ export const EMPTY_DRAFT: Draft = {
   service_industries: [],
   specialties: [],
   language: '',
-  institution: '',
-  analysts: '',
-  rating: '',
-  forecast: [],
-  market: '',
-  depth: '',
-  frequency: '',
+  attributes: {},
 }
 
 type DescriptionLike = Pick<
@@ -236,12 +220,7 @@ type DescriptionLike = Pick<
 > &
   Partial<Pick<Assignment, 'service_industries' | 'specialties'>>
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '')
-const list = (value: unknown) =>
-  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
-
 export function draftOf(d: DescriptionLike): Draft {
-  const a = d.attributes ?? {}
   return {
     subject: d.subject ?? '',
     doc_type: d.doc_type ?? '',
@@ -255,22 +234,12 @@ export function draftOf(d: DescriptionLike): Draft {
     service_industries: d.service_industries ?? [],
     specialties: d.specialties ?? [],
     language: d.language ?? '',
-    institution: text(a.institution),
-    analysts: list(a.analysts).join('、'),
-    rating: text(a.rating),
-    forecast: list(a.forecast),
-    market: text(a.market),
-    depth: text(a.depth),
-    frequency: text(a.frequency),
+    attributes: { ...d.attributes },
   }
 }
 
 export function classOf(vocabulary: Vocabulary | undefined, docType: string) {
   return vocabulary?.doc_types[docType]?.class ?? null
-}
-
-export function isResearch(vocabulary: Vocabulary | undefined, docType: string) {
-  return !!vocabulary && classOf(vocabulary, docType) === vocabulary.research.applies_to
 }
 
 export function isPeriodic(vocabulary: Vocabulary | undefined, docType: string) {
@@ -284,48 +253,48 @@ export function periodForYear(vocabulary: Vocabulary | undefined, docType: strin
   return { period_start: `${year}-01-01`, period_end: `${year}-${rule.period_end}` }
 }
 
-type Attributes = Partial<
-  Pick<Draft, 'institution' | 'rating' | 'forecast' | 'market' | 'depth' | 'frequency'> & {
-    analysts: string[]
-  }
->
+// Keep the original fields across type changes until the owner removes them.
+export function multiText(raw: string): string[] {
+  return raw.split(/[、,，\r\n]/)
+}
 
-// 改选类型只影响哪些栏可用。本人移除前保留原值，服务端也能拒绝不合规提交。
-function attributesOf(draft: Draft): Attributes {
-  const attributes: Attributes = {}
-  if (draft.institution.trim()) attributes.institution = draft.institution.trim()
-  const analysts = draft.analysts
-    .split(/[、,，\r\n]+/)
-    .map((name) => name.trim())
-    .filter(Boolean)
-  if (analysts.length) attributes.analysts = [...new Set(analysts)]
-  if (draft.rating.trim()) attributes.rating = draft.rating.trim()
-  if (draft.forecast.length) attributes.forecast = draft.forecast
-  if (draft.market) attributes.market = draft.market
-  if (draft.depth) attributes.depth = draft.depth
-  if (draft.frequency) attributes.frequency = draft.frequency
-  return attributes
+function attributesOf(draft: Draft) {
+  const result: Record<string, string | string[]> = {}
+  for (const [key, value] of Object.entries(draft.attributes)) {
+    const cleaned = Array.isArray(value)
+      ? [...new Set(value.map((item) => item.trim()).filter(Boolean))]
+      : value.trim()
+    if (cleaned.length) result[key] = cleaned
+  }
+  return result
 }
 
 export function reviewDescription(draft: Draft, vocabulary: Vocabulary | undefined) {
-  const attributes = attributesOf(draft)
-  const names = attributes.analysts ?? []
-  const incompatible = isResearch(vocabulary, draft.doc_type)
-    ? []
-    : (Object.keys(attributes) as (keyof Attributes)[])
-  const tooMany = !!vocabulary && names.length > vocabulary.research.max_analysts
-  const tooLong =
-    !!vocabulary && names.some((name) => Array.from(name).length > vocabulary.research.max_text)
+  const group = classOf(vocabulary, draft.doc_type)
+  const incompatible: string[] = []
+  const issues: Record<string, 'tooLong' | 'tooMany'> = {}
+  for (const [key, value] of Object.entries(attributesOf(draft))) {
+    const rule = vocabulary?.attributes.find((r) => r.code === key)
+    const values = Array.isArray(value) ? value : [value]
+    if (
+      !rule ||
+      rule.applies_to !== group ||
+      Array.isArray(value) !== (rule.operator === 'includes') ||
+      (rule.choices.length &&
+        values.some((code) => !rule.choices.some((item) => item.code === code)))
+    ) {
+      incompatible.push(key)
+    } else if (values.length > rule.max_items) issues[key] = 'tooMany'
+    else if (values.some((item) => Array.from(item).length > rule.max_text)) issues[key] = 'tooLong'
+  }
   return {
     incompatible,
-    tooMany,
-    tooLong,
+    issues,
     blocked:
       !vocabulary ||
       !!classificationIssue(draft, vocabulary, true) ||
       !!draft.partialYear ||
-      tooMany ||
-      tooLong ||
+      Object.keys(issues).length > 0 ||
       incompatible.length > 0,
   }
 }

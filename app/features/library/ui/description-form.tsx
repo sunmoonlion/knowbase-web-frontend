@@ -9,9 +9,9 @@ import { Input } from '@/components/ui/input'
 
 import {
   isPeriodic,
-  isResearch,
+  classOf,
+  multiText,
   periodForYear,
-  EMPTY_DRAFT,
   type reviewDescription,
   type Draft,
 } from '../model/library'
@@ -38,7 +38,22 @@ export function DescriptionForm({
 }) {
   const t = useTranslations('library.form')
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch })
-  const research = isResearch(vocabulary, draft.doc_type)
+  const fields = vocabulary.attributes.filter(
+    (rule) => rule.applies_to === classOf(vocabulary, draft.doc_type),
+  )
+  const label = (code: string) =>
+    t.has(code)
+      ? t(code)
+      : (vocabulary.attributes.find((rule) => rule.code === code)?.label ?? code)
+  const edit = (key: string, value: string | string[]) => {
+    const attributes = { ...draft.attributes }
+    if (value.length) attributes[key] = value
+    else delete attributes[key]
+    set({
+      attributes,
+      classification_revision: draft.classification_revision ?? vocabulary.classification_revision,
+    })
+  }
   const periodic = isPeriodic(vocabulary, draft.doc_type)
   const pending = (field: string) =>
     recognized.has(field) ? (
@@ -219,112 +234,93 @@ export function DescriptionForm({
         >
           <p>{t('unavailableFields')}</p>
           {review.incompatible.map((key) => {
-            const raw = draft[key]
-            const choices = vocabulary.research.closed[key]
-            const value = Array.isArray(raw)
-              ? raw.map((code) => choices?.[code] ?? code).join('、')
-              : (choices?.[raw] ?? raw)
+            const raw = draft.attributes[key]
+            const choices = vocabulary.attributes.find((rule) => rule.code === key)?.choices
+            const value = (Array.isArray(raw) ? raw : [raw])
+              .map((code) => choices?.find((c) => c.code === code)?.label ?? code)
+              .join('、')
             return (
               <div key={key} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-all">
-                  {t('priorValue', { field: t(key), value })}
+                  {t('priorValue', { field: label(key), value })}
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => set({ [key]: EMPTY_DRAFT[key] })}
-                >
-                  {t('removeField', { field: t(key) })}
+                <Button type="button" variant="outline" size="sm" onClick={() => edit(key, '')}>
+                  {t('removeField', { field: label(key) })}
                 </Button>
               </div>
             )
           })}
         </div>
       ) : null}
-      {research ? (
+      {fields.length > 0 && (
         <div className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
           <p className="text-muted-foreground text-xs sm:col-span-2">{t('researchHint')}</p>
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">
-              {t('institution')}
-              {pending('attributes.institution')}
-            </span>
-            <Input
-              value={draft.institution}
-              maxLength={vocabulary.research.max_text}
-              onChange={(event) => set({ institution: event.target.value })}
-            />
-          </label>
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">
-              {t('analysts')}
-              {pending('attributes.analysts')}
-            </span>
-            <Input
-              value={draft.analysts}
-              aria-invalid={review.tooMany || review.tooLong}
-              placeholder={t('analystsPlaceholder')}
-              onChange={(event) => set({ analysts: event.target.value })}
-            />
-            {review.tooMany ? (
-              <span role="alert">{t('tooMany', { limit: vocabulary.research.max_analysts })}</span>
-            ) : null}
-            {review.tooLong ? (
-              <span role="alert">{t('tooLong', { limit: vocabulary.research.max_text })}</span>
-            ) : null}
-          </label>
-          <label className="space-y-1 text-sm">
-            <span className="font-medium">
-              {t('rating')}
-              {pending('attributes.rating')}
-            </span>
-            <Input
-              value={draft.rating}
-              maxLength={vocabulary.research.max_text}
-              onChange={(event) => set({ rating: event.target.value })}
-            />
-          </label>
-          {(['market', 'depth', 'frequency'] as const).map((key) => (
-            <label key={key} className="space-y-1 text-sm">
+          {fields.map((rule) => {
+            const key = rule.code,
+              raw = draft.attributes[key] ?? ''
+            const title = label(key),
+              multi = rule.operator === 'includes',
+              offered = rule.choices,
+              issue = review.issues[key]
+            const heading = (
               <span className="font-medium">
-                {t(key)}
-                {pending(`attributes.${key}`)}
+                {title}
+                {pending('attributes.' + key)}
               </span>
-              <select
-                className={selectClass}
-                value={draft[key]}
-                onChange={(event) => set({ [key]: event.target.value })}
-              >
-                <option value="">{t('notSet')}</option>
-                {Object.entries(vocabulary.research.closed[key] ?? {}).map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-          <div className="space-y-1 text-sm sm:col-span-2">
-            <span className="font-medium">
-              {t('forecast')}
-              {pending('attributes.forecast')}
-            </span>
-            <div className="flex flex-wrap gap-x-3">
-              {Object.entries(vocabulary.research.closed.forecast ?? {}).map(([code, name]) => (
-                <label key={code} className="inline-flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={draft.forecast.includes(code)}
-                    onChange={() => set({ forecast: toggle(draft.forecast, code) })}
+            )
+            const many = Array.isArray(raw) ? raw : []
+            if (offered.length && multi)
+              return (
+                <fieldset key={key} className="min-w-0 text-sm sm:col-span-2">
+                  <legend>{heading}</legend>
+                  <div className="flex flex-wrap gap-x-3">
+                    {offered.map(({ code, label }) => (
+                      <label className="inline-flex min-h-9 items-center gap-1" key={code}>
+                        <input
+                          type="checkbox"
+                          checked={many.includes(code)}
+                          onChange={() => edit(key, toggle(many, code))}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )
+            return (
+              <label key={key} className="space-y-1 text-sm">
+                {heading}
+                {offered.length ? (
+                  <select
+                    className={selectClass}
+                    value={typeof raw === 'string' ? raw : ''}
+                    onChange={(e) => edit(key, e.target.value)}
+                  >
+                    <option value="">—</option>
+                    {offered.map(({ code, label }) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    value={Array.isArray(raw) ? raw.join('、') : raw}
+                    maxLength={multi ? undefined : rule.max_text}
+                    placeholder={multi ? t('analystsPlaceholder') : undefined}
+                    onChange={(e) => edit(key, multi ? multiText(e.target.value) : e.target.value)}
                   />
-                  {name}
-                </label>
-              ))}
-            </div>
-          </div>
+                )}
+                {issue && (
+                  <span role="alert">
+                    {t(issue, { limit: issue === 'tooMany' ? rule.max_items : rule.max_text })}
+                  </span>
+                )}
+              </label>
+            )
+          })}
         </div>
-      ) : null}
+      )}
     </fieldset>
   )
 }

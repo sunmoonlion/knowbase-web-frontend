@@ -60,18 +60,23 @@ const VOCABULARY = {
     { code: 'spc_0002', industry: 'ind_0022', parent: null, label: '投资研究', active: true },
   ],
   languages: { zh: '中文' },
-  research: {
-    applies_to: 'research',
-    max_analysts: 20,
-    max_text: 100,
-    closed: {
-      forecast: { initiation: '首次覆盖' },
-      market: { cn: 'A股' },
-      depth: {},
-      frequency: {},
+  attributes: [
+    { code: 'institution', operator: 'substring', choices: [] },
+    { code: 'analysts', operator: 'includes', choices: [] },
+    { code: 'rating', operator: 'equal', choices: [] },
+    { code: 'market', operator: 'equal', choices: [{ code: 'cn', label: 'A股' }] },
+    {
+      code: 'forecast',
+      operator: 'includes',
+      choices: [{ code: 'initiation', label: '首次覆盖' }],
     },
-    open: ['institution', 'analysts', 'rating'],
-  },
+  ].map((rule) => ({
+    ...rule,
+    applies_to: 'research',
+    max_text: 100,
+    label: rule.code,
+    max_items: rule.operator === 'includes' ? 20 : 1,
+  })),
   formats: { pdf: 'PDF' },
   subject_kinds: ['cn_security'],
   periodic: { annual_report: { period_end: '12-31', deadline: '+1y 04-30' } },
@@ -1650,13 +1655,18 @@ describe('LibraryWorkspace', () => {
     expect(screen.queryByRole('button', { name: '未归档' })).toBeNull()
     await click('研报')
     await set('研究员', '林冬')
+    await set('市场', 'cn')
+    await set('盈利预测', 'initiation')
     await set('披露年份', '2025')
     await set('事项', 'results')
     await set('取得来源', 'upload')
     await waitFor(() =>
       expect(Object.fromEntries(urls.at(-1)!)).toMatchObject({
         doc_class: 'research',
-        analyst: '林冬',
+        attributes: JSON.stringify({
+          revision: 3,
+          values: { analysts: '林冬', market: 'cn', forecast: 'initiation' },
+        }),
         year: '2025',
         topic: 'results',
         basis: 'upload',
@@ -1675,13 +1685,16 @@ describe('LibraryWorkspace', () => {
     expect(screen.getByText(/披露年份.*2025/)).toBeVisible()
     await click('保留原筛选')
     expect(screen.getByLabelText('研究员')).toHaveValue('林冬')
+    expect(screen.getByLabelText('市场')).toHaveValue('cn')
+    expect(screen.getByLabelText('盈利预测')).toHaveValue('initiation')
     expect(urls).toHaveLength(count)
     await click('公告')
     await click('移除并切换')
     await click('年报')
     await waitFor(() => expect(urls.at(-1)?.get('doc_type')).toBe('annual_report'))
     expect(urls.at(-1)?.has('year')).toBe(false)
-    expect(urls.at(-1)?.has('analyst')).toBe(false)
+    expect(urls.at(-1)?.has('attributes')).toBe(false)
+    expect(urls.every((u) => !u.has('analyst'))).toBe(true)
     expect(urls.at(-1)?.get('topic')).toBe('results')
     expect(screen.getByLabelText('报告年度')).toHaveValue('')
     expect(screen.queryByLabelText('研究员')).toBeNull()

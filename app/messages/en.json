@@ -602,6 +602,7 @@
       "findKnowledge": "Find knowledge in the market",
       "marketMissing": "The knowledge market is currently unavailable.",
       "clearAll": "Clear search and filters",
+      "clearAttributes": "Clear attribute filters",
       "incomplete": "Found {count}. Another {pending} require classification review and are excluded. Clear the classification filters to see the original materials."
     },
     "consents": {
