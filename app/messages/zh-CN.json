@@ -231,8 +231,8 @@
       "describeHint": "描述决定这份资料能不能被应用按「要什么数据」找到。",
       "confirm": "描述无误，我确认",
       "confirmHint": "不确认也能传，但标「待确认」，不参与解析；以后在详情里确认。",
-      "process": "交 knowfeed 加工",
-      "processHint": "会交 knowfeed 加工出正文、按页文字、表格（类型对得上的走领域插件，如年报抽表），扫描版与检索索引由 knowbase 经 RAGFlow 做；knowfeed 只处理这一份、不留副本。勾了就是采用加工。",
+      "process": "免费提取正文，PDF 另提取按页文字。表格需单独确认。",
+      "processHint": "KnowFeed 仅读取所选版本，处理后不留副本。可从资料详情查看进度或撤回未完成的加工。",
       "defaultShown": "新建资料后展示给 {apps}。追加版本不自动展示。",
       "defaultNotShown": "传完先不展示给任何应用，可在详情里点展示按钮。",
       "submit": "上传",
@@ -343,7 +343,8 @@
       "part_changed": "已传片段与本次内容不同，请核对原文件。",
       "upload_saved": "本项已保存，请查回本批次。",
       "folder_changed": "目录已经变更，请刷新后重新选择。",
-      "upload_not_found": "本人查不到这项传输，请核对批次和账号。"
+      "upload_not_found": "本人查不到这项传输，请核对批次和账号。",
+      "processing_unavailable": "此格式暂不支持加工。请取消加工，保留原件。"
     },
     "categories": {
       "uploaded": "本人上传或转存",
@@ -390,9 +391,8 @@
       "download": "下载",
       "hideReadings": "收起读法",
       "showReadings": "看读法",
-      "processThis": "交加工",
       "newVersion": "上传新版本",
-      "processNew": "交 knowfeed 加工这一版",
+      "processNew": "免费提取正文，PDF 另提取按页文字。表格需单独确认。",
       "uploadVersion": "传新版本",
       "authorizations": "查看本版授权",
       "reviewBase": "所选文件原定追加到第 {previous} 版，当前查到第 {latest} 版。",
@@ -412,6 +412,30 @@
         "pending": "加工中",
         "ready": "就绪",
         "failed": "没成"
+      },
+      "receipts": "已收回执",
+      "reportMissing": "未识别出定期报告，无法提取合并报表。",
+      "noText": "没有提取到正文。",
+      "unreadable": "无法读取原件内容。",
+      "noStatements": "没有提取到报表。",
+      "processing": {
+        "title": "本版加工",
+        "available": "可申请",
+        "queued": "已排队",
+        "unconfirmed": "结果待核",
+        "ready": "已就绪",
+        "failed": "加工失败",
+        "withdrawn": "已撤回",
+        "confirm": "确认免费提取{kind}",
+        "retry": "仅重试{kind}（免费）",
+        "withdraw": "撤回{kind}加工",
+        "tableHint": "仅提取定期报告合并报表。",
+        "refresh": "查最新进度",
+        "lookup": "按原号查回",
+        "unknown": "正在核对原操作，请勿重复提交。",
+        "changed": "资料或规则已变，请重新核对。",
+        "receipt": "操作号 {id}",
+        "none": "本版暂无可申请的读法。"
       }
     },
     "display": {

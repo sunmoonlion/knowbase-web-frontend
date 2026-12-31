@@ -7,6 +7,8 @@ import type { z } from 'zod'
 import type { AssetPageState } from '../model/library'
 
 import {
+  processingSchema,
+  type ProcessingItem,
   preferenceSchema,
   type PreferenceDecision,
   conversionSchema,
@@ -407,6 +409,36 @@ export function useRenditions(id: string, versionNo: number, holding: string | n
     queryKey: [...keys.entry(id), 'renditions', versionNo, holding],
     queryFn: () => get(renditionSchema.array(), pinnedFile(id, versionNo, 'renditions', holding)),
   })
+}
+
+export function useProcessing(id: string, version: number) {
+  const path = material(id) + '/versions/' + version + '/processing'
+  const state = useQuery({
+    ...currentHolding,
+    queryKey: [...keys.entry(id), 'processing', version],
+    queryFn: () => get(processingSchema.array(), path),
+  })
+  async function decision(operation: string, item: ProcessingItem, csrfToken?: string) {
+    const result = csrfToken
+      ? parse(
+          processingSchema,
+          await requestJson(item.can_withdraw ? path + '/' + seg(operation) : path, {
+            method: item.can_withdraw ? 'DELETE' : 'POST',
+            csrfToken,
+            body: item.can_withdraw ? undefined : { operation, kind: item.kind, quote: item.quote },
+          }),
+        )
+      : (await get(processingSchema.array().length(1), path + '?operation=' + seg(operation)))[0]
+    if (
+      !result ||
+      result.operation !== operation ||
+      result.kind !== item.kind ||
+      result.rule !== item.rule
+    )
+      throw new LibraryContractError()
+    return result
+  }
+  return { state, decision }
 }
 
 export function useHistory(id: string, enabled: boolean) {
@@ -868,11 +900,6 @@ export function useLibraryActions(csrfToken: string) {
     retry: false,
     onSuccess: refresh,
   })
-  const process = useMutation({
-    mutationFn: ({ id, versionNo }: { id: string; versionNo: number }) =>
-      send(useSchema, `${material(id)}/versions/${versionNo}/processing`, 'POST'),
-    onSuccess: refresh,
-  })
   return {
     describe,
     setLicense,
@@ -880,7 +907,6 @@ export function useLibraryActions(csrfToken: string) {
     hide,
     remove,
     convert,
-    process,
   }
 }
 

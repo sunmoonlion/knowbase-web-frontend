@@ -16,6 +16,7 @@ import {
 } from '@/features/library'
 import { LibraryWorkspace } from '@/app/[locale]/(dashboard)/library/workspace'
 import { FavoritePanel } from '@/features/library/ui/favorite-panel'
+import { ProcessingPanel } from '@/features/library/ui/processing-panel'
 import messages from '@/messages/zh-CN.json'
 
 let search = new URLSearchParams()
@@ -2671,5 +2672,98 @@ describe('空库和无结果', () => {
     fireEvent.click(clear)
     expect(screen.getByLabelText('主体')).toHaveValue('')
     expect(await screen.findByText(messages.library.shelf.empty)).toBeVisible()
+  })
+})
+
+describe('ProcessingPanel', () => {
+  const offer = {
+    kind: 'table',
+    rule: 'periodic-statements-4',
+    status: 'available',
+    operation: null,
+    quote: 'a'.repeat(64),
+    fee_minor: 0,
+    can_withdraw: false,
+    updated_at: null,
+    reason: null,
+    rendition_no: null,
+  }
+  const panel = <ProcessingPanel id="item" version={2} csrfToken="test" />
+  it('确认丢回包后按号查，刷新失败保留回执，重开可撤回', async () => {
+    let op = ''
+    let writes = 0
+    let status = 'available'
+    let fail = true
+    const row = () => ({
+      ...offer,
+      operation: op,
+      quote: null,
+      fee_minor: null,
+      can_withdraw: status === 'queued',
+      status,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, opts: RequestInit) => {
+        if (opts.method === 'POST') {
+          const data = JSON.parse(String(opts.body))
+          expect(data.kind).toBe('table')
+          expect(data.quote).toBe(offer.quote)
+          writes++
+          op = data.operation
+          status = 'queued'
+          throw new TypeError('lost')
+        }
+        if (opts.method === 'DELETE') {
+          expect(path).toMatch(op)
+          status = 'withdrawn'
+          return json(row())
+        }
+        if (!op) return json([offer])
+        if (path.endsWith('?operation=' + op)) return json([row()])
+        if (fail) return json({}, 503)
+        return json([row()])
+      }),
+    )
+    const mounted = page(panel)
+    fireEvent.click(await screen.findByText('确认免费提取表格'))
+    await screen.findByRole('alert')
+    expect(screen.getByRole('status')).toHaveTextContent(op)
+    expect(screen.getByRole('status')).toHaveTextContent('已排队')
+    mounted.unmount()
+    fail = false
+    page(panel)
+    fireEvent.click(await screen.findByText('撤回表格加工'))
+    await screen.findByText(/表格 · 已撤回/)
+    expect(writes).toBe(1)
+  })
+  it('回执异号不作成功，也不重复发起，手动只查原号', async () => {
+    let op = ''
+    let calls = 0
+    let found = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string, opts: RequestInit) => {
+        if (opts.method === 'POST') {
+          calls++
+          op = JSON.parse(String(opts.body)).operation
+          return json({ ...offer, operation: crypto.randomUUID(), status: 'queued' })
+        }
+        if (!op) return json([offer])
+        if (path.includes('?operation=')) {
+          if (!found) throw new TypeError('offline')
+          expect(path).toMatch(op)
+        }
+        return json([{ ...offer, status: 'ready', operation: op, quote: null, fee_minor: null }])
+      }),
+    )
+    page(panel)
+    fireEvent.click(await screen.findByText('确认免费提取表格'))
+    const read = await screen.findByText('按原号查回')
+    expect(screen.getByRole('status')).toHaveTextContent(op)
+    found = true
+    fireEvent.click(read)
+    await screen.findByText(/表格 · 已就绪/)
+    expect(calls).toBe(1)
   })
 })

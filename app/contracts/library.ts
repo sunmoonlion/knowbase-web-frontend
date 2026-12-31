@@ -28,6 +28,23 @@ export const descriptionSchema = z.object({
   resolvable: z.boolean(),
 })
 
+export const processingSchema = z.object({
+  kind: z.enum(['text', 'pages', 'table']),
+  rule: z.string().min(1),
+  status: z.enum(['available', 'queued', 'unconfirmed', 'ready', 'failed', 'withdrawn']),
+  operation: z.uuid().nullable(),
+  updated_at: isoDateTime.nullable(),
+  rendition_no: z.number().int().positive().nullable(),
+  quote: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+  fee_minor: z.literal(0).nullable(),
+  reason: z.string().nullable(),
+  can_withdraw: z.boolean(),
+})
+export type ProcessingItem = z.infer<typeof processingSchema>
+
 export const versionSchema = z.object({
   version_no: z.number().int(),
   sha256: z.string(),

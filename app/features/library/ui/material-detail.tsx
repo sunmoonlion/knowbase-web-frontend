@@ -47,6 +47,7 @@ import {
   type Draft,
 } from '../model/library'
 import { DescriptionForm } from './description-form'
+import { FailureReason, ProcessingPanel } from './processing-panel'
 import { ErrorNote } from './error-note'
 
 const sectionClass = 'space-y-3 rounded-lg border p-4'
@@ -200,12 +201,7 @@ export function MaterialDetail({
           vocabulary={vocabulary}
           actions={actions}
         />
-        <VersionsSection
-          key={entry.material.material_id}
-          entry={entry}
-          csrfToken={csrfToken}
-          actions={actions}
-        />
+        <VersionsSection key={entry.material.material_id} entry={entry} csrfToken={csrfToken} />
         <DisplaySection entry={entry} actions={actions} />
         <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
         {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
@@ -313,15 +309,7 @@ function DescriptionSection({
   )
 }
 
-function VersionsSection({
-  entry,
-  csrfToken,
-  actions,
-}: {
-  entry: Entry
-  csrfToken: string
-  actions: Actions
-}) {
+function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string }) {
   const t = useTranslations('library.detail')
   const format = useFormatter()
   const id = entry.material.material_id
@@ -386,15 +374,6 @@ function VersionsSection({
               >
                 {open === v.version_no ? t('hideReadings') : t('showReadings')}
               </button>
-              {processable ? (
-                <button
-                  type="button"
-                  className="text-primary underline"
-                  onClick={() => actions.process.mutate({ id, versionNo: v.version_no })}
-                >
-                  {t('processThis')}
-                </button>
-              ) : null}
             </div>
             <Link
               className="inline-flex min-h-10 items-center text-sm underline"
@@ -411,17 +390,21 @@ function VersionsSection({
                   .map((u) => u.use.slice(4))}
               />
             )}
+            {open === v.version_no && processable && (
+              <ProcessingPanel id={id} version={v.version_no} csrfToken={csrfToken} />
+            )}
             {open === v.version_no ? (
               <Readings
                 id={id}
                 versionNo={v.version_no}
+                receiptsOnly={processable}
                 holding={location?.version === v.version_no ? location.holding : null}
               />
             ) : null}
           </li>
         ))}
       </ul>
-      <ErrorNote error={versions.error ?? actions.process.error} />
+      <ErrorNote error={versions.error} />
       {canAddVersion(entry) ? (
         <div className="space-y-2 border-t pt-3 text-sm">
           <label className="block space-y-2">
@@ -512,7 +495,9 @@ function Readings({
   id,
   versionNo,
   holding,
+  receiptsOnly,
 }: {
+  receiptsOnly: boolean
   id: string
   versionNo: number
   holding: string | null
@@ -522,22 +507,32 @@ function Readings({
   if (renditions.isPending) return <p className="text-muted-foreground text-xs">{t('loading')}</p>
   if (renditions.isError) return <ErrorNote error={renditions.error} />
   const found = renditions.data ?? []
+  if (receiptsOnly && !found.length) return null
   return (
-    <ul className="ml-4 space-y-1 text-xs">
-      {(['text', 'pages', 'table', 'index'] as const).map((kind) => {
-        const latest = found.filter((r) => r.kind === kind).at(-1)
-        const reason =
-          latest && typeof latest.detail.reason === 'string' ? latest.detail.reason : null
-        return (
-          <li key={kind}>
-            <span className="font-medium">{t(kind)}</span>
-            {': '}
-            {latest ? t(`status.${latest.status}`) : t('none')}
-            {reason ? ` · ${reason}` : null}
-          </li>
-        )
-      })}
-    </ul>
+    <div>
+      {receiptsOnly && <h4 className="text-sm font-medium">{t('receipts')}</h4>}
+      <ul className="ml-4 space-y-1 text-xs">
+        {(['text', 'pages', 'table', 'index'] as const).map((kind) => {
+          const latest = found.filter((r) => r.kind === kind).at(-1)
+          if (receiptsOnly && !latest) return null
+          const reason =
+            latest && typeof latest.detail.reason === 'string' ? latest.detail.reason : null
+          return (
+            <li key={kind}>
+              <span className="font-medium">{t(kind)}</span>
+              {': '}
+              {latest ? t(`status.${latest.status}`) : t('none')}
+              {reason ? (
+                <>
+                  {' '}
+                  · <FailureReason reason={reason} />
+                </>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

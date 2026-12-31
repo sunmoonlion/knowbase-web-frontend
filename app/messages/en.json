@@ -231,8 +231,8 @@
       "describeHint": "The description decides whether applications can find this material when they look for data.",
       "confirm": "The description is right; I confirm it",
       "confirmHint": "You may upload without confirming; it stays “to confirm” and is not used for resolution until you confirm it in the details.",
-      "process": "Hand to knowfeed for processing",
-      "processHint": "knowfeed produces the body text, page text and tables (matching types use domain plug-ins, such as annual-report tables); scanned files and the search index are done by knowbase through RAGFlow. knowfeed processes only this file and keeps no copy. Ticking this adopts processing.",
+      "process": "Extract text for free, including pages for PDFs. Tables require separate approval.",
+      "processHint": "KnowFeed reads only this version and keeps no copy. Check progress or withdraw unfinished requests in the material details.",
       "defaultShown": "New uploads will appear in {apps}. Additional versions are excluded.",
       "defaultNotShown": "After upload it is not shown to any application; use the display buttons in the details.",
       "submit": "Upload",
@@ -343,7 +343,8 @@
       "part_changed": "Part mismatch. Check the original file.",
       "upload_saved": "Already saved. Check the batch.",
       "folder_changed": "Folder changed. Refresh and choose again.",
-      "upload_not_found": "Transfer unavailable. Check the batch and account."
+      "upload_not_found": "Transfer unavailable. Check the batch and account.",
+      "processing_unavailable": "Processing isn't available for this format. Clear the processing option to save the original."
     },
     "categories": {
       "uploaded": "Uploaded or converted",
@@ -390,9 +391,8 @@
       "download": "Download",
       "hideReadings": "Hide readings",
       "showReadings": "Show readings",
-      "processThis": "Process",
       "newVersion": "Upload a new version",
-      "processNew": "Hand this version to knowfeed for processing",
+      "processNew": "Extract text for free, including pages for PDFs. Tables require separate approval.",
       "uploadVersion": "Upload version",
       "authorizations": "Permissions for this version",
       "reviewBase": "You selected version {previous}. The library now reports version {latest}.",
@@ -412,6 +412,30 @@
         "pending": "Processing",
         "ready": "Ready",
         "failed": "Failed"
+      },
+      "receipts": "Reading receipts",
+      "reportMissing": "No periodic report was identified. Consolidated statements could not be extracted.",
+      "noText": "No body text was found.",
+      "unreadable": "The original could not be read.",
+      "noStatements": "No statements were found.",
+      "processing": {
+        "title": "Processing this version",
+        "available": "Available",
+        "queued": "Queued",
+        "unconfirmed": "Awaiting verification",
+        "ready": "Ready",
+        "failed": "Failed",
+        "withdrawn": "Withdrawn",
+        "confirm": "Confirm free extraction of {kind}",
+        "retry": "Retry only {kind} for free",
+        "withdraw": "Withdraw {kind} processing",
+        "tableHint": "Consolidated statements in periodic reports only.",
+        "refresh": "Check progress",
+        "lookup": "Look up original request",
+        "unknown": "Checking the original request. Do not resubmit.",
+        "changed": "The material or rules changed. Review the new options.",
+        "receipt": "Request {id}",
+        "none": "No processing options for this version."
       }
     },
     "display": {
