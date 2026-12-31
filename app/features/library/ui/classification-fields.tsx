@@ -130,7 +130,7 @@ export function ClassificationFields({
   }
   const retired = value.industry && !v.industries.some((n) => n.active && n.code === value.industry)
   return (
-    <div className="col-span-full grid w-full min-w-0 grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+    <div className="col-span-full grid w-full min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-2 text-sm">
       <label className="min-w-0 space-y-1">
         <span className="font-medium">
           {t('industry')}
@@ -172,7 +172,12 @@ export function ClassificationFields({
             !services.length &&
             !value.specialties.length &&
             (value.classification_revision === null ? (
-              <Button type="button" variant="outline" onClick={() => change({})}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-8 max-w-full whitespace-normal"
+                onClick={() => change({})}
+              >
                 {t('markEmpty')}
               </Button>
             ) : (

@@ -177,18 +177,26 @@ export const recognitionSchema = z.object({
   read_first_page: z.boolean(),
 })
 
-export const renditionSchema = z.object({
-  current: z.boolean(),
-  kind: z.string(),
-  rendition_no: z.number().int(),
-  processor: z.string(),
-  processor_version: z.string(),
-  status: z.string(),
-  sha256: z.string().nullable(),
-  detail: z.record(z.string(), z.unknown()),
-  created_at: isoDateTime,
-  ready_at: isoDateTime.nullable(),
-})
+const indexStatus = z.enum(['pending', 'ready', 'unconfirmed', 'failed', 'unavailable'])
+export const renditionSchema = z
+  .object({
+    indexes: z.partialRecord(z.enum(['web', 'evidence']), indexStatus),
+    current: z.boolean(),
+    kind: z.string(),
+    rendition_no: z.number().int(),
+    processor: z.string(),
+    processor_version: z.string(),
+    status: z.string(),
+    sha256: z.string().nullable(),
+    detail: z.record(z.string(), z.unknown()),
+    created_at: isoDateTime,
+    ready_at: isoDateTime.nullable(),
+  })
+  .refine((r) =>
+    r.kind === 'text' && r.current
+      ? !!r.indexes.web && !!r.indexes.evidence
+      : Object.keys(r.indexes).length === 0,
+  )
 
 export const useSchema = z.object({
   use: z.string(),
@@ -347,6 +355,7 @@ export type OfferInput = {
 }
 export type ReadingPage = z.infer<typeof readingPageSchema>
 export type ReadWindow = {
+  search_id?: string
   seek?: number
   rendition?: ReadingPin
   sheet: number
@@ -427,6 +436,31 @@ const readReceipt = z.object({
         scanned: position,
         returned: z.array(rowIndex).max(50),
       }),
+    )
+    .or(
+      z
+        .object({
+          kind: z.literal('passages'),
+          rendition: readingPin,
+          positions: z
+            .array(
+              z
+                .object({
+                  page: rowIndex.nullable(),
+                  line: rowIndex.nullable(),
+                  start: position,
+                  end: rowIndex,
+                })
+                .refine(
+                  (pos) => (pos.page === null) !== (pos.line === null) && pos.end > pos.start,
+                ),
+            )
+            .min(1)
+            .max(20),
+        })
+        .refine((p) =>
+          p.positions.every((pos) => (pos.page !== null) === (p.rendition.kind === 'pages')),
+        ),
     )
     .or(
       z.object({

@@ -15,7 +15,7 @@ import type {
   ReadingPin,
   ReadWindow,
 } from '@/contracts/library'
-import { useMarks, useReadingPage, useRenditions } from '../api/library'
+import { errorCode, useMarks, useReadingPage, useRenditions } from '../api/library'
 import { Controls, MarkEditor, MarkList, sameReading, useNote } from './reading-marks'
 import { ErrorNote } from './error-note'
 
@@ -225,19 +225,50 @@ function Reader({
     pin ? { ...query, rendition: pin } : query,
     csrfToken,
   )
+  const receipt = query.search_id && (
+    <div className="space-y-2 text-sm break-all">
+      <p>{t('numberOfSearch', { id: query.search_id })}</p>
+      {result.isError && result.data && (
+        <p>
+          {t('previousResult', { version: result.data.version_no, count: result.data.rows.length })}
+        </p>
+      )}
+      {errorCode(result.error) !== 'index_unavailable' && (
+        <Button type="button" variant="outline" onClick={() => void result.refetch()}>
+          {t('recall')}
+        </Button>
+      )}
+    </div>
+  )
   if (result.isFetching || result.isPending) return <p role="status">{t('checking')}</p>
   if (result.isError)
     return (
       <div className="space-y-2">
         <ErrorNote error={result.error} />
+        {query.search_id && (
+          <>
+            {receipt}
+            <Button
+              type="button"
+              onClick={() => {
+                setTerm('')
+                setQuery(start)
+              }}
+            >
+              {t('direct')}
+            </Button>
+          </>
+        )}
         {query.seek && (
           <Button type="button" onClick={() => setQuery(start)}>
             {labelsForMarks('stale')}
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={() => void result.refetch()}>
-          {t('reload')}
-        </Button>
+        {!query.search_id && (
+          <Button type="button" variant="outline" onClick={() => void result.refetch()}>
+            {t('reload')}
+          </Button>
+        )}
       </div>
     )
   const page = result.data
@@ -247,8 +278,13 @@ function Reader({
       {label}
     </option>
   ))
-  const update = (change: Partial<ReadWindow>) =>
-    setQuery({ ...query, seek: undefined, offset: 0, ...change })
+  const update = (change: Partial<ReadWindow>) => {
+    const next = { ...query, seek: undefined, offset: 0, ...change }
+    setQuery({
+      ...next,
+      search_id: next.term && page.kind !== 'table' ? crypto.randomUUID() : undefined,
+    })
+  }
   const last = page.offset + page.rows.length
   const active = located ?? query.seek
   const ranges =
@@ -369,6 +405,7 @@ function Reader({
           end: last,
         })}
       </p>
+      {receipt}
       {query.term && (
         <p className="break-all">
           {query.field === null ? t('all') : labels[query.field]} · {query.term}

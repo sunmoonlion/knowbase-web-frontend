@@ -342,6 +342,9 @@
       "reader_too_large": "Preview limit exceeded. Download this version or check available readings.",
       "unknown_sheet": "Worksheet not found.",
       "unknown_column": "Column not found.",
+      "index_unavailable": "Full-text search is unavailable for this reading. You can still read it directly.",
+      "search_already_requested": "Check the existing search using its number.",
+      "search_id_required": "Enter the text to find.",
       "reading_unavailable": "Inline reading is unavailable for this version.",
       "format_unreadable": "Unable to parse this original safely.",
       "upload_review_changed": "Versions changed. Check and compare again.",
@@ -418,9 +421,12 @@
       "text": "Body text",
       "pages": "Page text",
       "table": "Tables",
-      "index": "Search index",
+      "web": "Web text index · Body v{edition}",
+      "evidence": "Evidence index · Body v{edition}",
       "none": "Not yet",
       "status": {
+        "unconfirmed": "Awaiting verification",
+        "unavailable": "Unavailable",
         "pending": "Processing",
         "ready": "Ready",
         "failed": "Failed"
@@ -527,6 +533,9 @@
       "loading": "Checking access…"
     },
     "reads": {
+      "passages": "Excerpts only · {positions}",
+      "passagePage": "Page {n}, characters {first}–{last}",
+      "passageLine": "Line {n}, characters {first}–{last}",
       "taskRows": "Returned {count} facts",
       "title": "Who read it",
       "none": "No matching read receipts found.",
@@ -1033,6 +1042,10 @@
       "choose": "Choose a reading",
       "failed": "Unable to check processed versions.",
       "unavailable": "No online reading is available for this version. Check the file and processing status below.",
+      "previousResult": "The previous receipt for v{version} returned {count} results. Access needs to be verified again.",
+      "numberOfSearch": "Search ID {id}",
+      "recall": "Check this search",
+      "direct": "Read this version directly",
       "pageRange": "v{version} · Searched {scanned} supplied pages. Showing {start}–{end} of {count} matches.",
       "page": "Page {page} · ",
       "blankPage": "No text was extracted for this page."

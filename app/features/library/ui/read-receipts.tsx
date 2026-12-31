@@ -68,10 +68,22 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                           t(r.reading.layer) + ' · '}
                         {r.reading.kind === 'run_facts'
                           ? t('taskRows', { count: r.reading.ids.length })
-                          : t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
-                              count: r.reading.scanned,
-                              positions: r.reading.returned.join(', ') || '—',
-                            })}
+                          : r.reading.kind === 'passages'
+                            ? t('passages', {
+                                positions: r.reading.positions
+                                  .map((pos) =>
+                                    t(pos.page ? 'passagePage' : 'passageLine', {
+                                      n: pos.page ?? pos.line ?? 0,
+                                      first: pos.start + 1,
+                                      last: pos.end,
+                                    }),
+                                  )
+                                  .join(' · '),
+                              })
+                            : t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
+                                count: r.reading.scanned,
+                                positions: r.reading.returned.join(', ') || '—',
+                              })}
                       </p>
                     )}
                     <p>SHA-256 {r.sha256}</p>

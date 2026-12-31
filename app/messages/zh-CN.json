@@ -342,6 +342,9 @@
       "reader_too_large": "原件或本页超过预览范围，请下载本版或查看可用读法。",
       "unknown_sheet": "原件没有该工作表。",
       "unknown_column": "原件没有该列。",
+      "index_unavailable": "本版所选读法的全文索引暂不可用。仍可直接阅读。",
+      "search_already_requested": "这次查找已有编号，请按原号查回。",
+      "search_id_required": "请重新填写查找内容。",
       "reading_unavailable": "本版暂不能在此直接阅读。",
       "format_unreadable": "这份原件无法安全解析。",
       "upload_review_changed": "已有版本发生变化，请查回原项重新比较。",
@@ -418,9 +421,12 @@
       "text": "正文",
       "pages": "按页文字",
       "table": "表格",
-      "index": "检索索引",
+      "web": "网页全文索引 · 正文 v{edition}",
+      "evidence": "取证索引 · 正文 v{edition}",
       "none": "还没有",
       "status": {
+        "unconfirmed": "结果待核",
+        "unavailable": "暂不可用",
         "pending": "加工中",
         "ready": "就绪",
         "failed": "没成"
@@ -527,6 +533,9 @@
       "loading": "核对查阅权限中…"
     },
     "reads": {
+      "passages": "仅交回片段 · {positions}",
+      "passagePage": "第 {n} 页第 {first} 至 {last} 字",
+      "passageLine": "第 {n} 行第 {first} 至 {last} 字",
       "taskRows": "返回 {count} 条事实",
       "title": "谁读过",
       "none": "未查到对应的读取回执。",
@@ -1033,6 +1042,10 @@
       "choose": "选择读法",
       "failed": "暂时无法核对加工版本。",
       "unavailable": "本版暂无可核对的在线读法。请在下方核对原件和加工状态。",
+      "previousResult": "上次回执已交回 v{version} 的 {count} 项结果。查看原文前需重新核权。",
+      "numberOfSearch": "查找编号 {id}",
+      "recall": "按原号查回",
+      "direct": "直接阅读本版",
       "pageRange": "v{version} · 检索 {scanned} 个已提供的页面，符合 {count} 页，当前第 {start} 至 {end} 项。",
       "page": "第 {page} 页 · ",
       "blankPage": "本页没有提取到文字。"

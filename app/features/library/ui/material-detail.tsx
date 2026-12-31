@@ -510,12 +510,15 @@ function Readings({
   if (renditions.isError) return <ErrorNote error={renditions.error} />
   const found = renditions.data ?? []
   if (receiptsOnly && !found.length) return null
+  const body = found.find((row) => row.kind === 'text' && row.current)
   return (
     <div>
       {receiptsOnly && <h4 className="text-sm font-medium">{t('receipts')}</h4>}
       <ul className="ml-4 space-y-1 text-xs">
-        {(['text', 'pages', 'table', 'index'] as const).map((kind) => {
-          const latest = found.filter((r) => r.kind === kind).at(-1)
+        {(['text', 'pages', 'table'] as const).map((kind) => {
+          const latest =
+            found.find((r) => r.kind === kind && r.current) ??
+            found.filter((r) => r.kind === kind).at(-1)
           if (receiptsOnly && !latest) return null
           const reason =
             latest && typeof latest.detail.reason === 'string' ? latest.detail.reason : null
@@ -533,7 +536,23 @@ function Readings({
             </li>
           )
         })}
+        {body &&
+          (['web', 'evidence'] as const).map((purpose) => (
+            <li key={purpose}>
+              {t(purpose, { edition: body.rendition_no })} · {t(`status.${body.indexes[purpose]}`)}
+            </li>
+          ))}
       </ul>
+      {!receiptsOnly && body && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={renditions.isFetching}
+          onClick={() => void renditions.refetch()}
+        >
+          {t('processing.refresh')}
+        </Button>
+      )}
     </div>
   )
 }
@@ -614,7 +633,7 @@ function LicenseSection({ entry, actions }: { entry: Entry; actions: Actions }) 
       {canChangeLicense(entry) ? (
         <div className="space-y-2 text-sm">
           <select
-            className="h-8 rounded-lg border px-2"
+            className="h-8 max-w-full rounded-lg border px-2"
             value={target}
             onChange={(event) => {
               setTarget(event.target.value)

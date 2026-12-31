@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { z } from 'zod'
 import type { AssetPageState } from '../model/library'
 
@@ -663,7 +663,7 @@ export function useSubscriptions() {
 function pinnedFile(
   id: string,
   versionNo: number,
-  action: 'sources' | 'content' | 'reader' | 'renditions' | 'marks' | 'facts',
+  action: 'sources' | 'content' | 'reader' | `reader/${string}` | 'renditions' | 'marks' | 'facts',
   holding?: string | null,
 ) {
   return (
@@ -733,23 +733,33 @@ export function useReadingPage(
   query: ReadWindow,
   csrfToken: string,
 ) {
+  const requested = useRef<string | undefined>(undefined)
   const id = entry.material.material_id
   const { version_no, sha256 } = entry.version
   return useQuery({
     ...currentHolding,
     queryKey: [...keys.entry(id), 'reading', version_no, sha256, holding, query],
     queryFn: async ({ signal }) => {
+      const search = query.search_id
+      const recall = !!search && requested.current === search
+      requested.current = search
       const page = parse(
         readingPageSchema,
-        await requestJson<unknown>(pinnedFile(id, version_no, 'reader', holding), {
-          method: 'POST',
-          csrfToken,
-          signal,
-          body: { sha256, ...query },
-        }),
+        recall
+          ? await requestJson<unknown>(
+              pinnedFile(id, version_no, `reader/${seg(search)}`, holding),
+              { signal },
+            )
+          : await requestJson<unknown>(pinnedFile(id, version_no, 'reader', holding), {
+              method: 'POST',
+              csrfToken,
+              signal,
+              body: { sha256, ...query },
+            }),
       )
       const width = page.kind === 'table' ? page.columns.length : 1
       if (
+        (search && page.read_id !== search) ||
         page.rendition?.kind !== query.rendition?.kind ||
         page.rendition?.sha256 !== query.rendition?.sha256 ||
         page.rendition?.rendition_no !== query.rendition?.rendition_no ||

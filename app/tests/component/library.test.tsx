@@ -1178,6 +1178,7 @@ describe('LibraryWorkspace', () => {
               [1, 2].map((n) => ({
                 kind: 'table',
                 processor: 'knowfeed',
+                indexes: {},
                 processor_version: '3',
                 status: 'ready',
                 detail: {},
@@ -1228,6 +1229,7 @@ describe('LibraryWorkspace', () => {
     const meta = {
       kind: 'table',
       processor: 'knowfeed',
+      indexes: {},
       processor_version: '3',
       status: 'ready',
       detail: {},
@@ -1392,6 +1394,88 @@ describe('LibraryWorkspace', () => {
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
     expect(screen.queryByText('50000')).toBeNull()
   })
+
+  it.each(['断线', '索引缺失', '结果为零'])(
+    '本版原文查找覆盖 %s，原号查回不再派发',
+    async (mode) => {
+      const t = messages.library.reader
+      const item = entry('doc', 'uploaded', '文字.txt')
+      item.version.media_type = 'text/plain'
+      search = new URLSearchParams('material=doc&version_no=1')
+      const requests: string[] = []
+      let original = ''
+      const reply = (value: string, read_id: string = crypto.randomUUID()) =>
+        json({
+          kind: 'lines',
+          rendition: null,
+          sha256: item.version.sha256,
+          version_no: 1,
+          sheet: 0,
+          sheets: [''],
+          columns: [],
+          rows: value ? [{ number: 1, values: [value] }] : [],
+          read_id,
+          offset: 0,
+          scanned: 1,
+          total: value ? 1 : 0,
+        })
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.endsWith('/materials/doc?version_no=1')) return json(item)
+          if (url.endsWith('/versions')) return json([item.version])
+          if (url.endsWith('/renditions')) return json([])
+          if (url.endsWith('/reader')) {
+            const q = JSON.parse(String(init?.body))
+            if (!q.term) return reply('原件第一行')
+            requests.push(String(init?.method))
+            original = q.search_id
+            if (mode === '断线') throw Error('lost')
+            if (mode === '索引缺失') return json({ code: 'index_unavailable' }, 503)
+            return reply('', original)
+          }
+          if (url.endsWith('/reader/' + original)) {
+            requests.push(String(init?.method))
+            return requests.length === 2
+              ? reply('命中第一行', original)
+              : json({ code: 'not_found' }, 404)
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      fireEvent.click(await screen.findByRole('button', { name: t.open }))
+      await screen.findByText('原件第一行', { selector: '[data-reading-number]' })
+      fireEvent.change(screen.getByLabelText(t.find), { target: { value: '第一行' } })
+      fireEvent.click(screen.getByRole('button', { name: t.submit }))
+      await waitFor(() => expect(original).toMatch(/^[0-9a-f-]{36}$/))
+      expect(await screen.findByText(new RegExp(original))).toBeVisible()
+      expect(screen.queryByText('原件第一行')).toBeNull()
+      if (mode === '断线') {
+        fireEvent.click(screen.getByRole('button', { name: t.recall }))
+        expect(
+          await screen.findByText('命中第一行', { selector: '[data-reading-number]' }),
+        ).toBeVisible()
+        expect(requests).toEqual(['POST', 'GET'])
+        fireEvent.click(screen.getByRole('button', { name: t.recall }))
+        expect(await screen.findByText(/上次回执已交回 v1 的 1 项结果/)).toBeVisible()
+        expect(screen.getByText(new RegExp(original))).toBeVisible()
+        expect(screen.queryByText('命中第一行')).toBeNull()
+        expect(requests).toEqual(['POST', 'GET', 'GET'])
+      } else if (mode === '索引缺失') {
+        expect(screen.getByText(messages.library.errors.index_unavailable)).toBeVisible()
+        fireEvent.click(screen.getByRole('button', { name: t.direct }))
+        expect(
+          await screen.findByText('原件第一行', { selector: '[data-reading-number]' }),
+        ).toBeVisible()
+        expect(requests).toEqual(['POST'])
+      } else {
+        expect(screen.queryByText(messages.library.errors.index_unavailable)).toBeNull()
+        expect(screen.getByRole('button', { name: t.reset })).toBeVisible()
+        expect(requests).toEqual(['POST'])
+      }
+    },
+  )
   it('选择指定加工修订，保留不连续的原页码，错版不能沿用预览', async () => {
     const item = entry('doc', 'uploaded', '采集原件.pdf')
     const t = messages.library.reader
@@ -1400,6 +1484,7 @@ describe('LibraryWorkspace', () => {
       ...selection,
       current: false,
       processor: 'knowfeed',
+      indexes: {},
       processor_version: '1',
       status: 'ready',
       detail: {},
@@ -2144,6 +2229,13 @@ describe('LibraryWorkspace', () => {
       const second = crypto.randomUUID()
       const receipt = {
         receipt_id: first,
+        reading: owner
+          ? null
+          : {
+              kind: 'passages',
+              rendition: { kind: 'pages', rendition_no: 3, sha256: 'c'.repeat(64) },
+              positions: [{ page: 17, line: null, start: 10, end: 16 }],
+            },
         material_id: id,
         at: '2026-12-16T12:00:00Z',
         version_no: 2,
@@ -2184,6 +2276,9 @@ describe('LibraryWorkspace', () => {
       expect(urls).toHaveLength(0)
       fireEvent.click(open)
       expect(await screen.findByText('回执 ' + first)).toBeVisible()
+      fireEvent.click(screen.getByText('回执 ' + first))
+      if (owner) expect(screen.queryByText(/仅交回片段/)).toBeNull()
+      else expect(screen.getByText(/仅交回片段 · 第 17 页第 11 至 16 字/)).toBeVisible()
       expect(screen.getByText((owner ? t.role.other : t.role.self) + ' · knowbench')).toBeVisible()
       fireEvent.click(screen.getByRole('button', { name: t.older }))
       expect(await screen.findByText('回执 ' + second)).toBeVisible()
@@ -3098,7 +3193,22 @@ describe('ProcessingPanel', () => {
         if (url.includes('/library/materials?')) return json(shelf([doc]))
         if (url.endsWith('/materials/copy?version_no=1')) return json(doc)
         if (url.endsWith('/versions')) return json([doc.version])
-        if (url.endsWith('/renditions')) return json([])
+        if (url.endsWith('/renditions'))
+          return json([
+            {
+              kind: 'text',
+              current: true,
+              rendition_no: 2,
+              processor: 'knowfeed',
+              processor_version: '1',
+              indexes: { web: 'ready', evidence: 'unconfirmed' },
+              status: 'ready',
+              detail: {},
+              sha256: doc.version.sha256,
+              created_at: doc.version.created_at,
+              ready_at: doc.version.created_at,
+            },
+          ])
         if (!url.includes('/processing')) return
         if (init?.method === 'DELETE') {
           writes.push(url)
@@ -3112,6 +3222,8 @@ describe('ProcessingPanel', () => {
     )
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
     fireEvent.click(await screen.findByRole('button', { name: '看读法' }))
+    expect(await screen.findByText('网页全文索引 · 正文 v2 · 就绪')).toBeVisible()
+    expect(screen.getByText('取证索引 · 正文 v2 · 结果待核')).toBeVisible()
     fireEvent.click(await screen.findByText('撤回表格加工'))
     await screen.findByText(new RegExp(operation + ' · 已撤回'))
     await waitFor(() => expect(screen.queryByText('撤回表格加工')).toBeNull())
