@@ -79,11 +79,12 @@ export const shelfPageSchema = z
     basis_counts: z.record(z.string(), count),
     years: z.array(z.number().int()),
     unconfirmed: count,
+    classification_pending: count,
     next_cursor: z.string().min(1).nullable(),
   })
   .refine(
-    ({ items, total, overall }) =>
-      total <= overall &&
+    ({ items, total, overall, classification_pending }) =>
+      total + classification_pending <= overall &&
       items.length <= total &&
       new Set(items.map((item) => item.material.material_id)).size === items.length,
   )

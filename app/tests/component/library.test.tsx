@@ -168,6 +168,7 @@ function shelf(
     total,
     years: [2025],
     unconfirmed: 0,
+    classification_pending: 0,
     basis_counts: Object.fromEntries(
       items.map(({ holding }) => [
         holding.basis,
@@ -1557,6 +1558,27 @@ describe('LibraryWorkspace', () => {
         }),
       ]),
     )
+  })
+  it('待核归属不计入查全数量，保留清除入口', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (
+          url.includes('/library/materials?') &&
+          new URL(url, 'https://base.test').searchParams.has('classification')
+        ) {
+          return json({ ...shelf([]), overall: 2, classification_pending: 2 })
+        }
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByText('高级筛选'))
+    fireEvent.click(await screen.findByLabelText('未分类'))
+    expect(await screen.findByText(/另有 2 份分类待核/)).toBeVisible()
+    expect(screen.queryByText(messages.library.shelf.noMatch)).toBeNull()
+    fireEvent.click(screen.getByLabelText('未分类'))
+    await waitFor(() => expect(screen.queryByText(/另有 2 份分类待核/)).toBeNull())
   })
   it('行业和专业按组筛选，清空后不发送旧选择', async () => {
     const seen: URLSearchParams[] = []

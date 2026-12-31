@@ -168,6 +168,16 @@ export function ClassificationFields({
             onChange={(e) => lookup(e.target.value)}
           />
           {picker('service_industries')}
+          {!filter &&
+            !services.length &&
+            !value.specialties.length &&
+            (value.classification_revision === null ? (
+              <Button type="button" variant="outline" onClick={() => change({})}>
+                {t('markEmpty')}
+              </Button>
+            ) : (
+              <p className="text-xs">{t('emptyOnSave')}</p>
+            ))}
           {(filter || services.length > 0 || value.specialties.length > 0) && picker('specialties')}
         </div>
       )}

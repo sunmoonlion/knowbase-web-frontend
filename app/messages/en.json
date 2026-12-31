@@ -209,7 +209,9 @@
       "market": "Market",
       "depth": "Depth",
       "frequency": "Frequency",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "markEmpty": "Leave service assignments empty",
+      "emptyOnSave": "Saving will record no service assignments."
     },
     "upload": {
       "directTitle": "Upload a file from {app}",
@@ -599,7 +601,8 @@
       },
       "findKnowledge": "Find knowledge in the market",
       "marketMissing": "The knowledge market is currently unavailable.",
-      "clearAll": "Clear search and filters"
+      "clearAll": "Clear search and filters",
+      "incomplete": "Found {count}. Another {pending} require classification review and are excluded. Clear the classification filters to see the original materials."
     },
     "consents": {
       "kind": {

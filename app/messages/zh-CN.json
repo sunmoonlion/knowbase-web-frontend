@@ -209,7 +209,9 @@
       "market": "市场",
       "depth": "深度",
       "frequency": "更新频率",
-      "forecast": "盈利预测"
+      "forecast": "盈利预测",
+      "markEmpty": "暂不指定服务归属",
+      "emptyOnSave": "保存后记为没有服务归属。"
     },
     "upload": {
       "directTitle": "从 {app} 来到这里上传资料",
@@ -599,7 +601,8 @@
       },
       "findKnowledge": "到市场找知识",
       "marketMissing": "暂时无法打开知识市场。",
-      "clearAll": "清除查找条件"
+      "clearAll": "清除查找条件",
+      "incomplete": "已查到 {count} 份，另有 {pending} 份分类待核，未计入结果。清除分类条件可查看原资料。"
     },
     "consents": {
       "kind": {

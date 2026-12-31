@@ -523,7 +523,12 @@ function KnowledgeShelf({
           <AssetPages pages={entries} onChange={resetSelection} />
           {entries.data && (
             <p role="status" className="text-muted-foreground pb-2 text-xs">
-              {t('total', { count: entries.data.total })}
+              {entries.data.classification_pending
+                ? t('incomplete', {
+                    count: entries.data.total,
+                    pending: entries.data.classification_pending,
+                  })
+                : t('total', { count: entries.data.total })}
             </p>
           )}
           {entries.isPending ? <p className="text-sm">{t('loading')}</p> : null}
@@ -532,7 +537,7 @@ function KnowledgeShelf({
             <div className="space-y-3 py-6 text-center text-sm">
               {filtered ? (
                 <>
-                  <p>{t('noMatch')}</p>
+                  {!entries.data.classification_pending && <p>{t('noMatch')}</p>}
                   <Button
                     type="button"
                     variant="outline"
