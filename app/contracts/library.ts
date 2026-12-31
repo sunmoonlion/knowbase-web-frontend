@@ -18,6 +18,9 @@ export const descriptionSchema = z.object({
   edition: z.string(),
   topics: z.array(z.string()),
   industry: z.string().nullable(),
+  classification_revision: z.number().int().positive().nullable(),
+  service_industries: z.array(z.string()),
+  specialties: z.array(z.string()),
   language: z.string().nullable(),
   attributes: z.record(z.string(), z.unknown()),
   status: z.string(),
@@ -92,13 +95,22 @@ export const usageSchema = z.object({
   accepted: z.array(z.string()),
 })
 
+const classificationNode = z.object({
+  code: z.string().min(1),
+  label: z.string().min(1),
+  parent: z.string().nullable(),
+  active: z.boolean(),
+})
+
 export const vocabularySchema = z.object({
   version: z.number().int(),
   doc_classes: z.record(z.string(), z.object({ name: z.string(), publisher: z.string() })),
   doc_types: z.record(z.string(), z.object({ name: z.string(), class: z.string() })),
   editions: z.record(z.string(), z.string()),
   topics: z.record(z.string(), z.string()),
-  industries: z.array(z.string()),
+  classification_revision: z.number().int().positive(),
+  industries: z.array(classificationNode),
+  specialties: z.array(classificationNode.extend({ industry: z.string().min(1) })),
   languages: z.record(z.string(), z.string()),
   research: z.object({
     applies_to: z.string().min(1),
@@ -114,7 +126,13 @@ export const vocabularySchema = z.object({
 })
 
 export const recognitionSchema = z.object({
-  description: descriptionSchema.omit({ status: true, vocab_version: true, resolvable: true }),
+  description: descriptionSchema.omit({
+    service_industries: true,
+    specialties: true,
+    status: true,
+    vocab_version: true,
+    resolvable: true,
+  }),
   fields: z.array(z.string()),
   rules_version: z.number().int(),
   read_first_page: z.boolean(),

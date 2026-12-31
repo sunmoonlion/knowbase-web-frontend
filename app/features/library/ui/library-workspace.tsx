@@ -31,6 +31,7 @@ import {
 } from '../api/library'
 import {
   EMPTY_FILTERS,
+  classificationQuery,
   formatBytes,
   paths,
   usagePercent,
@@ -248,7 +249,7 @@ function KnowledgeShelf({
       subject: filters.subject.trim(),
       basis: filters.basis,
       topic: filters.topic,
-      industry: filters.industry,
+      classification: classificationQuery(filters.classification),
       data_format: filters.dataFormat,
       institution: filters.institution.trim(),
       analyst: filters.analyst.trim(),

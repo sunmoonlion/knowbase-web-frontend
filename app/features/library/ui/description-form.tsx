@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 
+import { ClassificationFields } from './classification-fields'
 import type { Vocabulary } from '@/contracts/library'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -167,24 +168,12 @@ export function DescriptionForm({
           ))}
         </select>
       </label>
-      <label className="space-y-1 text-sm">
-        <span className="font-medium">
-          {t('industry')}
-          {pending('industry')}
-        </span>
-        <select
-          className={selectClass}
-          value={draft.industry}
-          onChange={(event) => set({ industry: event.target.value })}
-        >
-          <option value="">{t('notSet')}</option>
-          {vocabulary.industries.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ClassificationFields
+        vocabulary={vocabulary}
+        value={draft}
+        set={set}
+        pending={pending('industry')}
+      />
       <label className="space-y-1 text-sm">
         <span className="font-medium">
           {t('language')}

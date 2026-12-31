@@ -76,7 +76,7 @@ export type Filters = {
   analyst: string
   rating: string
   topic: string
-  industry: string
+  classification: SearchGroup[] | null
   dataFormat: string
   subject: string
   docClass: string
@@ -106,7 +106,7 @@ export const EMPTY_FILTERS: Filters = {
   analyst: '',
   rating: '',
   topic: '',
-  industry: '',
+  classification: null,
   dataFormat: '',
   subject: '',
   docClass: '',
@@ -137,7 +137,49 @@ export function usagePercent(used: number, quota: number) {
 
 // —— 描述表单（接词表各维度，0049 第六节）：表单里一律是字符串 ——
 
-export type Draft = {
+export type Assignment = {
+  industry: string
+  classification_revision: number | null
+  service_industries: string[]
+  specialties: string[]
+}
+export type SearchGroup = Assignment & { descendants: boolean; unclassified: boolean }
+
+export function classificationQuery(groups: SearchGroup[] | null) {
+  if (!groups?.length) return null
+  return JSON.stringify({
+    revision: groups[0].classification_revision,
+    choices: groups.map((group) => ({
+      industry: group.industry || null,
+      services: group.service_industries,
+      specialties: group.specialties,
+      descendants: group.descendants,
+      unclassified: group.unclassified,
+    })),
+  })
+}
+
+export function classificationIssue(value: Assignment, v: Vocabulary, editing: boolean) {
+  if (
+    value.classification_revision !== null &&
+    value.classification_revision !== v.classification_revision
+  )
+    return 'newer'
+  if (
+    [value.industry, ...value.service_industries].some(
+      (code) => code && !v.industries.some((n) => n.code === code && n.active),
+    )
+  )
+    return 'retired'
+  for (const code of value.specialties) {
+    const node = v.specialties.find((n) => n.code === code && n.active)
+    if (!node) return 'retired'
+    if (editing && !value.service_industries.includes(node.industry)) return 'missingService'
+  }
+  return null
+}
+
+export type Draft = Assignment & {
   partialYear?: string
   subject: string
   doc_type: string
@@ -146,7 +188,6 @@ export type Draft = {
   disclosed_on: string
   edition: string
   topics: string[]
-  industry: string
   language: string
   institution: string
   analysts: string
@@ -166,6 +207,9 @@ export const EMPTY_DRAFT: Draft = {
   edition: 'full',
   topics: [],
   industry: '',
+  classification_revision: null,
+  service_industries: [],
+  specialties: [],
   language: '',
   institution: '',
   analysts: '',
@@ -186,9 +230,11 @@ type DescriptionLike = Pick<
   | 'edition'
   | 'topics'
   | 'industry'
+  | 'classification_revision'
   | 'language'
   | 'attributes'
->
+> &
+  Partial<Pick<Assignment, 'service_industries' | 'specialties'>>
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const list = (value: unknown) =>
@@ -205,6 +251,9 @@ export function draftOf(d: DescriptionLike): Draft {
     edition: d.edition || 'full',
     topics: [...d.topics],
     industry: d.industry ?? '',
+    classification_revision: d.classification_revision,
+    service_industries: d.service_industries ?? [],
+    specialties: d.specialties ?? [],
     language: d.language ?? '',
     institution: text(a.institution),
     analysts: list(a.analysts).join('、'),
@@ -271,7 +320,13 @@ export function reviewDescription(draft: Draft, vocabulary: Vocabulary | undefin
     incompatible,
     tooMany,
     tooLong,
-    blocked: !vocabulary || !!draft.partialYear || tooMany || tooLong || incompatible.length > 0,
+    blocked:
+      !vocabulary ||
+      !!classificationIssue(draft, vocabulary, true) ||
+      !!draft.partialYear ||
+      tooMany ||
+      tooLong ||
+      incompatible.length > 0,
   }
 }
 
@@ -293,6 +348,9 @@ export function descriptionBody(draft: Draft, confirm: boolean) {
     edition: draft.edition || 'full',
     topics: draft.topics,
     industry: orNull(draft.industry),
+    service_industries: draft.service_industries,
+    specialties: draft.specialties,
+    classification_revision: draft.classification_revision,
     language: orNull(draft.language),
     attributes: attributesOf(draft),
     confirm,
@@ -323,6 +381,10 @@ export function uploadQuery(draft: Draft, options: UploadOptions) {
     const value = body[key]
     if (value) query.set(key, value)
   }
+  if (body.classification_revision)
+    query.set('classification_revision', String(body.classification_revision))
+  for (const key of ['service_industries', 'specialties'] as const)
+    for (const code of body[key]) query.append(key, code)
   query.set('edition', body.edition)
   for (const topic of body.topics) query.append('topics', topic)
   if (Object.keys(body.attributes).length) query.set('attributes', JSON.stringify(body.attributes))

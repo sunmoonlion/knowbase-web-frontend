@@ -152,6 +152,13 @@ export function ShelfResults({
                   d.disclosed_on &&
                     (research ? form('disclosedOn') : t('disclosure')) + ' ' + d.disclosed_on,
                   period && t('reportPeriod') + ' ' + period,
+                  vocabulary?.industries.find((n) => n.code === d.industry)?.label,
+                  ...d.service_industries.map(
+                    (code) => vocabulary?.industries.find((n) => n.code === code)?.label,
+                  ),
+                  ...d.specialties.map(
+                    (code) => vocabulary?.specialties.find((n) => n.code === code)?.label,
+                  ),
                   research?.institution,
                   research?.analysts,
                   research?.rating,

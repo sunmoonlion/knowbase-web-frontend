@@ -49,7 +49,16 @@ const VOCABULARY = {
   },
   editions: { full: '全文', summary: '摘要' },
   topics: { results: '业绩' },
-  industries: ['银行'],
+  classification_revision: 3,
+  industries: [
+    { code: 'ind_0021', label: '银行', active: true, parent: null },
+    { code: 'ind_0022', label: '非银行金融', active: true, parent: null },
+    { code: 'ind_0019', label: '食品饮料', active: true, parent: null },
+  ],
+  specialties: [
+    { code: 'spc_0001', industry: 'ind_0021', parent: null, label: '授信评估', active: true },
+    { code: 'spc_0002', industry: 'ind_0022', parent: null, label: '投资研究', active: true },
+  ],
   languages: { zh: '中文' },
   research: {
     applies_to: 'research',
@@ -89,6 +98,9 @@ function entry(id: string, category: string, name: string) {
         edition: 'full',
         topics: [],
         industry: null,
+        classification_revision: null,
+        service_industries: [],
+        specialties: [],
         language: null,
         attributes: {},
         status: 'confirmed',
@@ -443,7 +455,7 @@ describe('授权清单', () => {
     expect(screen.getByText(t.terms.text + ' v2')).toBeVisible()
     fireEvent.click(reset)
     await waitFor(() => expect(urls).toHaveLength(2))
-    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: '搜索资料、应用、用途或原单号' })).toHaveValue('')
     const params = urls[1].searchParams
     expect(params.get('authorization_id')).toBe(row.authorization_id)
     expect(params.get('material_id')).toBe(id)
@@ -858,7 +870,9 @@ describe('LibraryWorkspace', () => {
     await screen.findByLabelText(first.material.name)
     fireEvent.click(screen.getByRole('button', { name: '下一页' }))
     fireEvent.click(await screen.findByLabelText(second.material.name))
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '披露' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: '搜索知识、工具方法和专家方法' }), {
+      target: { value: '披露' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
     expect(screen.queryByLabelText(second.material.name)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '清空搜索' }))
@@ -927,7 +941,9 @@ describe('LibraryWorkspace', () => {
     expect(menu).toHaveAttribute('aria-expanded', 'false')
     fireEvent.change(screen.getByLabelText('知识排序'), { target: { value: 'name' } })
     fireEvent.click(screen.getByRole('button', { name: '卡片' }))
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '年报' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: '搜索知识、工具方法和专家方法' }), {
+      target: { value: '年报' },
+    })
     fireEvent.click(screen.getByRole('button', { name: '搜索个人库' }))
     const all = await screen.findByRole('link', { name: '查看全部知识' })
     expect(all).toHaveAttribute('href', '/library')
@@ -947,7 +963,7 @@ describe('LibraryWorkspace', () => {
     expect(requests).toHaveLength(4)
     fireEvent.click(screen.getByRole('button', { name: '清空搜索' }))
     expect(replace).toHaveBeenCalledWith('/library?category=uploaded')
-    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: '搜索知识、工具方法和专家方法' })).toHaveValue('')
     expect(screen.getByLabelText('知识排序')).toHaveValue('name')
     expect(screen.getByRole('button', { name: '卡片' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -1446,13 +1462,60 @@ describe('LibraryWorkspace', () => {
     },
   )
 
+  it('按版本复核旧归属，撤下服务行业时保留待处理专业', async () => {
+    const item = entry('industry', 'uploaded', '原资料.pdf')
+    search = new URLSearchParams('material=industry&version_no=1')
+    Object.assign(item.material.description, {
+      classification_revision: 2,
+      industry: 'ind_0019',
+      service_industries: ['ind_0021'],
+      specialties: ['spc_0001'],
+    })
+    const writes: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/industry?version_no=1')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+        if (url.endsWith('/description')) {
+          writes.push(JSON.parse(String(init?.body)))
+          return json(item)
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const panel = within(await screen.findByRole('article', { name: item.material.name }))
+    const save = panel.getByRole('button', { name: '保存并确认' })
+    expect(save).toBeDisabled()
+    fireEvent.click(panel.getByRole('button', { name: '已核对，使用当前分类' }))
+    expect(save).toBeEnabled()
+    expect(panel.getByDisplayValue('食品饮料')).toBeVisible()
+    fireEvent.click(panel.getByRole('button', { name: '移除服务行业 银行' }))
+    expect(save).toBeDisabled()
+    fireEvent.click(panel.getByRole('button', { name: '移除专业 授信评估' }))
+    fireEvent.change(panel.getByLabelText('添加服务行业'), { target: { value: 'ind_0022' } })
+    fireEvent.change(panel.getByLabelText('添加专业'), { target: { value: 'spc_0002' } })
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(writes).toEqual([
+        expect.objectContaining({
+          classification_revision: 3,
+          industry: 'ind_0019',
+          service_industries: ['ind_0022'],
+          specialties: ['spc_0002'],
+        }),
+      ]),
+    )
+  })
   it('编辑改类后保留行业，研究员须本人移除或改回后才能保存', async () => {
     const item = entry('disc', 'uploaded', '摘要.pdf')
     search = new URLSearchParams('material=disc&version_no=1')
     Object.assign(item.material.description, {
       doc_type: 'research_company',
       doc_class: 'research',
-      industry: '银行',
+      industry: 'ind_0021',
+      classification_revision: 3,
       attributes: { analysts: ['林冬'] },
     })
     const writes: unknown[] = []
@@ -1487,12 +1550,62 @@ describe('LibraryWorkspace', () => {
       expect(writes).toEqual([
         expect.objectContaining({
           doc_type: 'annual_report',
-          industry: '银行',
+          industry: 'ind_0021',
+          classification_revision: 3,
           attributes: {},
           confirm: true,
         }),
       ]),
     )
+  })
+  it('行业和专业按组筛选，清空后不发送旧选择', async () => {
+    const seen: URLSearchParams[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/library/materials?'))
+          seen.push(new URL(url, 'https://base.test').searchParams)
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByText('高级筛选'))
+    const first = within(await screen.findByRole('group', { name: '分类条件 1' }))
+    fireEvent.change(first.getByLabelText('添加服务行业'), { target: { value: 'ind_0021' } })
+    fireEvent.change(first.getByLabelText('按名称或路径找行业和专业'), {
+      target: { value: '授信' },
+    })
+    expect(within(first.getByLabelText('添加专业')).queryByText(/投资研究/)).toBeNull()
+    fireEvent.change(first.getByLabelText('添加专业'), { target: { value: 'spc_0001' } })
+    fireEvent.click(first.getByLabelText('含下级'))
+    fireEvent.click(screen.getByRole('button', { name: '或添加一组' }))
+    const second = within(await screen.findByRole('group', { name: '分类条件 2' }))
+    fireEvent.change(second.getByLabelText('添加服务行业'), { target: { value: 'ind_0022' } })
+    fireEvent.change(second.getByLabelText('添加专业'), { target: { value: 'spc_0002' } })
+    await waitFor(() =>
+      expect(JSON.parse(seen.at(-1)?.get('classification') ?? 'null')).toEqual({
+        revision: 3,
+        choices: [
+          {
+            industry: null,
+            services: ['ind_0021'],
+            specialties: ['spc_0001'],
+            descendants: true,
+            unclassified: false,
+          },
+          {
+            industry: null,
+            services: ['ind_0022'],
+            specialties: ['spc_0002'],
+            descendants: false,
+            unclassified: false,
+          },
+        ],
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '清空归属筛选' }))
+    await waitFor(() => expect(seen.at(-1)?.has('classification')).toBe(false))
+    expect(seen.every((q) => !q.has('industry'))).toBe(true)
   })
   it('切换列表与卡片沿用本页及选择，确认移除后才按新分类查询', async () => {
     const urls: URLSearchParams[] = []
@@ -1985,6 +2098,9 @@ describe('UploadPanel', () => {
       edition: 'full',
       topics: [],
       industry: null,
+      classification_revision: null,
+      service_industries: [],
+      specialties: [],
       language: 'zh',
       attributes: { institution: '中信证券' },
     },

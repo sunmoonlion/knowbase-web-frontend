@@ -122,7 +122,8 @@ export function useVocabulary() {
   return useQuery({
     queryKey: [...keys.all, 'vocabulary'],
     queryFn: () => get(vocabularySchema, `${BASE}/vocabulary`),
-    staleTime: 10 * 60 * 1000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ClassificationFilters, filterNames } from './classification-fields'
 import type { Vocabulary } from '@/contracts/library'
 import { DISPLAY_APPS, EMPTY_FILTERS, isPeriodic, type Filters } from '../model/library'
 
@@ -103,7 +104,7 @@ export function ShelfFilters({
   const advanced = [
     f.basis && basis(f.basis),
     v?.topics[f.topic] ?? f.topic,
-    f.industry,
+    f.classification ? filterNames(f.classification, v) || form('unclassified') : '',
     v?.formats[f.dataFormat] ?? f.dataFormat,
     f.shownTo === 'market'
       ? t('use.market')
@@ -113,7 +114,11 @@ export function ShelfFilters({
   ]
     .filter(Boolean)
     .join(' · ')
-  function select(field: keyof Omit<Filters, 'unconfirmed'>, label: string, options: Options) {
+  function select(
+    field: keyof Omit<Filters, 'unconfirmed' | 'classification'>,
+    label: string,
+    options: Options,
+  ) {
     const value = f[field]
     return (
       <select
@@ -235,10 +240,12 @@ export function ShelfFilters({
         </summary>
         <div className="flex flex-wrap gap-2 pt-2">
           {select('topic', form('topics'), v?.topics ?? {})}
-          {select(
-            'industry',
-            t('industry'),
-            Object.fromEntries((v?.industries ?? []).map((name) => [name, name])),
+          {v && (
+            <ClassificationFilters
+              vocabulary={v}
+              groups={f.classification}
+              set={(classification) => set({ classification })}
+            />
           )}
           {select('dataFormat', t('format'), v?.formats ?? {})}
           {select(
