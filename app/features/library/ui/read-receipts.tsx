@@ -45,7 +45,8 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                       : t('unverified')}
                   </p>
                   <p className="text-muted-foreground text-xs">
-                    {r.reader_role && ['operator', 'machine', 'system'].includes(r.reader_role)
+                    {r.reader_role &&
+                    ['operator', 'machine', 'system', 'executor'].includes(r.reader_role)
                       ? t(`role.${r.reader_role}`)
                       : t(r.mine ? 'role.self' : 'role.other')}
                     {' · '}
@@ -66,24 +67,31 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                             ' · '}
                         {(r.reading.kind === 'facts' || r.reading.kind === 'run_facts') &&
                           t(r.reading.layer) + ' · '}
-                        {r.reading.kind === 'run_facts'
-                          ? t('taskRows', { count: r.reading.ids.length })
-                          : r.reading.kind === 'passages'
-                            ? t('passages', {
-                                positions: r.reading.positions
-                                  .map((pos) =>
-                                    t(pos.page ? 'passagePage' : 'passageLine', {
-                                      n: pos.page ?? pos.line ?? 0,
-                                      first: pos.start + 1,
-                                      last: pos.end,
-                                    }),
-                                  )
-                                  .join(' · '),
-                              })
-                            : t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
-                                count: r.reading.scanned,
-                                positions: r.reading.returned.join(', ') || '—',
-                              })}
+                        {r.reading.kind === 'organization'
+                          ? t('organization', {
+                              first: r.reading.first,
+                              last: r.reading.last,
+                              task: r.reading.task,
+                              operation: r.reading.operation,
+                            })
+                          : r.reading.kind === 'run_facts'
+                            ? t('taskRows', { count: r.reading.ids.length })
+                            : r.reading.kind === 'passages'
+                              ? t('passages', {
+                                  positions: r.reading.positions
+                                    .map((pos) =>
+                                      t(pos.page ? 'passagePage' : 'passageLine', {
+                                        n: pos.page ?? pos.line ?? 0,
+                                        first: pos.start + 1,
+                                        last: pos.end,
+                                      }),
+                                    )
+                                    .join(' · '),
+                                })
+                              : t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
+                                  count: r.reading.scanned,
+                                  positions: r.reading.returned.join(', ') || '—',
+                                })}
                       </p>
                     )}
                     <p>SHA-256 {r.sha256}</p>

@@ -10,6 +10,8 @@
     "markOperation",
     "favoriteOperation",
     "readingOperation",
+    "organizationOperation",
+    "organization_work",
     "correction",
     "method_kind",
     "method_holding"

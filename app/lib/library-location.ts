@@ -22,12 +22,17 @@ export function libraryLocation(search: Search) {
   const markOperation = search.get('markOperation')
   const favoriteOperation = search.get('favoriteOperation')
   const readingOperation = search.get('readingOperation')
+  const organizationOperation = search.get('organizationOperation')
+  const organizationWork = search.get('organization_work')
   const correction = search.get('correction')
   const holding = search.get('holding_id')
   const kind = search.get('method_kind')
   const method = search.get('method_holding')
   if (
     fields.library.some((key) => search.getAll(key).length > 1) ||
+    (organizationWork !== null &&
+      (!uuidPattern.test(organizationWork) ||
+        fields.library.some((k) => k !== 'organization_work' && search.get(k) !== null))) ||
     (correction !== null &&
       (!uuidPattern.test(correction) ||
         fields.library.some((key) => key !== 'correction' && search.get(key) !== null))) ||
@@ -45,6 +50,7 @@ export function libraryLocation(search: Search) {
         markOperation,
         favoriteOperation,
         readingOperation,
+        organizationOperation,
       ].some((v) => v !== null)) ||
     (material !== null && !/^[A-Za-z0-9-]{1,64}$/.test(material)) ||
     (category !== null && !/^[a-z_]{1,32}$/.test(category)) ||
@@ -53,6 +59,7 @@ export function libraryLocation(search: Search) {
     (material !== null && search.getAll('from').includes('knowmart') && !holding) ||
     (folder !== null && folder !== 'unfiled' && !uuidPattern.test(folder)) ||
     (favoriteOperation !== null && !uuidPattern.test(favoriteOperation)) ||
+    (organizationOperation !== null && !uuidPattern.test(organizationOperation)) ||
     (readingOperation !== null && !uuidPattern.test(readingOperation)) ||
     (markOperation !== null && !uuidPattern.test(markOperation)) ||
     (folderOperation !== null && !uuidPattern.test(folderOperation)) ||
@@ -69,6 +76,8 @@ export function libraryLocation(search: Search) {
     markOperation,
     favoriteOperation,
     readingOperation,
+    organizationOperation,
+    organizationWork,
     material,
     holding,
     version: version ? Number(version) : null,

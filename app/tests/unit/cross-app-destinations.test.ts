@@ -6,6 +6,11 @@ import { crossAppHref } from '@/lib/cross-app/links'
 describe('where knowledge takes people', () => {
   it('limits navigation to registered destinations and forbids return URLs', () => {
     expect(destinations).toEqual({
+      'knowservice.usage': {
+        target: 'knowservice',
+        segments: ['dashboard'],
+        params: ['section', 'currency', 'usage_ref'],
+      },
       'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
       'knowbench.reading': { target: 'knowbench', segments: ['dashboard'], params: ['reading'] },
       'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
@@ -23,6 +28,7 @@ describe('where knowledge takes people', () => {
       destination: destinations['knowservice.center'],
     }
     for (const destination of [
+      destinations['knowservice.usage'],
       destinations['knowmart.knowledge'],
       destinations['knowmart.knowbots'],
       destinations['knowlab.studio'],

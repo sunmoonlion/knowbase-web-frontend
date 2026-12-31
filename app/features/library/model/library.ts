@@ -429,10 +429,12 @@ export function remember(
     | 'folderOperation'
     | 'markOperation'
     | 'favoriteOperation'
-    | 'readingOperation',
+    | 'readingOperation'
+    | 'organizationOperation',
   operation: string | null,
 ) {
   const url = new URL(window.location.href)
+  if (operation) url.searchParams.delete('organization_work')
   if (operation) url.searchParams.set(key, operation)
   else url.searchParams.delete(key)
   window.history.replaceState(window.history.state, '', url)

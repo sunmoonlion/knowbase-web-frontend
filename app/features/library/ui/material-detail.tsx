@@ -8,6 +8,7 @@ import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { OrganizationButton } from './organization'
 import { VersionReader } from './version-reader'
 import { DisplayChange } from './display-change'
 import { ReadReceipts } from './read-receipts'
@@ -187,6 +188,7 @@ export function MaterialDetail({
         </Button>
       </header>
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
+        <OrganizationButton />
         <DeliverySource entry={entry} />
         {['disclosure', 'collected'].includes(entry.material.content_origin) && (
           <VersionSources

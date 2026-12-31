@@ -464,6 +464,16 @@ const readReceipt = z.object({
     )
     .or(
       z.object({
+        kind: z.literal('organization'),
+        first: rowIndex,
+        last: rowIndex,
+        task: z.uuid(),
+        operation: z.uuid(),
+        rendition: readingPin,
+      }),
+    )
+    .or(
+      z.object({
         kind: z.literal('run_facts'),
         layer: z.enum(['raw', 'standard']),
         rendition: tablePin,

@@ -47,6 +47,7 @@ import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf } from './method-shelf'
+import { OrganizationDesk } from './organization'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
 import { CorrectionPanel } from './correction-panel'
@@ -350,7 +351,7 @@ function KnowledgeShelf({
     }
   }
 
-  return (
+  const shelf = (
     <DisplaySession csrfToken={csrfToken} rows={shown.map(targetOf)} setChecked={setChecked}>
       <FavoritePanel csrfToken={csrfToken} initial={location?.favoriteOperation ?? null} />
       {usage.data ? (
@@ -657,5 +658,27 @@ function KnowledgeShelf({
         </div>
       )}
     </DisplaySession>
+  )
+  return (
+    <OrganizationDesk
+      csrfToken={csrfToken}
+      requested={location?.organizationWork}
+      initial={location?.organizationOperation ?? null}
+      current={
+        current?.material.mine &&
+        current.material.content_origin === 'upload' &&
+        current.holding.basis === 'upload'
+          ? {
+              material: current.material.material_id,
+              name: current.material.name,
+              version: current.version.version_no,
+              original: current.version.sha256,
+              approved: current.ready_readings.includes('text'),
+            }
+          : null
+      }
+    >
+      {shelf}
+    </OrganizationDesk>
   )
 }
