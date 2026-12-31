@@ -42,7 +42,14 @@ export function eligible(row: Row, vocabulary?: Vocabulary) {
   )
 }
 export function group(row: Row) {
-  if (row.problem || row.uncertain || row.tooLarge) return 'failed'
+  if (
+    row.problem ||
+    row.uncertain ||
+    row.tooLarge ||
+    row.transfer?.state === 'invalid' ||
+    row.transfer?.state === 'unconfirmed'
+  )
+    return 'failed'
   return row.transfer?.state ?? 'transferring'
 }
 

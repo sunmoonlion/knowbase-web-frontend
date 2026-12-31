@@ -212,6 +212,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
             {shown.map((r) => {
               const received = r.transfer,
                 receipt = received?.receipt
+              const pending = r.uncertain || received?.state === 'unconfirmed'
               const desc = r.draft
               return (
                 <li
@@ -280,18 +281,19 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                       {t(receipt.process ? 'processing' : 'original')}
                     </Link>
                   )}
-                  {r.uncertain ? (
+                  {received?.state === 'invalid' && <p role="alert">{t('invalidPart')}</p>}
+                  {pending ? (
                     <p role="alert">{t('unverified')}</p>
                   ) : (
                     <ErrorNote error={r.problem} />
                   )}
                   {r.tooLarge && <p role="alert">{t('tooLarge', { size: formatBytes(max) })}</p>}
-                  {(r.problem || r.uncertain) && !r.tooLarge && (
+                  {(r.problem || pending) && !r.tooLarge && (
                     <Button disabled={busy} variant="outline" onClick={() => void ops.check(r)}>
                       {t('check')}
                     </Button>
                   )}
-                  {received?.state === 'transferring' && !r.uncertain && (
+                  {received?.state === 'transferring' && !pending && (
                     <label className="block">
                       {t('resume')}
                       <input
@@ -305,8 +307,11 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                       />
                     </label>
                   )}
-                  {(!received || received.state === 'ready' || received.state === 'transferring') &&
-                    !r.uncertain && (
+                  {(!received ||
+                    received.state === 'ready' ||
+                    received.state === 'invalid' ||
+                    received.state === 'transferring') &&
+                    !pending && (
                       <Button disabled={busy} variant="outline" onClick={() => void ops.remove(r)}>
                         {t('remove')}
                       </Button>
@@ -351,6 +356,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
           )}
           {active &&
             shown.includes(active) &&
+            active.transfer?.state === 'ready' &&
             active.comparison &&
             !active.uncertain &&
             vocabulary.data && (

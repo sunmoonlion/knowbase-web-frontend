@@ -238,6 +238,7 @@
       "submit": "Upload",
       "willReturn": "You will return to the previous page",
       "unverified": "Outcome unknown. Check the original item before doing anything else.",
+      "invalidPart": "The staged data does not match the file. Remove this unsaved item and check the file before selecting it again.",
       "folderPick": "Choose a folder",
       "drop": "Drop files here, up to 100 per batch. Temporary copies expire after 24 hours. Confirm to save.",
       "limit": "Choose up to 100 files at a time.",

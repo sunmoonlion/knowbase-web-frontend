@@ -2369,11 +2369,13 @@ describe('UploadPanel', () => {
     read_first_page: true,
   }
 
-  function transferFixture(mode: 'new' | 'append' | 'paged' | 'lost' | 'changed' = 'new') {
+  function transferFixture(
+    mode: 'new' | 'append' | 'paged' | 'lost' | 'changed' = 'new',
+    rows = new Map<string, Record<string, unknown>>(),
+  ) {
     const key = crypto.randomUUID()
     const sent: Record<string, unknown>[] = []
     const checked: string[] = []
-    const rows = new Map<string, Record<string, unknown>>()
     vi.stubGlobal('crypto', webcrypto)
     vi.stubGlobal(
       'fetch',
@@ -2464,6 +2466,49 @@ describe('UploadPanel', () => {
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     return { input, sent, checked, key }
   }
+
+  it('原批含待查分片和不符项，保留已保存凭据，只查原号', async () => {
+    const batch = crypto.randomUUID()
+    search = new URLSearchParams({ batch })
+    const rows = new Map<string, Record<string, unknown>>()
+    for (const state of ['saved', 'unconfirmed', 'invalid']) {
+      const item = crypto.randomUUID()
+      rows.set(item, {
+        batch,
+        item,
+        state,
+        path: state + '.pdf',
+        size: 4,
+        received: state === 'saved' ? 4 : 0,
+        missing: [],
+        sha256: 'a'.repeat(64),
+        part_size: 1000,
+        expires_at: '2026-12-31T12:00:00Z',
+        receipt:
+          state === 'saved'
+            ? {
+                action: 'new',
+                material_id: crypto.randomUUID(),
+                version_no: 1,
+                folder: null,
+                process: false,
+              }
+            : null,
+      })
+    }
+    const { checked, sent } = transferFixture('new', rows)
+    await screen.findByRole('link', { name: /查看已保存/ })
+    expect(screen.getByText(messages.library.upload.unverified)).toBeVisible()
+    expect(screen.getByText(/分片与原文件不符/)).toBeVisible()
+    expect(screen.queryByText(messages.library.upload.resume)).toBeNull()
+    expect(screen.getAllByRole('button', { name: messages.library.upload.remove })).toHaveLength(1)
+    const pending = [...rows.values()].find((x) => x.state === 'unconfirmed')!
+    Object.assign(pending, { state: 'ready', received: 4 })
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.check }))
+    await waitFor(() => expect(screen.getByLabelText('选中 unconfirmed.pdf')).toBeEnabled())
+    expect(screen.getByRole('link', { name: /查看已保存/ })).toBeVisible()
+    expect([checked, sent]).toEqual([[], []])
+  })
 
   it('批量预览限定选中行，保存不重传未选文件', async () => {
     const { input, sent, checked } = transferFixture()

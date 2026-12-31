@@ -22,7 +22,15 @@ export const row = z
     missing: z.array(number),
     expires_at: z.string().datetime({ offset: true }),
     part_size: number.positive(),
-    state: z.enum(['transferring', 'ready', 'saved', 'removed', 'expired']),
+    state: z.enum([
+      'transferring',
+      'unconfirmed',
+      'invalid',
+      'ready',
+      'saved',
+      'removed',
+      'expired',
+    ]),
     receipt: saved.nullable(),
   })
   .refine(

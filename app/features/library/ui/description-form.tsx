@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input'
 
 import {
   isPeriodic,
-  classOf,
   multiText,
   periodForYear,
   type reviewDescription,
