@@ -178,6 +178,7 @@ export const recognitionSchema = z.object({
 })
 
 export const renditionSchema = z.object({
+  current: z.boolean(),
   kind: z.string(),
   rendition_no: z.number().int(),
   processor: z.string(),

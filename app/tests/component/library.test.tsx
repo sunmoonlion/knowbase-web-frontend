@@ -1207,7 +1207,12 @@ describe('LibraryWorkspace', () => {
         if (url.endsWith('/versions')) return json([item.version])
         if (url.endsWith('/renditions?holding_id=' + pin))
           return json(
-            [1, 2].map((n) => ({ ...meta, rendition_no: n, sha256: String(n).repeat(64) })),
+            [1, 2].map((n) => ({
+              ...meta,
+              current: n === 1,
+              rendition_no: n,
+              sha256: String(n).repeat(64),
+            })),
           )
         if (url.endsWith('/facts?holding_id=' + pin)) {
           const q = JSON.parse(String(init?.body))
@@ -1262,6 +1267,15 @@ describe('LibraryWorkspace', () => {
     const picker = await screen.findByRole('combobox', { name: t.method })
     const pick = (n: number) =>
       fireEvent.change(picker, { target: { value: 'table-' + n + '-' + String(n).repeat(64) } })
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      t.choose,
+      messages.library.readings.table + ' · v1 · ' + t.selected,
+      messages.library.readings.table + ' · v2 · ' + t.history,
+    ])
     pick(1)
     const click = async (name: string) =>
       fireEvent.click(await screen.findByRole('button', { name }))
@@ -1297,6 +1311,7 @@ describe('LibraryWorkspace', () => {
     await click(f.chart)
     expect(screen.getByText(t.skip)).toBeVisible()
     pick(2)
+    expect(await screen.findByText(t.preserve)).toBeVisible()
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
     expect(screen.queryByText('50000')).toBeNull()
   })
@@ -1306,6 +1321,7 @@ describe('LibraryWorkspace', () => {
     const selection = { kind: 'pages', rendition_no: 2, sha256: 'b'.repeat(64) }
     const meta = {
       ...selection,
+      current: false,
       processor: 'knowfeed',
       processor_version: '1',
       status: 'ready',
@@ -1358,6 +1374,7 @@ describe('LibraryWorkspace', () => {
     fireEvent.change(picker, { target: { value: 'pages-2-' + selection.sha256 } })
     expect((await screen.findByText('一斤')).closest('li')).toHaveTextContent('第 8 页 · 一斤')
     expect(visited).toEqual([selection])
+    expect(screen.getByText(t.unresolved)).toBeVisible()
     const nav = await screen.findByRole('button', { name: '本版目录' })
     const info = screen.getByRole('button', { name: '资料信息' })
     fireEvent.click(nav)

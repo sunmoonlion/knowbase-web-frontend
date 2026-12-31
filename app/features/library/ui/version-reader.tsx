@@ -98,16 +98,28 @@ function ChooseReading(props: Props) {
     type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const [choice, setChoice] = useState(raw ? 'raw' : '')
   const variants = new Map<string, ReadingPin | TablePin>()
+  const selected = new Map<string, string>()
   if (all.isSuccess)
-    for (const { status, kind, sha256, rendition_no } of all.data) {
-      if (status === 'ready' && sha256 && (kind === 'pages' || kind === 'text' || kind === 'table'))
-        variants.set([kind, rendition_no, sha256].join('-'), { kind, sha256, rendition_no })
+    for (const { current, status, kind, sha256, rendition_no } of all.data) {
+      if (
+        status === 'ready' &&
+        sha256 &&
+        (kind === 'pages' || kind === 'text' || kind === 'table')
+      ) {
+        const key = [kind, rendition_no, sha256].join('-')
+        variants.set(key, { kind, sha256, rendition_no })
+        if (current) selected.set(kind, key)
+      }
     }
   const list = useMarks(entry.material.material_id, entry.version.version_no)
   const m = useTranslations('library.marks')
   const [focus, setFocus] = useState<ReadingMark>()
   const [jump, setJump] = useState(0)
   const pin = variants.get(choice)
+  function designation(kind: string, key: string) {
+    const current = selected.get(kind)
+    return current === key ? t('selected') : current ? t('history') : t('unsettled')
+  }
   const stale =
     focus &&
     (focus.sha256 !== entry.version.sha256 || pin?.kind === 'table' || !sameReading(focus, pin))
@@ -143,11 +155,16 @@ function ChooseReading(props: Props) {
             )}
             {[...variants].map(([key, v]) => (
               <option key={key} value={key}>
-                {names(v.kind)} · v{v.rendition_no}
+                {names(v.kind)} · v{v.rendition_no} · {designation(v.kind, key)}
               </option>
             ))}
           </select>
         </label>
+      )}
+      {pin && selected.get(pin.kind) !== choice && (
+        <p role="status" className="text-muted-foreground text-sm">
+          {selected.has(pin.kind) ? t('preserve') : t('unresolved')}
+        </p>
       )}
       {all.isError && (
         <p role="status">
