@@ -86,10 +86,26 @@ export function useUploadBatch(
     [patch, prefill],
   )
 
+  const clearDenied = useCallback((error: unknown, id: string) => {
+    if (error instanceof ApiClientError && [401, 403, 404].includes(error.status)) {
+      setRows((all) => all.filter((row) => row.batch !== id))
+    }
+  }, [])
+  const readBatch = useCallback(
+    async (id: string) => {
+      try {
+        return await api.readBatch(id)
+      } catch (error) {
+        clearDenied(error, id)
+        throw error
+      }
+    },
+    [clearDenied],
+  )
   const open = useCallback(
     async (id: string) => {
       await run(async () => {
-        const restored = (await api.readBatch(id)).map((transfer) => ({
+        const restored = (await readBatch(id)).map((transfer) => ({
           ...blank(transfer, transfer.path),
           transfer,
         }))
@@ -105,7 +121,7 @@ export function useUploadBatch(
         for (const row of restored) if (row.transfer.state === 'ready') await inspect(row)
       })
     },
-    [run, locate, inspect],
+    [run, locate, inspect, readBatch],
   )
   const initialBatch = useRef(batch)
   useEffect(() => {
@@ -137,7 +153,7 @@ export function useUploadBatch(
           const sha = await api.fingerprint(file)
           let prior: Transfer | undefined
           if (resume) {
-            prior = (await api.readBatch(id)).find((r) => r.item === row.item)
+            prior = (await readBatch(id)).find((r) => r.item === row.item)
             if (!prior || prior.state !== 'transferring') {
               patch(row.item, { transfer: prior })
               continue
@@ -174,10 +190,39 @@ export function useUploadBatch(
 
   async function check(row: Row) {
     await run(async () => {
-      const transfer = (await api.readBatch(row.batch)).find((t) => t.item === row.item)
+      const transfer = (await readBatch(row.batch)).find((t) => t.item === row.item)
       if (!transfer) throw new Error('upload_not_found')
       patch(row.item, { transfer, problem: undefined, uncertain: false, selected: false })
+      if (transfer.returns.length) void recent.refetch()
       if (transfer.state === 'ready') await inspect(row)
+    })
+  }
+  async function answer(
+    row: Row,
+    request: string,
+    operation: string,
+    reason: string,
+    refused: () => void,
+  ) {
+    await run(async () => {
+      if (!row.transfer) return
+      let reply
+      try {
+        reply = await api.answer(row, request, operation, reason, csrf)
+      } catch (error) {
+        clearDenied(error, row.batch)
+        if (!uncertain(error) && errorCode(error) !== 'unexpected_response') refused()
+        throw error
+      }
+      patch(row.item, {
+        transfer: {
+          ...row.transfer,
+          returns: row.transfer.returns.map((r) =>
+            r.operation === request ? { ...r, pending: false, reply } : r,
+          ),
+        },
+      })
+      void recent.refetch()
     })
   }
   async function remove(row: Row) {
@@ -258,6 +303,7 @@ export function useUploadBatch(
     open,
     upload,
     check,
+    answer,
     remove,
     submit,
     recent,

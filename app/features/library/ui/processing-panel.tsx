@@ -16,6 +16,8 @@ export function FailureReason({ reason }: { reason: string }) {
       return t('reportMissing')
     case 'no_text_found':
       return t('noText')
+    case 'source_return':
+      return t('sourceReturn')
     case 'unreadable':
       return t('unreadable')
     case 'no statements found':

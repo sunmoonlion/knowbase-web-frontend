@@ -26,7 +26,7 @@ const reading = z.strictObject({
   state: z.enum(['missing', 'checking', 'ready', 'review', 'failed', 'withdrawn', 'unsupported']),
   rule: z.string().nullable(),
   rendition_no: count.positive().nullable(),
-  reason: z.enum(['evidence', 'balance', 'mapping', 'fields']).nullable(),
+  reason: z.enum(['evidence', 'balance', 'mapping', 'fields', 'source']).nullable(),
   missing: z.array(z.string()),
 })
 const line = z.strictObject({

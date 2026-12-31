@@ -1,6 +1,14 @@
 // One browser selection can outlive a tab. Only server receipts certify a save.
 import { z } from 'zod'
-import { uuid, saved, row, comparison, type Pin, type Transfer } from '@/contracts/transfers'
+import {
+  uuid,
+  supplement,
+  saved,
+  row,
+  comparison,
+  type Pin,
+  type Transfer,
+} from '@/contracts/transfers'
 import { requestJson } from '@/lib/common/api-client'
 import { BASE, LibraryContractError, parse, sendFile } from './library'
 
@@ -8,7 +16,10 @@ const root = BASE + '/uploads'
 const address = ({ batch, item }: Pin) => root + '/' + uuid.parse(batch) + '/' + uuid.parse(item)
 
 export async function recent() {
-  return parse(z.array(uuid), await requestJson(root))
+  return parse(
+    z.array(z.strictObject({ batch: uuid, pending: z.number().int().nonnegative() })),
+    await requestJson(root),
+  )
 }
 export async function readBatch(batch: string) {
   const files = parse(z.array(row).min(1), await requestJson(root + '/' + uuid.parse(batch)))
@@ -18,6 +29,25 @@ export async function readBatch(batch: string) {
   )
     throw new LibraryContractError()
   return files
+}
+export async function answer(
+  pin: Pin,
+  request: string,
+  operation: string,
+  answer: string,
+  csrfToken: string,
+) {
+  const body = { operation, answer }
+  const result = parse(
+    supplement,
+    await requestJson(address(pin) + '/returns/' + uuid.parse(request), {
+      method: 'POST',
+      csrfToken,
+      body,
+    }),
+  )
+  if (result.operation !== operation || result.answer !== answer) throw new LibraryContractError()
+  return result
 }
 export async function inspect(pin: Pin, page: number) {
   return parse(comparison, await requestJson(address(pin) + '/review?page=' + page))

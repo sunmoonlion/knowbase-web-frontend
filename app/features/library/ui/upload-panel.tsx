@@ -8,7 +8,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 import { useCrossAppOrigin } from '@/lib/cross-app/use-cross-app'
 import { leaveTo } from '@/lib/leave-to'
 import { useFolders, useUsage, useVocabulary } from '../api/library'
-import type { Receipt } from '@/contracts/transfers'
+import type { Receipt, UploadRequest } from '@/contracts/transfers'
 import { formatBytes, folderNames, paths, prefillOf } from '../model/library'
 import { useUploadBatch } from '../api/use-upload-batch'
 import { eligible, group, type Row } from '../model/upload'
@@ -65,7 +65,8 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   function submit(list: Row[]) {
     if (list.length && !busy && !restricted) void ops.submit(list, folder || null, trail, done)
   }
-  const options = Array.from(new Set([ops.batch, ...(ops.recent.data ?? [])].filter(Boolean)))
+  const options = new Map((ops.recent.data ?? []).map((r) => [r.batch, r.pending]))
+  if (ops.batch && !options.has(ops.batch)) options.set(ops.batch, 0)
   const groups = ['all', 'transferring', 'ready', 'saved', 'failed', 'expired', 'removed'] as const
   const shown = rows.filter((r) => filter === 'all' || group(r) === filter)
   return (
@@ -123,7 +124,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
           </p>
         )}
         {limit && <p role="alert">{t('limit')}</p>}
-        {options.length > 0 && (
+        {options.size > 0 && (
           <label className="block">
             {t('recent')}
             <select
@@ -138,9 +139,9 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
               <option value="" disabled>
                 {t('chooseBatch')}
               </option>
-              {options.map((key) => (
+              {[...options].map(([key, pending]) => (
                 <option key={key} value={key}>
-                  {key.slice(0, 8)}
+                  {key.slice(0, 8)} {pending > 0 && t('pendingCount', { count: pending })}
                 </option>
               ))}
             </select>
@@ -281,6 +282,17 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                       {t(receipt.process ? 'processing' : 'original')}
                     </Link>
                   )}
+                  {received?.returns.map((request) => (
+                    <SourceSupplement
+                      key={request.operation}
+                      request={request}
+                      busy={busy}
+                      check={() => void ops.check(r)}
+                      send={(id, reason, refused) =>
+                        void ops.answer(r, request.operation, id, reason, refused)
+                      }
+                    />
+                  ))}
                   {received?.state === 'invalid' && <p role="alert">{t('invalidPart')}</p>}
                   {pending ? (
                     <p role="alert">{t('unverified')}</p>
@@ -373,6 +385,96 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
               />
             )}
         </>
+      )}
+    </div>
+  )
+}
+
+function SourceSupplement({
+  request,
+  busy,
+  check,
+  send,
+}: {
+  request: UploadRequest
+  busy: boolean
+  check: () => void
+  send: (id: string, answer: string, refused: () => void) => void
+}) {
+  const t = useTranslations('library.upload'),
+    labels = useTranslations('library.readings')
+  const key = 'upload-supplement/' + request.operation
+  const [pending, setPending] = useState(() => {
+    try {
+      return sessionStorage.getItem(key)
+    } catch {
+      return null
+    }
+  })
+  const [blocked, setBlocked] = useState(false)
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <p className="font-medium">
+        {labels(request.kind)} · {request.reason}
+      </p>
+      <p>{t('readingNumber', { id: request.source })}</p>
+      <p>{t('returnNumber', { id: request.operation })}</p>
+      {request.reply ? (
+        <>
+          <p role="status">{t('supplementSaved', { id: request.reply.operation })}</p>
+          <p>{request.reply.answer}</p>
+        </>
+      ) : request.pending ? (
+        pending ? (
+          <>
+            <p role="status">{t('supplementPending', { id: pending })}</p>
+            <Button type="button" variant="outline" disabled={busy} onClick={check}>
+              {t('checkSupplement')}
+            </Button>
+          </>
+        ) : (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const answer = String(new FormData(e.currentTarget).get('answer') ?? '').trim()
+              if (busy || !answer) return
+              try {
+                const prior = sessionStorage.getItem(key)
+                if (prior) {
+                  setPending(prior)
+                  return
+                }
+                const id = crypto.randomUUID()
+                sessionStorage.setItem(key, id)
+                setPending(id)
+                send(id, answer, () => {
+                  setPending(null)
+                  if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key)
+                })
+              } catch {
+                setBlocked(true)
+              }
+            }}
+          >
+            <label className="block">
+              {t('supplement')}
+              <textarea
+                className="bg-background mt-1 block w-full rounded-md border p-2"
+                name="answer"
+                required
+                maxLength={240}
+              />
+            </label>
+            <p>{t('supplementHint')}</p>
+            {blocked && <p role="alert">{t('supplementBlocked')}</p>}
+            <Button type="submit" disabled={busy}>
+              {t('sendSupplement')}
+            </Button>
+          </form>
+        )
+      ) : (
+        <p>{t('supplementClosed')}</p>
       )}
     </div>
   )

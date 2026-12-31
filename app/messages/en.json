@@ -242,6 +242,17 @@
       "folderPick": "Choose a folder",
       "drop": "Drop files here, up to 100 per batch. Temporary copies expire after 24 hours. Confirm to save.",
       "limit": "Choose up to 100 files at a time.",
+      "pendingCount": "{count} awaiting evidence",
+      "readingNumber": "Original reading {id}",
+      "returnNumber": "Return ID {id}",
+      "supplementSaved": "Supplement received. ID {id}",
+      "supplementPending": "Result unknown. Check supplement {id}",
+      "checkSupplement": "Check supplement",
+      "supplement": "Additional evidence",
+      "supplementHint": "Only your note goes to the intake team. Give a page or source reference. No new upload, processing or charge.",
+      "supplementBlocked": "Unable to save the ID. Nothing was submitted.",
+      "sendSupplement": "Send supplement",
+      "supplementClosed": "This request is closed. Check the current version and permission.",
       "recent": "Recent batches",
       "chooseBatch": "Select an earlier batch",
       "recover": "Check this batch",
@@ -418,6 +429,7 @@
       "reportMissing": "No periodic report was identified. Consolidated statements could not be extracted.",
       "noText": "No body text was found.",
       "unreadable": "The original could not be read.",
+      "sourceReturn": "Returned for review. Check your original upload batch for a request. The supply team handles channel returns.",
       "noStatements": "No statements were found.",
       "processing": {
         "title": "Processing this version",
@@ -1126,6 +1138,7 @@
     },
     "reason": {
       "evidence": "Insufficient evidence.",
+      "source": "The supply team is checking the original handoff for a correction.",
       "balance": "Balance checks failed or comparison data is missing.",
       "mapping": "Check the original rows or conversions.",
       "fields": "Missing or unverified fields · {fields}"

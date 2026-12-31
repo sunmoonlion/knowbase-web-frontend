@@ -242,6 +242,17 @@
       "folderPick": "选文件夹",
       "drop": "可拖入多个文件，每批最多 100 份。临时文件保留 24 小时，确认后才入库。",
       "limit": "每批最多 100 份，请分批选择。",
+      "pendingCount": "待补件 {count} 项",
+      "readingNumber": "原加工号 {id}",
+      "returnNumber": "退回号 {id}",
+      "supplementSaved": "已交补件，补件号 {id}",
+      "supplementPending": "补件结果待核，请查原号 {id}",
+      "checkSupplement": "查回补件",
+      "supplement": "补件说明",
+      "supplementHint": "仅把这段说明交给入库岗。可注明页码或出处，不必重新上传。补件不会发起加工或扣费。",
+      "supplementBlocked": "无法保存补件号，尚未提交。",
+      "sendSupplement": "确认提交补件",
+      "supplementClosed": "此项已停止补件，请核对当前版本和授权。",
       "recent": "查回最近批次",
       "chooseBatch": "选择原批次",
       "recover": "查回本批次",
@@ -418,6 +429,7 @@
       "reportMissing": "未识别出定期报告，无法提取合并报表。",
       "noText": "没有提取到正文。",
       "unreadable": "无法读取原件内容。",
+      "sourceReturn": "本项已退回。请在原上传批次查看补件要求，渠道来件由供给岗核对。",
       "noStatements": "没有提取到报表。",
       "processing": {
         "title": "本版加工",
@@ -1126,6 +1138,7 @@
     },
     "reason": {
       "evidence": "核验依据不足。",
+      "source": "来源待更正，供给岗正在核对原交接。",
       "balance": "勾稽未通过或缺少比较依据。",
       "mapping": "原始行或换算仍需核实。",
       "fields": "缺少或无法核实的字段 · {fields}"

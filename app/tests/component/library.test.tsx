@@ -2376,6 +2376,7 @@ describe('UploadPanel', () => {
     const key = crypto.randomUUID()
     const sent: Record<string, unknown>[] = []
     const checked: string[] = []
+    const failures: number[] = []
     vi.stubGlobal('crypto', webcrypto)
     vi.stubGlobal(
       'fetch',
@@ -2389,7 +2390,10 @@ describe('UploadPanel', () => {
         if (url.endsWith('/uploads')) return json([])
         if (!url.includes('/uploads/')) return
         const [batch, item, action] = url.split('/uploads/')[1].split('/')
-        if (!item) return json([...rows.values()])
+        if (!item) {
+          const failure = failures.shift()
+          return failure ? json({ code: 'request_failed' }, failure) : json([...rows.values()])
+        }
         if (!action) {
           const manifest = JSON.parse(String(init?.body))
           rows.set(item, {
@@ -2398,6 +2402,7 @@ describe('UploadPanel', () => {
             batch,
             missing: [0],
             part_size: 1000,
+            returns: [],
             received: 0,
             state: 'transferring',
             receipt: null,
@@ -2406,6 +2411,19 @@ describe('UploadPanel', () => {
           return json(rows.get(item))
         }
         const entry = rows.get(item)!
+        if (action === 'returns') {
+          const body = JSON.parse(String(init?.body))
+          sent.push(body)
+          const [request] = entry.returns as {
+            operation: string
+            reply: unknown
+            pending: boolean
+          }[]
+          expect(url.endsWith('/returns/' + request.operation)).toBe(true)
+          request.pending = false
+          request.reply = body
+          return json({}, 503)
+        }
         if (action === 'parts') {
           checked.push(String(entry.path))
           expect(init?.method).toBe('PUT')
@@ -2464,8 +2482,68 @@ describe('UploadPanel', () => {
     )
     const { container } = page(<UploadPanel csrfToken="csrf" />)
     const input = container.querySelector('input[type=file]') as HTMLInputElement
-    return { input, sent, checked, key }
+    return { input, sent, checked, key, failures }
   }
+
+  it('补件丢回包后只查该项，保留已保存材料和补件号', async () => {
+    const batch = crypto.randomUUID(),
+      item = crypto.randomUUID()
+    search = new URLSearchParams({ batch })
+    const rows = new Map<string, Record<string, unknown>>()
+    const request = {
+      operation: crypto.randomUUID(),
+      source: crypto.randomUUID(),
+      kind: 'table',
+      pending: true,
+      reason: '请核实来源',
+      reply: null,
+    }
+    rows.set(item, {
+      batch,
+      item,
+      state: 'saved',
+      path: 'original.pdf',
+      size: 4,
+      received: 4,
+      missing: [],
+      sha256: '0'.repeat(64),
+      part_size: 1000,
+      expires_at: '2026-12-31T12:00:00Z',
+      returns: [request],
+      receipt: {
+        action: 'new',
+        material_id: crypto.randomUUID(),
+        version_no: 1,
+        folder: null,
+        process: false,
+      },
+    })
+    const { sent, checked, failures } = transferFixture('new', rows)
+    const t = messages.library.upload
+    fireEvent.change(await screen.findByLabelText(t.supplement), {
+      target: { value: '原表第三页' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t.sendSupplement }))
+    const check = await screen.findByRole('button', { name: t.checkSupplement })
+    expect(screen.queryByRole('button', { name: t.sendSupplement })).toBeNull()
+    expect(screen.getByRole('link', { name: /查看已保存/ })).toBeVisible()
+    fireEvent.click(check)
+    await screen.findByText('原表第三页')
+    expect(sent).toEqual([{ operation: expect.any(String), answer: '原表第三页' }])
+    const proof = new RegExp(String(sent[0].operation))
+    expect(screen.getByText(proof)).toBeVisible()
+    failures.push(503, 403)
+    const recover = screen.getByRole('button', { name: t.recover })
+    fireEvent.click(recover)
+    await screen.findByRole('alert')
+    expect(screen.getByText(proof)).toBeVisible()
+    expect(screen.getByText('原表第三页')).toBeVisible()
+    fireEvent.click(recover)
+    await waitFor(() => expect(screen.queryByText(proof)).toBeNull())
+    expect(screen.queryByText('原表第三页')).toBeNull()
+    expect(sent).toHaveLength(1)
+    expect(checked).toEqual([])
+  })
 
   it('原批含待查分片和不符项，保留已保存凭据，只查原号', async () => {
     const batch = crypto.randomUUID()
@@ -2483,6 +2561,7 @@ describe('UploadPanel', () => {
         missing: [],
         sha256: 'a'.repeat(64),
         part_size: 1000,
+        returns: [],
         expires_at: '2026-12-31T12:00:00Z',
         receipt:
           state === 'saved'

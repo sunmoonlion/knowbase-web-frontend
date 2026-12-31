@@ -11,6 +11,18 @@ export const saved = z.object({
   folder: uuid.nullable(),
   process: z.boolean(),
 })
+export const supplement = z.strictObject({ operation: uuid, answer: z.string().min(1).max(240) })
+const request = z
+  .strictObject({
+    operation: uuid,
+    source: uuid,
+    kind: z.enum(['text', 'pages', 'table']),
+    reason: z.string().min(1),
+    pending: z.boolean(),
+    reply: supplement.nullable(),
+  })
+  .refine((r) => !r.reply || !r.pending)
+export type UploadRequest = z.infer<typeof request>
 export const row = z
   .object({
     batch: uuid,
@@ -32,10 +44,15 @@ export const row = z
       'expired',
     ]),
     receipt: saved.nullable(),
+    returns: z.array(request),
   })
   .refine(
     (r) =>
       r.received <= r.size &&
+      (!r.returns.length ||
+        (r.receipt !== null &&
+          r.receipt.action !== 'reference' &&
+          new Set(r.returns.map((b) => b.operation)).size === r.returns.length)) &&
       (r.state === 'saved') === (r.receipt !== null) &&
       (r.state === 'transferring') === r.missing.length > 0 &&
       (r.state !== 'ready' || r.received === r.size),
