@@ -1101,6 +1101,34 @@
     }
   },
   "supply": {
+    "line": "需求项 {id} · {status}",
+    "asked": "所需读法 · {list}",
+    "original": "原件",
+    "copy": "原件 {id} · 第 {n} 版",
+    "view": "查看资料第 {n} 版",
+    "rule": "规则 {rule}",
+    "output": "读法第 {n} 版 · 规则 {rule}",
+    "historyHint": "以下为上次核实的交付记录。打开资料时重新核对当前权限。",
+    "issue": {
+      "unverified": "交接结果待核，请查原单。",
+      "returned": "交接有异常，等待来源复核。",
+      "incomplete": "部分附件尚未交回。"
+    },
+    "reading": {
+      "ready": "已交回",
+      "missing": "尚未加工",
+      "checking": "待核实",
+      "review": "待质检",
+      "failed": "加工失败",
+      "withdrawn": "已撤回",
+      "unsupported": "此格式不支持"
+    },
+    "reason": {
+      "evidence": "核验依据不足。",
+      "balance": "勾稽未通过或缺少比较依据。",
+      "mapping": "原始行或换算仍需核实。",
+      "fields": "缺少或无法核实的字段 · {fields}"
+    },
     "title": "供给进度",
     "gone": "链接已失效或当前账号无法查看。请从本人消息重新打开。",
     "unverified": "暂时无法核实原单，请稍后重新查询。",

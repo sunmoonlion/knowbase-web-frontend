@@ -2664,6 +2664,28 @@ describe('供给提醒', () => {
   const actor_id = crypto.randomUUID()
   const event = crypto.randomUUID()
   const now = '2026-12-17T14:40:00Z'
+  const material_id = crypto.randomUUID()
+  const line = {
+    item: crypto.randomUUID(),
+    status: 'ready',
+    issue: null,
+    requested: ['original', 'pages'],
+    materials: [
+      {
+        material_id,
+        version_no: 3,
+        readings: {
+          pages: {
+            state: 'ready',
+            rule: 'page-rule-1',
+            rendition_no: 2,
+            reason: null,
+            missing: [],
+          },
+        },
+      },
+    ],
+  }
   const result = {
     source: 'subscription',
     subject: crypto.randomUUID(),
@@ -2678,10 +2700,60 @@ describe('供给提醒', () => {
     limited: 1,
     demand: crypto.randomUUID(),
     status: 'ready',
-    total: 1,
-    ready: 1,
+    lines: [line],
     state: 'queued',
   }
+  it('逐项保留已交回的版和缺项，查回断线不重交，撤权后收起', async () => {
+    const partial = {
+      ...result,
+      status: 'partial',
+      lines: [
+        {
+          ...line,
+          status: 'partial',
+          requested: ['pages', 'table'],
+          materials: [
+            {
+              ...line.materials[0],
+              readings: {
+                ...line.materials[0].readings,
+                table: {
+                  state: 'review',
+                  rule: 'trial-rule-4',
+                  rendition_no: 1,
+                  reason: 'fields',
+                  missing: ['IS.REVENUE'],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    }
+    const network = vi
+      .fn()
+      .mockResolvedValueOnce(json({ actor_id, result: partial }))
+      .mockResolvedValueOnce(json({}, 503))
+      .mockResolvedValueOnce(json({}, 403))
+    vi.stubGlobal('fetch', network)
+    page(<SupplyResult owner={actor_id} event={event} />)
+    await screen.findByText(/IS.REVENUE/)
+    expect(screen.getByText(/page-rule-1/)).toBeVisible()
+    const link = screen.getByRole('link', { name: '查看资料第 3 版' })
+    expect(link).toHaveAttribute('href', '/library?material=' + material_id + '&version_no=3')
+    fireEvent.click(screen.getByText(messages.supply.refresh))
+    await screen.findByText(messages.supply.unverified)
+    expect(screen.getByText(result.demand)).toBeVisible()
+    expect(screen.getByText(/IS.REVENUE/)).toBeVisible()
+    expect(screen.queryByRole('link', { name: '查看资料第 3 版' })).toBeNull()
+    fireEvent.click(screen.getByText(messages.supply.refresh))
+    await screen.findByText(messages.supply.gone)
+    expect(screen.queryByText(/IS.REVENUE/)).toBeNull()
+    expect(screen.queryByText(result.demand)).toBeNull()
+    expect(network.mock.calls.map(([path, request]) => [path, request.method])).toEqual(
+      Array(3).fill(['/api/web/v1/library/supply-results/' + event, 'GET']),
+    )
+  })
   it('提醒待核可看原单，换号后收起旧内容', async () => {
     let actor = actor_id
     const network = vi.fn(async () => json({ actor_id: actor, result }))

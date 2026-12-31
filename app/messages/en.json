@@ -1101,6 +1101,34 @@
     }
   },
   "supply": {
+    "line": "Item {id} · {status}",
+    "asked": "Requested · {list}",
+    "original": "Original",
+    "copy": "Original {id} · Version {n}",
+    "view": "View material version {n}",
+    "rule": "Rule {rule}",
+    "output": "Reading edition {n} · Rule {rule}",
+    "historyHint": "These are the last verified delivery records. Access is checked again when you open the material.",
+    "issue": {
+      "unverified": "Delivery is unconfirmed. Check the original order.",
+      "returned": "Delivery is on hold for source review.",
+      "incomplete": "Some attachments are missing."
+    },
+    "reading": {
+      "ready": "Delivered",
+      "missing": "Not processed",
+      "checking": "Unconfirmed",
+      "review": "Pending review",
+      "failed": "Processing failed",
+      "withdrawn": "Withdrawn",
+      "unsupported": "Unsupported format"
+    },
+    "reason": {
+      "evidence": "Insufficient evidence.",
+      "balance": "Balance checks failed or comparison data is missing.",
+      "mapping": "Check the original rows or conversions.",
+      "fields": "Missing or unverified fields · {fields}"
+    },
     "title": "Supply progress",
     "gone": "This link is invalid or unavailable to this account. Open it from your own inbox.",
     "unverified": "The order could not be verified. Check again later.",
