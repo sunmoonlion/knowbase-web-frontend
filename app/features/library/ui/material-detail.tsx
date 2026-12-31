@@ -326,6 +326,8 @@ function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string
   const changed = selection && (selection.expected !== latest || addVersion.conflict)
   const [process, setProcess] = useState(false)
   const processable = entry.material.mine && entry.material.content_origin === 'upload'
+  const showProcessing =
+    processable || (entry.material.mine && entry.material.content_origin === 'collected')
   return (
     <section className={sectionClass}>
       <h3 className="font-medium">{t('contentVersions')}</h3>
@@ -390,14 +392,14 @@ function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string
                   .map((u) => u.use.slice(4))}
               />
             )}
-            {open === v.version_no && processable && (
+            {open === v.version_no && showProcessing && (
               <ProcessingPanel id={id} version={v.version_no} csrfToken={csrfToken} />
             )}
             {open === v.version_no ? (
               <Readings
                 id={id}
                 versionNo={v.version_no}
-                receiptsOnly={processable}
+                receiptsOnly={showProcessing}
                 holding={location?.version === v.version_no ? location.holding : null}
               />
             ) : null}

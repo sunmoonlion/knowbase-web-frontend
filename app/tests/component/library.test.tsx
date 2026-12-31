@@ -2737,6 +2737,47 @@ describe('ProcessingPanel', () => {
     await screen.findByText(/表格 · 已撤回/)
     expect(writes).toBe(1)
   })
+  it('采集来件只能撤回原项，丢回包按原号查，刷新失败仍见已撤回', async () => {
+    const doc = entry('copy', 'collected', '按需采集.pdf')
+    doc.material.content_origin = 'collected'
+    search = new URLSearchParams('material=copy&version_no=1')
+    const operation = crypto.randomUUID()
+    const item = {
+      ...offer,
+      operation,
+      quote: null,
+      fee_minor: null,
+      status: 'unconfirmed',
+      can_withdraw: true,
+    }
+    const writes: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/library/materials?')) return json(shelf([doc]))
+        if (url.endsWith('/materials/copy?version_no=1')) return json(doc)
+        if (url.endsWith('/versions')) return json([doc.version])
+        if (url.endsWith('/renditions')) return json([])
+        if (!url.includes('/processing')) return
+        if (init?.method === 'DELETE') {
+          writes.push(url)
+          throw new TypeError('lost')
+        }
+        if (url.endsWith('?operation=' + operation))
+          return json([{ ...item, status: 'withdrawn', can_withdraw: false }])
+        if (writes.length) return json({}, 503)
+        return json([item])
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    fireEvent.click(await screen.findByRole('button', { name: '看读法' }))
+    fireEvent.click(await screen.findByText('撤回表格加工'))
+    await screen.findByText(new RegExp(operation + ' · 已撤回'))
+    await waitFor(() => expect(screen.queryByText('撤回表格加工')).toBeNull())
+    expect(screen.getByText(new RegExp(operation))).toBeVisible()
+    expect(screen.queryByText('确认免费提取表格')).toBeNull()
+    expect(writes).toEqual([expect.stringContaining('/copy/versions/1/processing/' + operation)])
+  })
   it('回执异号不作成功，也不重复发起，手动只查原号', async () => {
     let op = ''
     let calls = 0
