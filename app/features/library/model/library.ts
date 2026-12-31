@@ -269,16 +269,45 @@ function attributesOf(draft: Draft) {
   return result
 }
 
+export function visibleFields(
+  vocabulary: Vocabulary | undefined,
+  group: string | null,
+  values: Record<string, string | string[]>,
+) {
+  const fields = vocabulary?.attributes.filter((rule) => rule.applies_to === group) ?? []
+  const available = new Set<string>()
+  for (let i = 0; i < fields.length; i++) {
+    const n = available.size
+    for (const field of fields) {
+      const when = field.when
+      if (!when) {
+        available.add(field.code)
+        continue
+      }
+      const raw = values[when.field]
+      if (
+        available.has(when.field) &&
+        (Array.isArray(raw) ? raw.includes(when.value) : raw === when.value)
+      )
+        available.add(field.code)
+    }
+    if (available.size === n) break
+  }
+  return fields.filter((f) => available.has(f.code))
+}
+
 export function reviewDescription(draft: Draft, vocabulary: Vocabulary | undefined) {
   const group = classOf(vocabulary, draft.doc_type)
   const incompatible: string[] = []
   const issues: Record<string, 'tooLong' | 'tooMany'> = {}
-  for (const [key, value] of Object.entries(attributesOf(draft))) {
-    const rule = vocabulary?.attributes.find((r) => r.code === key)
+  const contents = attributesOf(draft)
+  const fields = visibleFields(vocabulary, group, contents)
+  const missing = fields.filter((f) => f.required && !contents[f.code]).map((f) => f.code)
+  for (const [key, value] of Object.entries(contents)) {
+    const rule = fields.find((r) => r.code === key)
     const values = Array.isArray(value) ? value : [value]
     if (
       !rule ||
-      rule.applies_to !== group ||
       Array.isArray(value) !== (rule.operator === 'includes') ||
       (rule.choices.length &&
         values.some((code) => !rule.choices.some((item) => item.code === code)))
@@ -289,6 +318,8 @@ export function reviewDescription(draft: Draft, vocabulary: Vocabulary | undefin
   }
   return {
     incompatible,
+    fields,
+    missing,
     issues,
     blocked:
       !vocabulary ||

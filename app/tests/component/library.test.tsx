@@ -73,6 +73,8 @@ const VOCABULARY = {
   ].map((rule) => ({
     ...rule,
     applies_to: 'research',
+    when: null,
+    required: false,
     max_text: 100,
     label: rule.code,
     max_items: rule.operator === 'includes' ? 20 : 1,
@@ -1468,6 +1470,46 @@ describe('LibraryWorkspace', () => {
     },
   )
 
+  it('按发布条件显示必填项，允许先存草稿，改动后保留不再适用的值', async () => {
+    const item = entry('dim', 'uploaded', '研究.pdf')
+    search = new URLSearchParams('material=dim&version_no=1')
+    Object.assign(item.material.description, {
+      doc_type: 'research_company',
+      doc_class: 'research',
+      classification_revision: 3,
+      attributes: {},
+    })
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/vocabulary'))
+          return json({
+            ...VOCABULARY,
+            attributes: VOCABULARY.attributes.map((r) =>
+              r.code === 'rating'
+                ? { ...r, required: true, when: { field: 'market', value: 'cn' } }
+                : r,
+            ),
+          })
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/dim?version_no=1')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const panel = within(await screen.findByRole('article', { name: '研究.pdf' }))
+    expect(panel.queryByLabelText(/评级/)).toBeNull()
+    const market = await panel.findByLabelText('市场')
+    fireEvent.change(market, { target: { value: 'cn' } })
+    const submit = panel.getByRole('button', { name: '保存并确认' })
+    expect(submit).toBeDisabled()
+    expect(panel.getByRole('button', { name: '只保存' })).toBeEnabled()
+    fireEvent.change(panel.getByLabelText(/评级/), { target: { value: '增持' } })
+    expect(submit).toBeEnabled()
+    fireEvent.change(market, { target: { value: '' } })
+    expect(submit).toBeDisabled()
+    expect(panel.getByRole('button', { name: '移除评级' })).toBeVisible()
+  })
   it('按版本复核旧归属，撤下服务行业时保留待处理专业', async () => {
     const item = entry('industry', 'uploaded', '原资料.pdf')
     search = new URLSearchParams('material=industry&version_no=1')

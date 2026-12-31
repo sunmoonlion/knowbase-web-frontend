@@ -38,9 +38,7 @@ export function DescriptionForm({
 }) {
   const t = useTranslations('library.form')
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch })
-  const fields = vocabulary.attributes.filter(
-    (rule) => rule.applies_to === classOf(vocabulary, draft.doc_type),
-  )
+  const { fields } = review
   const label = (code: string) =>
     t.has(code)
       ? t(code)
@@ -265,6 +263,16 @@ export function DescriptionForm({
             const heading = (
               <span className="font-medium">
                 {title}
+                {rule.required && (
+                  <span
+                    className={
+                      review.missing.includes(key) ? 'text-amber-700' : 'text-muted-foreground'
+                    }
+                  >
+                    {' '}
+                    · {t('requiredAttribute')}
+                  </span>
+                )}
                 {pending('attributes.' + key)}
               </span>
             )

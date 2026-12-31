@@ -201,6 +201,7 @@
       "switchReview": "切换到「{name}」后，以下条件不再适用或含义会改变。",
       "keepFilters": "保留原筛选",
       "removeAndSwitch": "移除并切换",
+      "requiredAttribute": "确认时必填",
       "researchHint": "研报的几维：从首页识别的请核一下，确认了才算。",
       "institution": "发布机构",
       "analysts": "研究员",

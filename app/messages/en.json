@@ -201,6 +201,7 @@
       "switchReview": "These filters will no longer apply or will change meaning under “{name}”.",
       "keepFilters": "Keep current filters",
       "removeAndSwitch": "Remove and switch",
+      "requiredAttribute": "Required for confirmation",
       "researchHint": "Research dimensions: check what was recognised from the first page; they count only once confirmed.",
       "institution": "Institution",
       "analysts": "Analysts",

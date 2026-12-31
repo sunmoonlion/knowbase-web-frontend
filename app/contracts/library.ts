@@ -118,6 +118,8 @@ export const vocabularySchema = z.object({
       code: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
       label: z.string().min(1),
       applies_to: z.string().min(1),
+      required: z.boolean(),
+      when: z.object({ field: z.string(), value: z.string() }).nullable(),
       operator: z.enum(['equal', 'includes', 'substring']),
       max_items: z.number().int().positive(),
       max_text: z.number().int().positive(),

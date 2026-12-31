@@ -169,7 +169,13 @@ function DescriptionSection({
   const editable = entry.material.mine
   const review = reviewDescription(draft, vocabulary)
   const save = (confirm: boolean) => {
-    if (review.blocked || actions.describe.isPending || !editable) return
+    if (
+      review.blocked ||
+      (confirm && review.missing.length > 0) ||
+      actions.describe.isPending ||
+      !editable
+    )
+      return
     actions.describe.mutate({
       id: entry.material.material_id,
       body: descriptionBody(draft, confirm),
@@ -216,7 +222,7 @@ function DescriptionSection({
           <Button
             type="button"
             size="sm"
-            disabled={review.blocked || actions.describe.isPending}
+            disabled={review.blocked || review.missing.length > 0 || actions.describe.isPending}
             onClick={() => save(true)}
           >
             {t('saveConfirm')}

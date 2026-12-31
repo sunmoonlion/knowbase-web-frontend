@@ -6,7 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ClassificationFilters, filterNames } from './classification-fields'
 import type { Vocabulary } from '@/contracts/library'
-import { DISPLAY_APPS, EMPTY_FILTERS, isPeriodic, type Filters } from '../model/library'
+import {
+  DISPLAY_APPS,
+  EMPTY_FILTERS,
+  visibleFields,
+  isPeriodic,
+  type Filters,
+} from '../model/library'
 
 const selectClass = 'h-8 max-w-full rounded-lg border border-input bg-transparent px-2 text-sm'
 type Options = Record<string, string>
@@ -41,7 +47,7 @@ export function ShelfFilters({
     patch: Partial<Filters>
     removed: string[]
   } | null>(null)
-  const fields = v?.attributes.filter((rule) => rule.applies_to === f.docClass) ?? []
+  const fields = visibleFields(v, f.docClass, f.attributes?.values ?? {})
   const label = (code: string) =>
     form.has(code) ? form(code) : (v?.attributes.find((x) => x.code === code)?.label ?? code)
   const update = (code: string, raw: string) => {
@@ -49,11 +55,25 @@ export function ShelfFilters({
     const values = { ...f.attributes?.values }
     if (raw.trim()) values[code] = raw
     else delete values[code]
-    set({
+    const applicable = visibleFields(v, f.docClass, values)
+    const removed: string[] = []
+    for (const [key, value] of Object.entries(values)) {
+      if (applicable.some((r) => r.code === key)) continue
+      const choice = v.attributes.find((r) => r.code === key)?.choices.find((c) => c.code === value)
+      removed.push(form('priorValue', { field: label(key), value: choice?.label ?? value }))
+      delete values[key]
+    }
+    const patch = {
       attributes: Object.keys(values).length
         ? { revision: f.attributes?.revision ?? v.classification_revision, values }
         : null,
-    })
+    }
+    if (removed.length) {
+      const name =
+        v.attributes.find((r) => r.code === code)?.choices.find((c) => c.code === raw)?.label ??
+        label(code)
+      setProposal({ name, patch, removed })
+    } else set(patch)
   }
   function yearKind(group: string, code: string) {
     if (code) return isPeriodic(v, code) ? 'reportYear' : 'publicYear'

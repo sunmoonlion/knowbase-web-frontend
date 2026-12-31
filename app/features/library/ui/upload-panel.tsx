@@ -73,6 +73,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
     ',',
   )
   const review = reviewDescription(draft, vocabulary.data)
+  const incomplete = review.blocked || (confirm && review.missing.length > 0)
   const attestNeeded = needsAttest('self', license)
   const busy = recognize.isPending || upload.isPending || addVersion.isPending
 
@@ -122,7 +123,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
       )
       return
     }
-    if (review.blocked || (attestNeeded && !attest)) return
+    if (incomplete || (attestNeeded && !attest)) return
     const query = uploadQuery(draft, {
       name: file.name,
       confirm,
@@ -310,7 +311,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                   entries.isFetching ||
                   (asVersionOf !== null &&
                     !duplicates.some((e) => e.material.material_id === asVersionOf)) ||
-                  (asVersionOf === null && review.blocked) ||
+                  (asVersionOf === null && incomplete) ||
                   (attestNeeded && !attest && asVersionOf === null)
                 }
               >
