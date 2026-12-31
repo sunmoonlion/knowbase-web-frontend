@@ -240,7 +240,9 @@
       "submit": "上传",
       "willReturn": "传完回到原来的页面",
       "quotaHint": "删掉不用的资料可以腾出空间。",
-      "recheckName": "重新核对同名资料"
+      "recheckName": "重新核对同名资料",
+      "unverified": "未核实保存结果。请先查版本记录，勿重新提交。",
+      "checkSelection": "原先核对的第 {version} 版已变化或不可用。请重新核对资料及版本。"
     },
     "license": {
       "title": "许可档",
@@ -271,7 +273,7 @@
       "not_owner": "只有所有者能交给 knowmart。",
       "use_invalid": "这种展示不认。",
       "output_immutable": "产出不改；要改先转为数据。",
-      "version_conflict": "刚有别的新版本传上来了，请刷新再试。",
+      "version_conflict": "有更新，请核对版本后再决定。",
       "not_upload": "只有上传的资料按本人同意交加工。",
       "subject_invalid": "主体编号不认得（如 600519.SH）。",
       "doc_type_invalid": "类型不在词表里。",
@@ -331,7 +333,12 @@
       "newVersion": "上传新版本",
       "processNew": "交 knowfeed 加工这一版",
       "uploadVersion": "传新版本",
-      "authorizations": "查看本版授权"
+      "authorizations": "查看本版授权",
+      "reviewBase": "所选文件原定追加到第 {previous} 版，当前查到第 {latest} 版。",
+      "adoptBase": "已核对，改为在第 {latest} 版后追加",
+      "checkVersions": "查最新版本",
+      "unverified": "未核实保存结果。请先查版本记录，勿重新提交。",
+      "addedVersion": "已保存第 {version} 版。"
     },
     "readings": {
       "loading": "正在取读法…",

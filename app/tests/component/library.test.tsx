@@ -2294,6 +2294,43 @@ describe('UploadPanel', () => {
     expect(submit).toBeEnabled()
   })
 
+  it('选择后出现新版，保留文件并要求重新核对，回执失联不再提交', async () => {
+    const item = entry('review', 'uploaded', '示例.pdf')
+    search = new URLSearchParams('material=review&version_no=1')
+    const writes: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (init?.method === 'POST' && url.includes('/versions?')) {
+          writes.push(new URL(url, 'http://test').searchParams.get('expected_version') ?? '')
+          if (writes.length === 1) return json({ code: 'version_conflict' }, 409)
+          throw new TypeError('offline')
+        }
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/review?version_no=1')) return json(item)
+        if (url.endsWith('/versions'))
+          return json(
+            writes.length ? [item.version, { ...item.version, version_no: 2 }] : [item.version],
+          )
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const panel = within(await screen.findByRole('article', { name: item.material.name }))
+    const choose = await panel.findByLabelText('上传新版本')
+    fireEvent.change(choose, { target: { files: [new File(['new'], '新版.pdf')] } })
+    const submit = panel.getByRole('button', { name: '传新版本' })
+    fireEvent.click(submit)
+    const accept = await panel.findByRole('button', { name: '已核对，改为在第 2 版后追加' })
+    expect(submit).toBeDisabled()
+    expect(writes).toEqual(['1'])
+    fireEvent.click(accept)
+    expect(panel.getByText('新版.pdf · v2 → v3')).toBeVisible()
+    expect(writes).toEqual(['1'])
+    fireEvent.click(submit)
+    expect(await panel.findByText(/未核实保存结果/)).toBeVisible()
+    expect(submit).toBeDisabled()
+    expect(writes).toEqual(['1', '2'])
+  })
   it('追加版本不带来源和引用申请展示', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9')
     const sent: string[] = []
@@ -2313,7 +2350,7 @@ describe('UploadPanel', () => {
           })
         if (init?.method === 'POST' && url.includes('/versions?')) {
           sent.push(url)
-          return json(ENTRIES[0], 201)
+          return json({ ...ENTRIES[0], version: { ...ENTRIES[0].version, version_no: 2 } }, 201)
         }
         return undefined
       }),
@@ -2327,6 +2364,7 @@ describe('UploadPanel', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     const request = new URL(sent[0], 'http://test')
     expect(request.pathname).toMatch(/m-up\/versions$/)
+    expect(request.searchParams.get('expected_version')).toBe('1')
     expect([request.searchParams.get('from'), request.searchParams.get('ref')]).toEqual([
       null,
       null,

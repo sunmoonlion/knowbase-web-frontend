@@ -137,7 +137,12 @@ export function MaterialDetail({
           vocabulary={vocabulary}
           actions={actions}
         />
-        <VersionsSection entry={entry} csrfToken={csrfToken} actions={actions} />
+        <VersionsSection
+          key={entry.material.material_id}
+          entry={entry}
+          csrfToken={csrfToken}
+          actions={actions}
+        />
         <DisplaySection entry={entry} actions={actions} />
         <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
         {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
@@ -262,7 +267,12 @@ function VersionsSection({
   const displays = useMaterialUses(id)
   const addVersion = useAddVersion(csrfToken)
   const [open, setOpen] = useState<number | null>(null)
-  const [file, setFile] = useState<File | null>(null)
+  const [selection, select] = useState<{ file: File; expected: number } | null>(null)
+  const latest = Math.max(
+    entry.material.current_version,
+    ...(versions.data ?? []).map((v) => v.version_no),
+  )
+  const changed = selection && (selection.expected !== latest || addVersion.conflict)
   const [process, setProcess] = useState(false)
   const processable = entry.material.mine && entry.material.content_origin === 'upload'
   return (
@@ -356,7 +366,13 @@ function VersionsSection({
             <input
               className="block w-full min-w-0"
               type="file"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              disabled={addVersion.isPending || addVersion.uncertain}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                addVersion.reset()
+                select(file ? { file, expected: entry.version.version_no } : null)
+              }}
             />
           </label>
           <label className="flex items-center gap-2">
@@ -370,12 +386,58 @@ function VersionsSection({
           <Button
             type="button"
             size="sm"
-            disabled={!file || addVersion.isPending}
-            onClick={() => file && addVersion.mutate({ id, file, process })}
+            disabled={!selection || !!changed || addVersion.isPending || addVersion.uncertain}
+            onClick={() =>
+              selection &&
+              addVersion.mutate(
+                { id, ...selection, process },
+                {
+                  onSuccess: () => {
+                    select(null)
+                    setProcess(false)
+                  },
+                },
+              )
+            }
           >
             {t('uploadVersion')}
           </Button>
-          <ErrorNote error={addVersion.error} />
+          {selection && (
+            <p className="break-all">
+              {selection.file.name} · v{selection.expected} → v{selection.expected + 1}
+            </p>
+          )}
+          {selection && changed && (
+            <div className="space-y-2">
+              <p role="alert">{t('reviewBase', { previous: selection.expected, latest })}</p>
+              {latest > selection.expected ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    select({ ...selection, expected: latest })
+                    addVersion.reset()
+                  }}
+                >
+                  {t('adoptBase', { latest })}
+                </Button>
+              ) : (
+                <Button type="button" variant="outline" onClick={() => void versions.refetch()}>
+                  {t('checkVersions')}
+                </Button>
+              )}
+            </div>
+          )}
+          {addVersion.uncertain ? (
+            <p role="alert">{t('unverified')}</p>
+          ) : (
+            !changed && <ErrorNote error={addVersion.error} />
+          )}
+          {addVersion.data && (
+            <p role="status">
+              {t('addedVersion', { version: addVersion.data.version.version_no })}
+            </p>
+          )}
         </div>
       ) : null}
     </section>

@@ -811,19 +811,39 @@ export function useUpload(csrfToken: string) {
   })
 }
 
+export type AppendTarget = { id: string; expected: number }
 export function useAddVersion(csrfToken: string) {
   const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async ({ id, file, process }: { id: string; file: File; process: boolean }) => {
-      const query = new URLSearchParams({ name: file.name })
+  const mutation = useMutation({
+    retry: false,
+    mutationFn: async ({
+      id,
+      file,
+      process,
+      expected,
+    }: AppendTarget & { file: File; process: boolean }) => {
+      const query = new URLSearchParams({ name: file.name, expected_version: String(expected) })
       if (process) query.set('process', 'true')
-      return parse(
+      const saved = parse(
         entrySchema,
         await sendFile(`${material(id)}/versions?${query}`, file, csrfToken),
       )
+      if (saved.material.material_id !== id || saved.version.version_no !== expected + 1)
+        throw new LibraryContractError()
+      return saved
     },
     onSuccess: refresh,
+    onError: (error) => (errorCode(error) === 'version_conflict' ? refresh() : undefined),
   })
+  const { error } = mutation
+  const conflict = errorCode(error) === 'version_conflict'
+  const uncertain =
+    !!error &&
+    (!(error instanceof ApiClientError) ||
+      error.status < 400 ||
+      error.status >= 500 ||
+      error.status === 408)
+  return { ...mutation, conflict, uncertain }
 }
 
 export function useLibraryActions(csrfToken: string) {

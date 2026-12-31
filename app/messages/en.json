@@ -240,7 +240,9 @@
       "submit": "Upload",
       "willReturn": "You will return to the previous page",
       "quotaHint": "Delete material you no longer need to free space.",
-      "recheckName": "Check for duplicates again"
+      "recheckName": "Check for duplicates again",
+      "unverified": "Save result unverified. Check version history before submitting again.",
+      "checkSelection": "Version {version} changed or is unavailable. Check the material and version again."
     },
     "license": {
       "title": "License",
@@ -271,7 +273,7 @@
       "not_owner": "Only the owner can hand material to knowmart.",
       "use_invalid": "This display is not recognised.",
       "output_immutable": "Outputs are not revised; convert to data first.",
-      "version_conflict": "Another version was just added; refresh and retry.",
+      "version_conflict": "Check the updated version before proceeding.",
       "not_upload": "Only uploaded material is processed on consent.",
       "subject_invalid": "Unknown subject code (e.g. 600519.SH).",
       "doc_type_invalid": "The type is not in the vocabulary.",
@@ -331,7 +333,12 @@
       "newVersion": "Upload a new version",
       "processNew": "Hand this version to knowfeed for processing",
       "uploadVersion": "Upload version",
-      "authorizations": "Permissions for this version"
+      "authorizations": "Permissions for this version",
+      "reviewBase": "You selected version {previous}. The library now reports version {latest}.",
+      "adoptBase": "I have reviewed version {latest}. Use it as the base.",
+      "checkVersions": "Check versions",
+      "unverified": "Save result unverified. Check version history before submitting again.",
+      "addedVersion": "Saved version {version}."
     },
     "readings": {
       "loading": "Loading readings…",

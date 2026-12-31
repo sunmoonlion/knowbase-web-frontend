@@ -13,6 +13,7 @@ import { leaveTo } from '@/lib/leave-to'
 import {
   errorCode,
   usePreference,
+  type AppendTarget,
   useAddVersion,
   useSameName,
   useRecognize,
@@ -61,12 +62,16 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const [license, setLicense] = useState('self')
   const [attest, setAttest] = useState(false)
   const [process, setProcess] = useState(false)
-  const [asVersionOf, setAsVersionOf] = useState<string | null>(null)
+  const [asVersionOf, setAsVersionOf] = useState<AppendTarget | null>(null)
   const [tooLarge, setTooLarge] = useState(false)
 
   const entries = useSameName(file && !tooLarge ? file.name : null)
   const recognized = useMemo(() => recognizedFields(recognition, prefill), [recognition, prefill])
   const duplicates = file && entries.isSuccess ? duplicatesOf(entries.data, file.name, draft) : []
+  const selected = (entry: (typeof duplicates)[number]) =>
+    asVersionOf?.id === entry.material.material_id &&
+    asVersionOf.expected === entry.material.current_version
+  const stale = asVersionOf !== null && !duplicates.some(selected)
   const direct = Boolean(origin.data)
   const maxBytes = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
   const accept = (usage.data?.accepted ?? ['.pdf', '.xlsx', '.xls', '.csv', '.txt', '.md']).join(
@@ -115,10 +120,10 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   }
 
   function submit() {
-    if (!file) return
+    if (!file || stale || addVersion.uncertain || addVersion.conflict) return
     if (asVersionOf) {
       addVersion.mutate(
-        { id: asVersionOf, file, process },
+        { ...asVersionOf, file, process },
         { onSuccess: (entry) => done(entry.material.material_id, entry.version.version_no) },
       )
       return
@@ -202,7 +207,11 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                   type="radio"
                   name="duplicate"
                   checked={asVersionOf === null}
-                  onChange={() => setAsVersionOf(null)}
+                  disabled={addVersion.isPending || addVersion.uncertain}
+                  onChange={() => {
+                    addVersion.reset()
+                    setAsVersionOf(null)
+                  }}
                 />
                 {t('anotherMaterial')}
               </label>
@@ -211,8 +220,15 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                   <input
                     type="radio"
                     name="duplicate"
-                    checked={asVersionOf === entry.material.material_id}
-                    onChange={() => setAsVersionOf(entry.material.material_id)}
+                    checked={selected(entry)}
+                    disabled={addVersion.isPending || addVersion.uncertain}
+                    onChange={() => {
+                      addVersion.reset()
+                      setAsVersionOf({
+                        id: entry.material.material_id,
+                        expected: entry.material.current_version,
+                      })
+                    }}
                   />
                   {t('asNewVersion', {
                     name: entry.material.name,
@@ -309,8 +325,9 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                   busy ||
                   !entries.isSuccess ||
                   entries.isFetching ||
-                  (asVersionOf !== null &&
-                    !duplicates.some((e) => e.material.material_id === asVersionOf)) ||
+                  stale ||
+                  addVersion.uncertain ||
+                  addVersion.conflict ||
                   (asVersionOf === null && incomplete) ||
                   (attestNeeded && !attest && asVersionOf === null)
                 }
@@ -321,7 +338,26 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                 <span className="text-muted-foreground text-xs">{t('willReturn')}</span>
               ) : null}
             </div>
-            <ErrorNote error={upload.error ?? addVersion.error} />
+            {addVersion.uncertain ? (
+              <p role="alert">{t('unverified')}</p>
+            ) : (
+              <ErrorNote error={upload.error ?? addVersion.error} />
+            )}
+            {stale && !entries.isFetching && (
+              <div>
+                <p role="alert">{t('checkSelection', { version: asVersionOf.expected })}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    addVersion.reset()
+                    setAsVersionOf(null)
+                  }}
+                >
+                  {t('anotherMaterial')}
+                </Button>
+              </div>
+            )}
             {errorCode(upload.error) === 'quota_exceeded' ? (
               <p className="text-muted-foreground text-xs">{t('quotaHint')}</p>
             ) : null}
