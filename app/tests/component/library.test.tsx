@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto'
 // 我的数据的页面（features/library）：总栏认 knowmart 带来的地址；上传先识别、高档要勾
 // 「我有权」；直达上传不扩大展示，传完回到原处。
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -2186,51 +2187,164 @@ describe('UploadPanel', () => {
     read_first_page: true,
   }
 
-  it('同名资料的完全相同描述在第二页时仍须提示，查证失败不能按无重复提交', async () => {
-    const name = '同名研报.pdf'
-    const old = entry('first', 'uploaded', name),
-      match = entry('second', 'uploaded', name)
-    Object.assign(match.material.description, recognition.description)
-    const cursors: (string | null)[] = []
+  function transferFixture(mode: 'new' | 'append' | 'paged' | 'lost' | 'changed' = 'new') {
+    const key = crypto.randomUUID()
+    const sent: Record<string, unknown>[] = []
+    const checked: string[] = []
+    const rows = new Map<string, Record<string, unknown>>()
+    vi.stubGlobal('crypto', webcrypto)
     vi.stubGlobal(
       'fetch',
-      routes((url) => {
-        if (url.includes('/recognitions')) return json(recognition)
-        const params = new URL(url, 'https://base.test').searchParams
-        if (params.get('same_name') !== name) return
-        const cursor = params.get('cursor')
-        cursors.push(cursor)
-        if (!cursor) return json(shelf([old], 'resume', 2))
-        if (cursors.length === 2) return json({ code: 'cursor_expired' }, 409)
-        return json(shelf([match], null, 2))
+      routes((url, init) => {
+        if (url.includes('/cross-app/origin'))
+          return json({
+            app: 'knowbench',
+            ref: 't:9',
+            return_url: 'https://knowbench.example/back?ref=t%3A9',
+          })
+        if (url.endsWith('/uploads')) return json([])
+        if (!url.includes('/uploads/')) return
+        const [batch, item, action] = url.split('/uploads/')[1].split('/')
+        if (!item) return json([...rows.values()])
+        if (!action) {
+          const manifest = JSON.parse(String(init?.body))
+          rows.set(item, {
+            ...manifest,
+            item,
+            batch,
+            missing: [0],
+            part_size: 1000,
+            received: 0,
+            state: 'transferring',
+            receipt: null,
+            expires_at: '2026-12-31T12:00:00Z',
+          })
+          return json(rows.get(item))
+        }
+        const entry = rows.get(item)!
+        if (action === 'parts') {
+          checked.push(String(entry.path))
+          expect(init?.method).toBe('PUT')
+          expect((init?.body as Blob).size).toBe(entry.size)
+          Object.assign(entry, { received: entry.size, missing: [], state: 'ready' })
+          return json(entry)
+        }
+        if (action.startsWith('review')) {
+          const same = {
+            material_id: key,
+            version_no: 1,
+            name: entry.path,
+            subject: null,
+            doc_type: null,
+            period_start: null,
+            period_end: null,
+            disclosed_on: null,
+            edition: 'full',
+            same_name: true,
+            same_content: false,
+            append: true,
+            public: false,
+          }
+          const second = url.endsWith('page=1')
+          return json({
+            review: 'a'.repeat(64),
+            recognition,
+            more: mode === 'paged' && !second,
+            candidates:
+              mode === 'append'
+                ? [same]
+                : mode === 'paged'
+                  ? [
+                      second
+                        ? same
+                        : { ...same, same_content: true, append: false, name: '历史版.pdf' },
+                    ]
+                  : [],
+          })
+        }
+        if (action === 'save') {
+          const body = JSON.parse(String(init?.body))
+          sent.push(body)
+          if (mode === 'changed') return json({ code: 'upload_review_changed' }, 409)
+          const receipt = {
+            action: body.action,
+            material_id: key,
+            version_no: body.action === 'append' ? 2 : 1,
+            folder: body.folder,
+            process: body.process,
+          }
+          Object.assign(entry, { state: 'saved', receipt })
+          return mode === 'lost' ? json({}, 503) : json(receipt)
+        }
       }),
     )
     const { container } = page(<UploadPanel csrfToken="csrf" />)
     const input = container.querySelector('input[type=file]') as HTMLInputElement
-    fireEvent.change(input, { target: { files: [new File(['%PDF'], name)] } })
-    const retry = await screen.findByRole('button', { name: messages.library.upload.recheckName })
-    expect(screen.getByRole('button', { name: messages.library.upload.submit })).toBeDisabled()
-    fireEvent.click(retry)
-    expect(await screen.findByText(messages.library.upload.duplicate)).toBeVisible()
-    expect(cursors).toEqual([null, 'resume', null, 'resume'])
-    expect(screen.getAllByRole('radio', { name: /同名研报/ })).toHaveLength(1)
+    return { input, sent, checked, key }
+  }
+
+  it('批量预览限定选中行，保存不重传未选文件', async () => {
+    const { input, sent, checked } = transferFixture()
+    fireEvent.change(input, {
+      target: { files: ['a.pdf', 'b.pdf', 'c.pdf'].map((name) => new File([name], name)) },
+    })
+    await waitFor(() => expect(screen.getByLabelText('选中 c.pdf')).toBeEnabled())
+    fireEvent.change(screen.getByDisplayValue('600519.SH'), { target: { value: '300750.SZ' } })
+    fireEvent.click(screen.getByLabelText('选中 b.pdf'))
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.copy }))
+    const warning = screen.getByText(/用「a.pdf」的描述/)
+    expect(warning.parentElement).toHaveTextContent('b.pdf')
+    expect(warning.parentElement).not.toHaveTextContent('c.pdf')
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.apply }))
+    fireEvent.click(screen.getByRole('button', { name: 'c.pdf' }))
+    expect(screen.getByDisplayValue('600519.SH')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /保存所选无冲突项/ }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ description: { subject: '300750.SZ', confirm: false } })
+    expect(checked).toEqual(['a.pdf', 'b.pdf', 'c.pdf'])
+    expect(await screen.findByRole('link', { name: /查看已保存/ })).toBeVisible()
+  })
+
+  it('比较跨页版本，更换候选清空旧选择', async () => {
+    const { input } = transferFixture('paged')
+    fireEvent.change(input, { target: { files: [new File(['file'], '同名研报.pdf')] } })
+    const old = await screen.findByRole('radio', { name: /历史版.pdf/ })
+    fireEvent.click(old)
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.next }))
+    expect(await screen.findByRole('radio', { name: /同名研报.pdf/ })).not.toBeChecked()
+    expect(screen.queryByRole('radio', { name: /历史版.pdf/ })).toBeNull()
+  })
+
+  it('比较范围变化后查回保留本人改写的描述，须重新确认', async () => {
+    const { input, sent, checked } = transferFixture('changed')
+    fireEvent.change(input, { target: { files: [new File(['file'], 'a.pdf')] } })
+    fireEvent.change(await screen.findByDisplayValue('600519.SH'), {
+      target: { value: '300750.SZ' },
+    })
+    fireEvent.click(screen.getByLabelText(/描述无误，我确认/))
+    fireEvent.click(screen.getByRole('button', { name: '上传' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: '上传' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.check }))
+    expect(await screen.findByDisplayValue('300750.SZ')).toBeVisible()
+    expect(screen.getByLabelText(/描述无误，我确认/)).not.toBeChecked()
+    expect(checked).toEqual(['a.pdf'])
+    expect(sent).toHaveLength(1)
+  })
+
+  it('保存回执断开后查回原项，不重新传输或确认', async () => {
+    const { input, sent, checked } = transferFixture('lost')
+    fireEvent.change(input, { target: { files: [new File(['file'], 'a.pdf')] } })
+    fireEvent.click(await screen.findByRole('button', { name: '上传' }))
+    expect(await screen.findByText(messages.library.upload.unverified)).toBeVisible()
+    expect(screen.queryByRole('button', { name: '上传' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: messages.library.upload.check }))
+    expect(await screen.findByRole('link', { name: /查看已保存/ })).toBeVisible()
+    expect(checked).toEqual(['a.pdf'])
+    expect(sent).toHaveLength(1)
   })
 
   it('recognises first, needs the attestation for a higher license, then uploads', async () => {
-    const sent: Array<{ url: string; init?: RequestInit }> = []
-    vi.stubGlobal(
-      'fetch',
-      routes((url, init) => {
-        if (url.includes('/recognitions')) return json(recognition)
-        if (url.includes('/library/materials?') && !url.includes('same_name=')) {
-          sent.push({ url, init })
-          return json(entry('m-new', 'uploaded', '茅台.pdf'), 201)
-        }
-        return undefined
-      }),
-    )
-    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    const { input, sent, checked, key } = transferFixture()
     const file = new File(['%PDF-1.4'], '茅台.pdf', { type: 'application/pdf' })
     await waitFor(() => expect(input).toBeInTheDocument())
     fireEvent.change(input, { target: { files: [file] } })
@@ -2244,24 +2358,21 @@ describe('UploadPanel', () => {
     fireEvent.click(screen.getByLabelText(/描述无误，我确认/))
     fireEvent.click(submit)
     await waitFor(() => expect(sent).toHaveLength(1))
-    const query = new URL(sent[0].url, 'http://x').searchParams
-    expect(query.get('license')).toBe('sale')
-    expect(query.get('attest')).toBe('true')
-    expect(query.get('confirm')).toBe('true')
-    expect(JSON.parse(query.get('attributes') ?? '{}')).toEqual({ institution: '中信证券' })
-    expect(sent[0].init?.body).toBe(file)
+    expect(checked).toEqual(['茅台.pdf'])
+    expect(sent[0]).toMatchObject({
+      license: 'sale',
+      attest: true,
+      description: { confirm: true, attributes: { institution: '中信证券' } },
+    })
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/library?category=uploaded&material=m-new&version_no=1'),
+      expect(push).toHaveBeenCalledWith(
+        '/library?category=uploaded&material=' + key + '&version_no=1',
+      ),
     )
   })
 
   it('换文件后恢复自用许可并清空作者确认，报表年份可逐字输入', async () => {
-    vi.stubGlobal(
-      'fetch',
-      routes((url) => (url.includes('/recognitions') ? json(recognition) : undefined)),
-    )
-    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    const { input } = transferFixture()
     fireEvent.change(input, { target: { files: [new File(['A'], 'a.pdf')] } })
     await screen.findByDisplayValue('中信证券')
     fireEvent.click(screen.getByLabelText('可以出售'))
@@ -2281,7 +2392,9 @@ describe('UploadPanel', () => {
       fireEvent.change(year, { target: { value } })
       expect(year).toHaveValue(value)
     }
-    expect(screen.getByText(/2025-01-01.*2025-12-31/)).toBeInTheDocument()
+    const period = /2025-01-01.*2025-12-31/
+    expect(within(screen.getByRole('list')).getByText(period)).toBeVisible()
+    expect(within(screen.getByRole('group', { name: 'b.pdf' })).getByText(period)).toBeVisible()
     await waitFor(() => expect(submit).toBeEnabled())
     fireEvent.change(screen.getByDisplayValue('年报'), { target: { value: 'research_company' } })
     const inputNames = screen.getByPlaceholderText('多位用顿号或逗号隔开')
@@ -2333,67 +2446,19 @@ describe('UploadPanel', () => {
   })
   it('追加版本不带来源和引用申请展示', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9')
-    const sent: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      routes((url, init) => {
-        if (url.includes('/cross-app/origin'))
-          return json({
-            app: 'knowbench',
-            ref: 't:9',
-            return_url: 'https://knowbench.example/back',
-          })
-        if (url.includes('/recognitions'))
-          return json({
-            ...recognition,
-            description: { ...recognition.description, ...ENTRIES[0].material.description },
-          })
-        if (init?.method === 'POST' && url.includes('/versions?')) {
-          sent.push(url)
-          return json({ ...ENTRIES[0], version: { ...ENTRIES[0].version, version_no: 2 } }, 201)
-        }
-        return undefined
-      }),
-    )
-    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
-    fireEvent.change(container.querySelector('input[type=file]')!, {
-      target: { files: [new File(['updated'], '我的年报.pdf')] },
-    })
+    const { input, sent, key } = transferFixture('append')
+    fireEvent.change(input, { target: { files: [new File(['updated'], '我的年报.pdf')] } })
     fireEvent.click(await screen.findByRole('radio', { name: /我的年报.pdf/ }))
     fireEvent.click(screen.getByRole('button', { name: '上传' }))
     await waitFor(() => expect(sent).toHaveLength(1))
-    const request = new URL(sent[0], 'http://test')
-    expect(request.pathname).toMatch(/m-up\/versions$/)
-    expect(request.searchParams.get('expected_version')).toBe('1')
-    expect([request.searchParams.get('from'), request.searchParams.get('ref')]).toEqual([
-      null,
-      null,
-    ])
+    expect(sent[0]).toMatchObject({ action: 'append', material_id: key, expected_version: 1 })
+    for (const key of ['from', 'ref', 'description']) expect(sent[0]).not.toHaveProperty(key)
   })
   it('a direct upload keeps the return link separate from the upload', async () => {
     search = new URLSearchParams('from=knowbench&ref=t:9&doc_type=annual_report&subject=600519.SH')
-    const sent: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      routes((url) => {
-        if (url.includes('/cross-app/origin'))
-          return json({
-            app: 'knowbench',
-            ref: 't:9',
-            return_url: 'https://knowbench.example/back?ref=t%3A9',
-          })
-        if (url.includes('/recognitions')) return json(recognition)
-        if (url.includes('/library/materials?') && !url.includes('same_name=')) {
-          sent.push(url)
-          return json(entry('m-new', 'uploaded', '年报.pdf'), 201)
-        }
-        return undefined
-      }),
-    )
-    const { container } = page(<UploadPanel csrfToken={'c'.repeat(32)} />)
+    const { input, sent } = transferFixture()
     expect(await screen.findByText('从 knowbench 来到这里上传资料')).toBeInTheDocument()
     expect(screen.getByText(/链接不会改变展示范围/)).toBeInTheDocument()
-    const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['%PDF'], '年报.pdf')] } })
     // 预填类型与首页识别的机构冲突，先保留两者，移除不适用项后才交件。
     const remove = await screen.findByRole('button', { name: '移除发布机构' })
@@ -2405,12 +2470,8 @@ describe('UploadPanel', () => {
     await waitFor(() => expect(submit).toBeEnabled())
     fireEvent.click(submit)
     await waitFor(() => expect(sent).toHaveLength(1))
-    const query = new URL(sent[0], 'http://x').searchParams
-    expect([query.get('from'), query.get('ref'), query.get('doc_type')]).toEqual([
-      null,
-      null,
-      'annual_report',
-    ])
+    expect(sent[0]).toMatchObject({ description: { doc_type: 'annual_report' } })
+    for (const key of ['from', 'ref']) expect(sent[0]).not.toHaveProperty(key)
     await waitFor(() =>
       expect(leave).toHaveBeenCalledWith('https://knowbench.example/back?ref=t%3A9'),
     )

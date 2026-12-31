@@ -17,10 +17,17 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
     const source = query.get('from')
     const ref = query.get('ref')
     if (
-      !source ||
-      !crossAppNamePattern.test(source) ||
-      query.getAll('from').length !== 1 ||
-      (ref !== null && (!crossAppRefPattern.test(ref) || query.getAll('ref').length !== 1))
+      (source !== null &&
+        (!crossAppNamePattern.test(source) ||
+          query.getAll('from').length !== 1 ||
+          query.has('folder'))) ||
+      ['folder', 'batch'].some(
+        (key) =>
+          query.has(key) &&
+          (!uuidPattern.test(query.get(key) ?? '') || query.getAll(key).length !== 1),
+      ) ||
+      (ref !== null &&
+        (!source || !crossAppRefPattern.test(ref) || query.getAll('ref').length !== 1))
     )
       return path
   }

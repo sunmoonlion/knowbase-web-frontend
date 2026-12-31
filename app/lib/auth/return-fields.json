@@ -24,7 +24,7 @@
     "days"
   ],
   "subscriptions": ["subscription", "revision"],
-  "upload": ["from", "ref"],
+  "upload": ["from", "ref", "batch", "folder"],
   "resume": ["ref"],
   "settings": ["preferenceOperation"],
   "supply": []

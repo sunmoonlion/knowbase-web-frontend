@@ -45,7 +45,6 @@ import {
   type PlatformConsent,
   type PlatformPreview,
   readPageSchema,
-  recognitionSchema,
   renditionSchema,
   subscriptionSchema,
   usageSchema,
@@ -55,7 +54,7 @@ import {
 } from '@/contracts/library'
 import { ApiClientError, requestJson } from '@/lib/common/api-client'
 
-const BASE = '/api/web/v1/library'
+export const BASE = '/api/web/v1/library'
 const seg = (value: string) => encodeURIComponent(value)
 const material = (id: string) => `${BASE}/materials/${seg(id)}`
 
@@ -67,7 +66,7 @@ export class LibraryContractError extends Error {
   }
 }
 
-function parse<T>(schema: z.ZodType<T>, value: unknown): T {
+export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value)
   if (!parsed.success) throw new LibraryContractError({ cause: parsed.error })
   return parsed.data
@@ -78,9 +77,14 @@ async function get<T>(schema: z.ZodType<T>, path: string): Promise<T> {
 }
 
 // 文件本身就是请求体（后端按原样收、50 MB 封顶）
-async function sendFile(path: string, file: Blob, csrfToken: string): Promise<unknown> {
+export async function sendFile(
+  path: string,
+  file: Blob,
+  csrfToken: string,
+  method: 'PUT' | 'POST' = 'POST',
+): Promise<unknown> {
   const response = await fetch(path, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'manual',
@@ -177,28 +181,6 @@ export function useEntries(
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
   return useAssetPage(BASE + '/materials?' + params, (url) => get(shelfPageSchema, url), resume)
-}
-
-// 上传只查本人同名资料，描述由用户继续编辑时无需重新扫描整库。
-export function useSameName(name: string | null) {
-  return useQuery({
-    ...currentHolding,
-    enabled: !!name,
-    queryKey: [...keys.all, 'same-name', name],
-    queryFn: async ({ signal }) => {
-      if (!name) throw new LibraryContractError()
-      const params = new URLSearchParams({ same_name: name, limit: '50' })
-      const items: Entry[] = []
-      for (;;) {
-        signal.throwIfAborted()
-        const page = await get(shelfPageSchema, BASE + '/materials?' + params)
-        items.push(...page.items)
-        if (!page.next_cursor) return items
-        if (!page.items.length || items.length >= page.total) throw new LibraryContractError()
-        params.set('cursor', page.next_cursor)
-      }
-    },
-  })
 }
 
 export function useEntry(id: string | null, version: number | null, holding: string | null) {
@@ -786,29 +768,6 @@ export async function markDecision(operation: string, change?: MarkChange, csrfT
 function useRefresh() {
   const client = useQueryClient()
   return () => client.invalidateQueries({ queryKey: keys.all })
-}
-
-export function useRecognize(csrfToken: string) {
-  return useMutation({
-    mutationFn: async (file: File) =>
-      parse(
-        recognitionSchema,
-        await sendFile(
-          `${BASE}/recognitions?${new URLSearchParams({ name: file.name })}`,
-          file,
-          csrfToken,
-        ),
-      ),
-  })
-}
-
-export function useUpload(csrfToken: string) {
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async ({ file, query }: { file: File; query: URLSearchParams }) =>
-      parse(entrySchema, await sendFile(`${BASE}/materials?${query}`, file, csrfToken)),
-    onSuccess: refresh,
-  })
 }
 
 export type AppendTarget = { id: string; expected: number }

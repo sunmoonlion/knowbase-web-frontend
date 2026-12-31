@@ -1,4 +1,4 @@
-// 我的数据的状态与算法（features/library/model）：分栏、筛选、上传参数、预填、同名同描述。
+// 我的数据的状态与算法（features/library/model）：分栏、筛选、上传描述和预填。
 import { libraryLocation } from '@/lib/library-location'
 import { describe, expect, it } from 'vitest'
 
@@ -7,14 +7,12 @@ import {
   EMPTY_DRAFT,
   multiText,
   descriptionBody,
-  duplicatesOf,
   mergeDraft,
   needsAttest,
   paths,
   periodForYear,
   prefillOf,
   recognizedFields,
-  uploadQuery,
 } from '@/features/library/model/library'
 
 const vocabulary = {
@@ -100,6 +98,10 @@ describe('分栏与筛选', () => {
 })
 
 describe('描述与上传', () => {
+  it('提高许可才需确认', () => {
+    expect(needsAttest('self', 'sale')).toBe(true)
+    expect(needsAttest('sale', 'self')).toBe(false)
+  })
   it('a periodic report is filled by year', () => {
     expect(periodForYear(vocabulary, 'annual_report', '2025')).toEqual({
       period_start: '2025-01-01',
@@ -136,35 +138,6 @@ describe('描述与上传', () => {
     ).toEqual({ institution: '中信证券', analysts: ['林冬', 'Ada Wu'], rating: '买入' })
   })
 
-  it('upload query holds the description, license, attestation and the source app', () => {
-    const query = uploadQuery(
-      {
-        ...EMPTY_DRAFT,
-        doc_type: 'research_company',
-        topics: ['results', 'equity'],
-        attributes: { rating: '增持' },
-      },
-      {
-        name: 'a.pdf',
-        confirm: true,
-        license: 'sale',
-        attest: true,
-        process: true,
-      },
-    )
-    expect(query.get('name')).toBe('a.pdf')
-    expect(query.getAll('topics')).toEqual(['results', 'equity'])
-    expect(JSON.parse(query.get('attributes') ?? '{}')).toEqual({ rating: '增持' })
-    expect(Object.fromEntries([...query].filter(([k]) => k !== 'topics'))).toMatchObject({
-      confirm: 'true',
-      license: 'sale',
-      attest: 'true',
-      process: 'true',
-    })
-    expect(needsAttest('self', 'via_expert')).toBe(true)
-    expect(needsAttest('sale', 'self')).toBe(false)
-  })
-
   it('the direct-upload link prefills what the app needs and wins over recognition', () => {
     const search = new URLSearchParams(
       'doc_type=annual_report&subject=600519.SH&period_end=2025-12-31&period_start=2025-01-01&edition=bad!&token=x',
@@ -196,21 +169,9 @@ describe('描述与上传', () => {
     expect([...recognizedFields(recognition, prefill)]).toEqual(['language'])
   })
 
-  it('same name and same description asks whether it is a new version', () => {
-    const existing = entry('a')
-    const draft = {
-      ...EMPTY_DRAFT,
-      doc_type: 'annual_report',
-      subject: '600519.sh',
-      period_start: '2025-01-01',
-      period_end: '2025-12-31',
-    }
-    expect(duplicatesOf([existing], 'a.pdf', draft)).toEqual([existing])
-    expect(descriptionBody({ ...draft, subject: 'org:kb-stats-bureau' }, true).subject).toBe(
+  it('保留机构标识的大小写', () => {
+    expect(descriptionBody({ ...EMPTY_DRAFT, subject: 'org:kb-stats-bureau' }, true).subject).toBe(
       'org:kb-stats-bureau',
     )
-    expect(duplicatesOf([existing], 'a.pdf', { ...draft, period_start: '2025-06-01' })).toEqual([])
-    expect(duplicatesOf([existing], 'b.pdf', draft)).toEqual([])
-    expect(duplicatesOf([existing], 'a.pdf', { ...draft, edition: 'summary' })).toEqual([])
   })
 })

@@ -453,7 +453,14 @@ function KnowledgeShelf({
             </Button>
           ))}
         </div>
-        <Link href={paths.upload} className="text-primary ml-auto px-2 text-sm underline">
+        <Link
+          href={
+            activeFolder && activeFolder !== 'unfiled'
+              ? paths.upload + '?folder=' + encodeURIComponent(activeFolder)
+              : paths.upload
+          }
+          className="text-primary ml-auto px-2 text-sm underline"
+        >
           {t('upload')}
         </Link>
       </div>

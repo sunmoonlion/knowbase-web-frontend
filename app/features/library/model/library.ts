@@ -1,5 +1,12 @@
 // 我的数据（knowbase web端，SDD 0044）的状态与算法：不取数、不渲染。
-import type { Description, Entry, MethodKind, Recognition, Vocabulary } from '@/contracts/library'
+import type {
+  Description,
+  Entry,
+  Folder,
+  MethodKind,
+  Recognition,
+  Vocabulary,
+} from '@/contracts/library'
 
 // —— 展示到哪里（0044 第 2.2 节） ——
 
@@ -357,44 +364,6 @@ export function descriptionBody(draft: Draft, confirm: boolean) {
   }
 }
 
-export type UploadOptions = {
-  name: string
-  confirm: boolean
-  license: string
-  attest: boolean
-  process: boolean
-}
-
-// 上传的查询参数：描述放在参数里，研报的几维是一段 JSON；文件本身是请求体
-export function uploadQuery(draft: Draft, options: UploadOptions) {
-  const body = descriptionBody(draft, options.confirm)
-  const query = new URLSearchParams({ name: options.name })
-  for (const key of [
-    'subject',
-    'doc_type',
-    'period_start',
-    'period_end',
-    'disclosed_on',
-    'industry',
-    'language',
-  ] as const) {
-    const value = body[key]
-    if (value) query.set(key, value)
-  }
-  if (body.classification_revision)
-    query.set('classification_revision', String(body.classification_revision))
-  for (const key of ['service_industries', 'specialties'] as const)
-    for (const code of body[key]) query.append(key, code)
-  query.set('edition', body.edition)
-  for (const topic of body.topics) query.append('topics', topic)
-  if (Object.keys(body.attributes).length) query.set('attributes', JSON.stringify(body.attributes))
-  if (options.confirm) query.set('confirm', 'true')
-  query.set('license', options.license)
-  if (options.attest) query.set('attest', 'true')
-  if (options.process) query.set('process', 'true')
-  return query
-}
-
 // —— 识别结果 + 直达上传带来的预填 ——
 
 // 直达上传的链接带的描述（0044 第 2.4 节）：只认这几栏，值不合样子的不要
@@ -441,42 +410,14 @@ export function recognizedFields(recognition: Recognition | null, prefill: Parti
   return fields
 }
 
-// —— 同名同描述（0044 第 2.3 节）：问「作为新版本」还是「另一份资料」 ——
-
-export function descriptionKey(d: {
-  doc_type: string | null
-  subject: string | null
-  period_start: string | null
-  period_end: string | null
-  disclosed_on: string | null
-  edition: string
-}) {
-  return [
-    d.doc_type ?? '',
-    normalizedSubject(d.subject ?? ''),
-    d.period_start ?? '',
-    d.period_end ?? '',
-    d.disclosed_on ?? '',
-    d.edition,
-  ].join('|')
-}
-
-export function duplicatesOf(entries: Entry[], name: string, draft: Draft) {
-  const key = descriptionKey({
-    doc_type: orNull(draft.doc_type),
-    subject: orNull(draft.subject),
-    period_start: orNull(draft.period_start),
-    period_end: orNull(draft.period_end),
-    disclosed_on: orNull(draft.disclosed_on),
-    edition: draft.edition || 'full',
-  })
-  return entries.filter(
-    (e) =>
-      e.material.mine &&
-      e.category === 'uploaded' &&
-      e.material.name === name &&
-      descriptionKey(e.material.description) === key,
-  )
+export function folderNames(items: Map<string, Folder>, id: string) {
+  const path = []
+  let item = items.get(id)
+  while (item && path.length < items.size) {
+    path.push(item.name)
+    item = item.parent ? items.get(item.parent) : undefined
+  }
+  return path.reverse()
 }
 
 // —— 地址（不带语言：i18n 的 Link 自己加） ——

@@ -34,16 +34,10 @@ type Props = {
   onResult: (items: FolderReceipt['results']) => void
 }
 
+import { folderNames } from '../model/library'
 function pathOf(items: Map<string, Folder>, id: string) {
-  const path = []
-  let item = items.get(id)
-  while (item && path.length < items.size) {
-    path.push(item.name)
-    item = item.parent ? items.get(item.parent) : undefined
-  }
-  return path.reverse().join(' / ')
+  return folderNames(items, id).join(' / ')
 }
-
 export function LibraryFolders({
   mode,
   switchMode,

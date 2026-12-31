@@ -3,367 +3,371 @@
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useMemo, useState } from 'react'
-
-import type { Recognition } from '@/contracts/library'
 import { Button } from '@/components/ui/button'
-import { useRouter } from '@/i18n/navigation'
+import { Link, useRouter } from '@/i18n/navigation'
 import { useCrossAppOrigin } from '@/lib/cross-app/use-cross-app'
 import { leaveTo } from '@/lib/leave-to'
-
-import {
-  errorCode,
-  usePreference,
-  type AppendTarget,
-  useAddVersion,
-  useSameName,
-  useRecognize,
-  useUpload,
-  useUsage,
-  useVocabulary,
-} from '../api/library'
-import {
-  EMPTY_DRAFT,
-  LICENSES,
-  duplicatesOf,
-  formatBytes,
-  mergeDraft,
-  needsAttest,
-  paths,
-  prefillOf,
-  recognizedFields,
-  reviewDescription,
-  uploadQuery,
-  type Draft,
-} from '../model/library'
-import { DescriptionForm } from './description-form'
+import { useFolders, useUsage, useVocabulary } from '../api/library'
+import type { Receipt } from '@/contracts/transfers'
+import { formatBytes, folderNames, paths, prefillOf } from '../model/library'
+import { useUploadBatch } from '../api/use-upload-batch'
+import { eligible, group, type Row } from '../model/upload'
 import { ErrorNote } from './error-note'
+import { UploadReview } from './upload-review'
 
-// 上传（0044 第 2.3 节）与直达上传（第 2.4 节）。选文件 → 先识别描述 → 本人确认或改 →
-// 选许可档、要不要交加工 → 传。直达上传的链接带来源应用、引用和要的那一样的描述（预填）；
-// 来源只用于返回原处，上传和追加版本均不据此扩大展示范围。
 export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const t = useTranslations('library.upload')
-  const tl = useTranslations('library.license')
   const router = useRouter()
   const search = useSearchParams()
   const prefill = useMemo(() => prefillOf(search), [search])
   const origin = useCrossAppOrigin()
   const vocabulary = useVocabulary()
   const usage = useUsage()
-  const preference = usePreference()
-  const recognize = useRecognize(csrfToken)
-  const upload = useUpload(csrfToken)
-  const addVersion = useAddVersion(csrfToken)
-
-  const [file, setFile] = useState<File | null>(null)
-  const [recognition, setRecognition] = useState<Recognition | null>(null)
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY_DRAFT, ...prefill })
-  const [confirm, setConfirm] = useState(false)
-  const [license, setLicense] = useState('self')
-  const [attest, setAttest] = useState(false)
-  const [process, setProcess] = useState(false)
-  const [asVersionOf, setAsVersionOf] = useState<AppendTarget | null>(null)
-  const [tooLarge, setTooLarge] = useState(false)
-
-  const entries = useSameName(file && !tooLarge ? file.name : null)
-  const recognized = useMemo(() => recognizedFields(recognition, prefill), [recognition, prefill])
-  const duplicates = file && entries.isSuccess ? duplicatesOf(entries.data, file.name, draft) : []
-  const selected = (entry: (typeof duplicates)[number]) =>
-    asVersionOf?.id === entry.material.material_id &&
-    asVersionOf.expected === entry.material.current_version
-  const stale = asVersionOf !== null && !duplicates.some(selected)
-  const direct = Boolean(origin.data)
-  const maxBytes = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
-  const accept = (usage.data?.accepted ?? ['.pdf', '.xlsx', '.xls', '.csv', '.txt', '.md']).join(
-    ',',
+  const { tree } = useFolders(csrfToken, null)
+  const folders = new Map((tree.data?.items ?? []).map((f) => [f.id, f]))
+  const [folder, setFolder] = useState(search.get('folder') ?? '')
+  const trail = folderNames(folders, folder)
+  const max = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
+  const ops = useUploadBatch(csrfToken, search.get('batch'), prefill, max)
+  const { rows, active, busy } = ops
+  const [filter, setFilter] = useState('all')
+  const [preview, setPreview] = useState(false)
+  const [limit, setLimit] = useState(false)
+  const restricted = !!folder && !trail.length
+  const chosen = rows.filter((r) => r.selected && group(r) === 'ready')
+  const ready = chosen.filter(
+    (r) => eligible(r, vocabulary.data) && !r.comparison?.candidates.length,
   )
-  const review = reviewDescription(draft, vocabulary.data)
-  const incomplete = review.blocked || (confirm && review.missing.length > 0)
-  const attestNeeded = needsAttest('self', license)
-  const busy = recognize.isPending || upload.isPending || addVersion.isPending
-
-  function choose(next: File | null) {
-    setFile(next)
-    setDraft(mergeDraft(prefill, null))
-    setConfirm(false)
-    setLicense('self')
-    setAttest(false)
-    setProcess(false)
-    addVersion.reset()
-    setRecognition(null)
-    setAsVersionOf(null)
-    setTooLarge(false)
-    recognize.reset()
-    upload.reset()
-    if (!next) return
-    if (next.size > maxBytes) {
-      setTooLarge(true)
-      return
-    }
-    recognize.mutate(next, {
-      onSuccess: (found) => {
-        setRecognition(found)
-        setDraft(mergeDraft(prefill, found))
-      },
-      // 识别不出不挡上传：照链接预填的来，本人自己填
-      onError: () => setDraft(mergeDraft(prefill, null)),
-    })
+  const bulk = active?.comparison && !active.choice && chosen.length > 0
+  function pick(files: FileList | null, resume?: Row) {
+    if (!files?.length || busy) return
+    setLimit(files.length > 100)
+    if (files.length > 100) return
+    setFilter('all')
+    setPreview(false)
+    void ops.upload(Array.from(files), resume)
   }
-
-  function done(materialId: string, version: number) {
+  function done(receipt: Receipt) {
     const back = origin.data?.return_url
     if (back) {
       leaveTo(back)
       return
     }
-    router.push(paths.library('uploaded', materialId, version))
-  }
-
-  function submit() {
-    if (!file || stale || addVersion.uncertain || addVersion.conflict) return
-    if (asVersionOf) {
-      addVersion.mutate(
-        { ...asVersionOf, file, process },
-        { onSuccess: (entry) => done(entry.material.material_id, entry.version.version_no) },
-      )
-      return
-    }
-    if (incomplete || (attestNeeded && !attest)) return
-    const query = uploadQuery(draft, {
-      name: file.name,
-      confirm,
-      license,
-      attest,
-      process,
-    })
-    upload.mutate(
-      { file, query },
-      { onSuccess: (entry) => done(entry.material.material_id, entry.version.version_no) },
+    router.push(
+      paths.library(
+        receipt.action === 'reference' ? null : 'uploaded',
+        receipt.material_id,
+        receipt.version_no,
+        receipt.folder,
+      ),
     )
   }
-
+  function submit(list: Row[]) {
+    if (list.length && !busy && !restricted) void ops.submit(list, folder || null, trail, done)
+  }
+  const options = Array.from(new Set([ops.batch, ...(ops.recent.data ?? [])].filter(Boolean)))
+  const groups = ['all', 'transferring', 'ready', 'saved', 'failed', 'expired', 'removed'] as const
+  const shown = rows.filter((r) => filter === 'all' || group(r) === filter)
   return (
-    <div className="space-y-6">
-      {direct ? (
-        <section className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-          <p className="font-medium">{t('directTitle', { app: origin.data?.app ?? '' })}</p>
-          <p className="mt-1">{t('directHint')}</p>
+    <div className="min-w-0 space-y-4 text-sm">
+      {origin.data && (
+        <section className="rounded-lg border p-4">
+          <h2>{t('directTitle', { app: origin.data.app })}</h2>
+          <p>{t('directHint')}</p>
         </section>
-      ) : null}
-
-      <section className="space-y-2 rounded-lg border p-4">
-        <label className="block space-y-2 text-sm">
-          <span className="font-medium">{t('pick')}</span>
+      )}
+      <fieldset
+        disabled={busy || usage.isPending}
+        className="min-w-0 space-y-3 rounded-lg border p-4"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          pick(e.dataTransfer.files)
+        }}
+      >
+        <label className="block">
+          {t('pick')}
           <input
             type="file"
-            className="block w-full min-w-0"
-            accept={accept}
-            disabled={busy}
-            onChange={(event) => choose(event.target.files?.[0] ?? null)}
+            multiple
+            className="mt-1 block w-full"
+            accept={usage.data?.accepted.join(',')}
+            onChange={(e) => {
+              pick(e.target.files)
+              e.target.value = ''
+            }}
           />
         </label>
-        <p className="text-muted-foreground text-xs">
-          {t('limits', { size: formatBytes(maxBytes) })}
-          {usage.data
-            ? ` ${t('space', {
-                used: formatBytes(usage.data.bytes_used),
-                quota: formatBytes(usage.data.quota_bytes),
-              })}`
-            : null}
+        <label className="block">
+          {t('folderPick')}
+          <input
+            type="file"
+            multiple
+            {...{ webkitdirectory: '' }}
+            className="mt-1 block w-full"
+            onChange={(e) => {
+              pick(e.target.files)
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <p>
+          {t('limits', { size: formatBytes(max) })} {t('drop')}
         </p>
-        {tooLarge ? (
-          <p role="alert" className="text-destructive text-sm">
-            {t('tooLarge', { size: formatBytes(maxBytes) })}
+        {usage.data && (
+          <p>
+            {t('space', {
+              used: formatBytes(usage.data.bytes_used),
+              quota: formatBytes(usage.data.quota_bytes),
+            })}
           </p>
-        ) : null}
-        {recognize.isPending ? <p className="text-sm">{t('recognizing')}</p> : null}
-        {recognition ? (
-          <p className="text-muted-foreground text-xs">
-            {recognition.fields.length
-              ? t('recognized', { count: recognition.fields.length })
-              : t('recognizedNothing')}{' '}
-            {t('rulesVersion', { version: recognition.rules_version })}
-          </p>
-        ) : null}
-        <ErrorNote error={recognize.error} />
-      </section>
-
-      {file && !tooLarge && <ErrorNote error={vocabulary.error} />}
-      {file && !tooLarge && vocabulary.data ? (
+        )}
+        {limit && <p role="alert">{t('limit')}</p>}
+        {options.length > 0 && (
+          <label className="block">
+            {t('recent')}
+            <select
+              className="block w-full border p-2"
+              value={ops.batch}
+              onChange={(e) => {
+                setFilter('all')
+                setPreview(false)
+                void ops.open(e.target.value)
+              }}
+            >
+              <option value="" disabled>
+                {t('chooseBatch')}
+              </option>
+              {options.map((key) => (
+                <option key={key} value={key}>
+                  {key.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {ops.batch && (
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => {
+              setPreview(false)
+              setFilter('all')
+              void ops.open(ops.batch)
+            }}
+          >
+            {t('recover')}
+          </Button>
+        )}
+        <label className="block">
+          {t('destination')}
+          <select
+            className="block w-full border p-2"
+            value={folder}
+            onChange={(e) => setFolder(e.target.value)}
+          >
+            <option value="">{t('unfiled')}</option>
+            {restricted && (
+              <option disabled value={folder}>
+                {t('checkFolder')}
+              </option>
+            )}
+            {Array.from(folders.keys()).map((id) => (
+              <option key={id} value={id}>
+                {folderNames(folders, id).join(' / ')}
+              </option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
+      <ErrorNote
+        error={ops.fault ?? ops.recent.error ?? usage.error ?? tree.error ?? vocabulary.error}
+      />
+      {ops.different && <p role="alert">{t('different')}</p>}
+      {busy && <p role="status">{t('working')}</p>}
+      {rows.length > 0 && (
         <>
-          {entries.isError && (
-            <div role="alert">
-              <ErrorNote error={entries.error} />
-              <Button type="button" variant="outline" onClick={() => void entries.refetch()}>
-                {t('recheckName')}
+          <div className="flex flex-wrap gap-2">
+            {groups.map((key) => {
+              const count =
+                key === 'all' ? rows.length : rows.filter((r) => group(r) === key).length
+              return count > 0 || key === filter ? (
+                <Button
+                  key={key}
+                  size="sm"
+                  variant={key === filter ? 'default' : 'outline'}
+                  onClick={() => {
+                    setFilter(key)
+                    setPreview(false)
+                    const first = rows.find((r) => key === 'all' || group(r) === key)
+                    if (first) ops.focus(first.item)
+                  }}
+                >
+                  {t(key)} {count}
+                </Button>
+              ) : null
+            })}
+          </div>
+          <ul className="space-y-2">
+            {shown.map((r) => {
+              const received = r.transfer,
+                receipt = received?.receipt
+              const desc = r.draft
+              return (
+                <li
+                  key={r.item}
+                  className="space-y-2 rounded-lg border p-3 break-all"
+                  aria-current={r === active}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    {rows.length > 1 && group(r) === 'ready' && r.comparison && (
+                      <input
+                        aria-label={t('select', { name: r.path })}
+                        type="checkbox"
+                        checked={r.selected}
+                        disabled={busy}
+                        onChange={(e) => {
+                          ops.patch(r.item, { selected: e.target.checked })
+                          setPreview(false)
+                        }}
+                      />
+                    )}
+                    <button
+                      className="min-h-10 text-left underline"
+                      onClick={() => {
+                        ops.focus(r.item)
+                        setPreview(false)
+                      }}
+                    >
+                      {r.path}
+                    </button>
+                    <span>{t(group(r))}</span>
+                  </div>
+                  {r.comparison && (
+                    <p>
+                      {[
+                        desc.doc_type ? vocabulary.data?.doc_types[desc.doc_type]?.name : null,
+                        desc.subject,
+                        desc.period_start,
+                        desc.period_end,
+                        ...desc.specialties.map(
+                          (code) =>
+                            vocabulary.data?.specialties.find((item) => item.code === code)?.label,
+                        ),
+                        t(r.comparison.candidates.length ? 'compare' : 'separate'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  {received && !receipt && (
+                    <p>
+                      {formatBytes(received.received)} / {formatBytes(received.size)} ·{' '}
+                      {t('expires', { date: new Date(received.expires_at).toLocaleString() })}
+                    </p>
+                  )}
+                  {receipt && (
+                    <Link
+                      className="text-primary underline"
+                      href={paths.library(
+                        receipt.action === 'reference' ? null : 'uploaded',
+                        receipt.material_id,
+                        receipt.version_no,
+                        receipt.folder,
+                      )}
+                    >
+                      {t('view', { version: receipt.version_no })} ·{' '}
+                      {t(receipt.process ? 'processing' : 'original')}
+                    </Link>
+                  )}
+                  {r.uncertain ? (
+                    <p role="alert">{t('unverified')}</p>
+                  ) : (
+                    <ErrorNote error={r.problem} />
+                  )}
+                  {r.tooLarge && <p role="alert">{t('tooLarge', { size: formatBytes(max) })}</p>}
+                  {(r.problem || r.uncertain) && !r.tooLarge && (
+                    <Button disabled={busy} variant="outline" onClick={() => void ops.check(r)}>
+                      {t('check')}
+                    </Button>
+                  )}
+                  {received?.state === 'transferring' && !r.uncertain && (
+                    <label className="block">
+                      {t('resume')}
+                      <input
+                        disabled={busy}
+                        type="file"
+                        className="block w-full"
+                        onChange={(e) => {
+                          pick(e.target.files, r)
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  )}
+                  {(!received || received.state === 'ready' || received.state === 'transferring') &&
+                    !r.uncertain && (
+                      <Button disabled={busy} variant="outline" onClick={() => void ops.remove(r)}>
+                        {t('remove')}
+                      </Button>
+                    )}
+                </li>
+              )
+            })}
+          </ul>
+          {rows.length > 1 && (
+            <div className="space-y-2">
+              <p>{t('selected', { count: chosen.length })}</p>
+              {bulk && (
+                <Button disabled={busy} variant="outline" onClick={() => setPreview(true)}>
+                  {t('copy')}
+                </Button>
+              )}
+              {preview && bulk && (
+                <section className="rounded border p-3 break-all">
+                  <p>{t('affected', { name: active.path })}</p>
+                  {chosen.map((r) => (
+                    <p key={r.item}>{r.path}</p>
+                  ))}
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      for (const r of chosen)
+                        ops.patch(r.item, { draft: active.draft, confirm: false })
+                      setPreview(false)
+                    }}
+                  >
+                    {t('apply')}
+                  </Button>
+                </section>
+              )}
+              <Button
+                disabled={!ready.length || restricted || busy || preview}
+                onClick={() => submit(ready)}
+              >
+                {t('bulk', { count: ready.length })}
               </Button>
             </div>
           )}
-          {duplicates.length ? (
-            <section className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-              <p className="font-medium">{t('duplicate')}</p>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="duplicate"
-                  checked={asVersionOf === null}
-                  disabled={addVersion.isPending || addVersion.uncertain}
-                  onChange={() => {
-                    addVersion.reset()
-                    setAsVersionOf(null)
-                  }}
-                />
-                {t('anotherMaterial')}
-              </label>
-              {duplicates.map((entry) => (
-                <label key={entry.material.material_id} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="duplicate"
-                    checked={selected(entry)}
-                    disabled={addVersion.isPending || addVersion.uncertain}
-                    onChange={() => {
-                      addVersion.reset()
-                      setAsVersionOf({
-                        id: entry.material.material_id,
-                        expected: entry.material.current_version,
-                      })
-                    }}
-                  />
-                  {t('asNewVersion', {
-                    name: entry.material.name,
-                    version: entry.material.current_version + 1,
-                  })}
-                </label>
-              ))}
-            </section>
-          ) : null}
-
-          {asVersionOf === null ? (
-            <section className="space-y-4 rounded-lg border p-4">
-              <div>
-                <h2 className="font-medium">{t('describe')}</h2>
-                <p className="text-muted-foreground text-xs">{t('describeHint')}</p>
-              </div>
-              <DescriptionForm
-                review={review}
-                draft={draft}
-                onChange={(next) => {
-                  setDraft(next)
-                  setConfirm(false)
-                }}
+          {active &&
+            shown.includes(active) &&
+            active.comparison &&
+            !active.uncertain &&
+            vocabulary.data && (
+              <UploadReview
+                key={active.item}
+                row={active}
+                prefill={prefill}
                 vocabulary={vocabulary.data}
-                recognized={recognized}
-                disabled={busy}
+                busy={busy || restricted || preview}
+                update={(patch) => ops.patch(active.item, patch)}
+                onPage={(n) => void ops.page(active, n)}
+                onSave={() => submit([active])}
+                direct={!!origin.data?.return_url && rows.length === 1}
               />
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={confirm}
-                  onChange={(event) => setConfirm(event.target.checked)}
-                />
-                <span>
-                  <span className="font-medium">{t('confirm')}</span>
-                  <span className="text-muted-foreground block text-xs">{t('confirmHint')}</span>
-                </span>
-              </label>
-
-              <div className="space-y-2 text-sm">
-                <span className="font-medium">{tl('title')}</span>
-                {LICENSES.map((code) => (
-                  <label key={code} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="license"
-                      checked={license === code}
-                      onChange={() => {
-                        setLicense(code)
-                        setAttest(false)
-                      }}
-                    />
-                    {tl(code)}
-                  </label>
-                ))}
-                {attestNeeded ? (
-                  <label className="flex items-start gap-2 rounded-md bg-amber-50 p-2">
-                    <input
-                      type="checkbox"
-                      checked={attest}
-                      onChange={(event) => setAttest(event.target.checked)}
-                    />
-                    <span>{tl('attest', { license: tl(license) })}</span>
-                  </label>
-                ) : null}
-              </div>
-            </section>
-          ) : null}
-
-          <section className="space-y-3 rounded-lg border p-4 text-sm">
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                checked={process}
-                onChange={(event) => setProcess(event.target.checked)}
-              />
-              <span>
-                <span className="font-medium">{t('process')}</span>
-                <span className="text-muted-foreground block text-xs">{t('processHint')}</span>
-              </span>
-            </label>
-            {preference.data ? (
-              <p className="text-muted-foreground text-xs">
-                {preference.data.upload.length
-                  ? t('defaultShown', { apps: preference.data.upload.join('、') })
-                  : t('defaultNotShown')}
-              </p>
-            ) : null}
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                onClick={submit}
-                disabled={
-                  busy ||
-                  !entries.isSuccess ||
-                  entries.isFetching ||
-                  stale ||
-                  addVersion.uncertain ||
-                  addVersion.conflict ||
-                  (asVersionOf === null && incomplete) ||
-                  (attestNeeded && !attest && asVersionOf === null)
-                }
-              >
-                {upload.isPending || addVersion.isPending ? t('uploading') : t('submit')}
-              </Button>
-              {direct && origin.data?.return_url ? (
-                <span className="text-muted-foreground text-xs">{t('willReturn')}</span>
-              ) : null}
-            </div>
-            {addVersion.uncertain ? (
-              <p role="alert">{t('unverified')}</p>
-            ) : (
-              <ErrorNote error={upload.error ?? addVersion.error} />
             )}
-            {stale && !entries.isFetching && (
-              <div>
-                <p role="alert">{t('checkSelection', { version: asVersionOf.expected })}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    addVersion.reset()
-                    setAsVersionOf(null)
-                  }}
-                >
-                  {t('anotherMaterial')}
-                </Button>
-              </div>
-            )}
-            {errorCode(upload.error) === 'quota_exceeded' ? (
-              <p className="text-muted-foreground text-xs">{t('quotaHint')}</p>
-            ) : null}
-          </section>
         </>
-      ) : null}
+      )}
     </div>
   )
 }
