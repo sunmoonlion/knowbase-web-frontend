@@ -256,6 +256,21 @@ export const tablePageSchema = z
     table_sha256: z.string(),
     processor_version: z.string(),
     quality_passed: z.boolean().nullable(),
+    checks: z.array(
+      z.object({
+        check: z.enum([
+          'assets_equal_liabilities_plus_equity',
+          'assets_equal_liabilities_and_equity',
+        ]),
+        period_end: isoDate,
+        consolidation: z.enum(['parent', 'consolidated']),
+        passed: z.boolean().nullable(),
+        diff: z.string().nullable(),
+        missing: z.array(z.string()),
+        issues: z.array(z.enum(['currency', 'scope', 'period', 'unit', 'source'])),
+        rows: z.record(z.string(), z.array(rowIndex)),
+      }),
+    ),
     layer: z.enum(['raw', 'standard']),
     source_of: z.uuid().nullable(),
     rows: z.array(factRow).max(50),

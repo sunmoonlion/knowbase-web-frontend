@@ -1211,6 +1211,18 @@ describe('LibraryWorkspace', () => {
             table_sha256: q.table_sha256,
             processor_version: '3',
             quality_passed: null,
+            checks: [
+              {
+                check: 'assets_equal_liabilities_plus_equity',
+                period_end: '2025-12-31',
+                consolidation: 'consolidated',
+                passed: null,
+                diff: null,
+                missing: ['BS.TOTAL_EQUITY'],
+                issues: ['currency'],
+                rows: { 'BS.TOTAL_ASSETS': [3] },
+              },
+            ],
             layer: q.layer,
             source_of: q.source_of,
             scanned: 1,
@@ -1230,6 +1242,10 @@ describe('LibraryWorkspace', () => {
     pick(1)
     const click = async (name: string) =>
       fireEvent.click(await screen.findByRole('button', { name }))
+    fireEvent.click(await screen.findByText(f.checks.title))
+    expect(screen.getByText(f.checks.incomplete)).toBeVisible()
+    expect(screen.getByText(f.checks.currency)).toBeVisible()
+    expect(screen.getByText(/缺少字段 BS.TOTAL_EQUITY/)).toBeVisible()
     await click('50000')
     expect(screen.getByRole('region', { name: f.position })).toHaveFocus()
     await click(f.locate)

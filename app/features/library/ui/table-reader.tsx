@@ -220,6 +220,42 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
           {page.quality_passed !== true && (
             <p role="status">{t(page.quality_passed === false ? 'failed' : 'unverified')}</p>
           )}
+          {page.checks.length > 0 && (
+            <details className="rounded-md border px-3 text-sm wrap-anywhere">
+              <summary className="cursor-pointer py-3">{t('checks.title')}</summary>
+              {page.checks.map((c) => (
+                <div
+                  key={[c.check, c.period_end, c.consolidation].join('/')}
+                  className="space-y-1 border-t py-2"
+                >
+                  <p>
+                    {c.period_end} · {t(c.consolidation)} · {t(`checks.${c.check}`)}
+                  </p>
+                  <p>
+                    {t(
+                      c.passed === null
+                        ? 'checks.incomplete'
+                        : c.passed
+                          ? 'checks.passed'
+                          : 'checks.failed',
+                    )}
+                    {c.diff !== null && ' · ' + t('checks.difference', { value: c.diff })}
+                  </p>
+                  {c.missing.length > 0 && (
+                    <p>{t('checks.absent', { fields: c.missing.join(' / ') })}</p>
+                  )}
+                  {c.issues.map((issue) => (
+                    <p key={issue}>{t(`checks.${issue}`)}</p>
+                  ))}
+                  {Object.entries(c.rows).map(([code, rows]) => (
+                    <p key={code}>
+                      {code} · {t('checks.sourceRows', { rows: rows.join(', ') })}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </details>
+          )}
           {current && (
             <div
               ref={detail}

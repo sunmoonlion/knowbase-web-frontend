@@ -1002,6 +1002,22 @@
       "blankPage": "No text was extracted for this page."
     },
     "facts": {
+      "checks": {
+        "title": "Review checks for this revision",
+        "assets_equal_liabilities_plus_equity": "Assets versus liabilities plus equity",
+        "assets_equal_liabilities_and_equity": "Assets versus reported total liabilities and equity",
+        "incomplete": "Unverified",
+        "passed": "Passed",
+        "failed": "Unbalanced",
+        "difference": "Difference {value}",
+        "absent": "Missing fields {fields}",
+        "sourceRows": "Source rows {rows}",
+        "currency": "Currency mismatch or missing currency",
+        "scope": "Consolidation mismatch",
+        "unit": "Unit mismatch or missing unit",
+        "period": "Date or duration mismatch",
+        "source": "Missing original amount"
+      },
       "raw": "Source data",
       "standard": "Standardized data",
       "layer": "Data view",
