@@ -496,7 +496,25 @@
       "lookup": "查回收录结果",
       "scope": "原任务 {task} · 第 {version} 版 · 许可上限为{limit}"
     },
+    "correction": {
+      "title": "表格读法有更正",
+      "basis": "资料第 {version} 版 · 查阅时使用表格第 {previous} 版",
+      "changed": "更正后为表格第 {edition} 版。",
+      "current": "当前可用的是表格第 {edition} 版。",
+      "pending": "当前没有通过核验的表格版，请等待处理。",
+      "receipt": "原查阅凭据 {id}",
+      "note": "本次更正不会替换原任务引用的结果，也不会触发加工或收费。",
+      "denied": "暂时无法核实这条更正或你的查阅权限。",
+      "prior": "查看原表格 v{n}",
+      "updated": "查看本次更正 v{n}",
+      "latest": "查看当前表格 v{n}",
+      "back": "回到资料库",
+      "retry": "重新核实",
+      "delegated": "此项来自代办查阅。请回原任务核对使用范围。",
+      "loading": "核对查阅权限中…"
+    },
     "reads": {
+      "taskRows": "返回 {count} 条事实",
       "title": "谁读过",
       "none": "未查到对应的读取回执。",
       "operation": {

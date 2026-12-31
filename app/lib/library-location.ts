@@ -22,11 +22,15 @@ export function libraryLocation(search: Search) {
   const markOperation = search.get('markOperation')
   const favoriteOperation = search.get('favoriteOperation')
   const readingOperation = search.get('readingOperation')
+  const correction = search.get('correction')
   const holding = search.get('holding_id')
   const kind = search.get('method_kind')
   const method = search.get('method_holding')
   if (
     fields.library.some((key) => search.getAll(key).length > 1) ||
+    (correction !== null &&
+      (!uuidPattern.test(correction) ||
+        fields.library.some((key) => key !== 'correction' && search.get(key) !== null))) ||
     (kind !== null && kind !== 'tool' && kind !== 'expert') ||
     (method !== null && (!kind || !uuidPattern.test(method))) ||
     (kind !== null &&
@@ -58,6 +62,7 @@ export function libraryLocation(search: Search) {
   return {
     kind,
     method,
+    correction,
     category,
     folder,
     folderOperation,

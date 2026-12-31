@@ -64,11 +64,14 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                             ' v' +
                             r.reading.rendition.rendition_no +
                             ' · '}
-                        {r.reading.kind === 'facts' && t(r.reading.layer) + ' · '}
-                        {t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
-                          count: r.reading.scanned,
-                          positions: r.reading.returned.join(', ') || '—',
-                        })}
+                        {(r.reading.kind === 'facts' || r.reading.kind === 'run_facts') &&
+                          t(r.reading.layer) + ' · '}
+                        {r.reading.kind === 'run_facts'
+                          ? t('taskRows', { count: r.reading.ids.length })
+                          : t(r.reading.kind === 'pages' ? 'pages' : 'scope', {
+                              count: r.reading.scanned,
+                              positions: r.reading.returned.join(', ') || '—',
+                            })}
                       </p>
                     )}
                     <p>SHA-256 {r.sha256}</p>

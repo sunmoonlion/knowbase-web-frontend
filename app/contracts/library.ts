@@ -398,6 +398,20 @@ export type MarkChange = { expected: number } & (
   | { action: 'edit'; mark_id: string; note: string }
   | { action: 'remove'; mark_id: string }
 )
+export const correctionSchema = z
+  .strictObject({
+    event: z.uuid(),
+    read_id: z.uuid(),
+    material_id: z.uuid(),
+    version_no: rowIndex,
+    holding_id: z.uuid().nullable(),
+    previous: rowIndex,
+    replacement: rowIndex.nullable(),
+    current: rowIndex.nullable(),
+  })
+  .refine((r) => r.previous !== r.replacement)
+export type Correction = z.infer<typeof correctionSchema>
+
 const readReceipt = z.object({
   reading: source
     .extend({
@@ -412,6 +426,14 @@ const readReceipt = z.object({
         rendition: tablePin,
         scanned: position,
         returned: z.array(rowIndex).max(50),
+      }),
+    )
+    .or(
+      z.object({
+        kind: z.literal('run_facts'),
+        layer: z.enum(['raw', 'standard']),
+        rendition: tablePin,
+        ids: z.array(z.string().regex(/^(fact|raw):[a-f0-9-]{36}$/)).min(1),
       }),
     )
     .nullish(),

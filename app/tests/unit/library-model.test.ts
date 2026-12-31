@@ -79,6 +79,11 @@ describe('分栏与筛选', () => {
       '/library?folder=unfiled&material=m-2&version_no=2&holding_id=' + pin,
     )
     const location = (query: string) => libraryLocation(new URLSearchParams(query))
+    expect(location('correction=' + pin)?.correction).toBe(pin)
+    for (const suffix of ['&material=m', '&version_no=2', '&correction=' + pin]) {
+      expect(location('correction=' + pin + suffix)).toBeNull()
+    }
+    expect(location('correction=unknown')).toBeNull()
     expect(location('category=purchased')?.category).toBe('purchased')
     expect(location('category=a b')).toBeNull()
     expect(location('material=1c1b81a8-433c-4e89-9917-98a0630af48e')?.material).toBeTruthy()

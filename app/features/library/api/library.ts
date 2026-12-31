@@ -1,12 +1,20 @@
 'use client'
 
 // 我的数据的取数：同源 /api/web/v1/library，凭本人会话；改动带 CSRF。答复一律过 zod。
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type UseQueryResult,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useState } from 'react'
 import type { z } from 'zod'
 import type { AssetPageState } from '../model/library'
 
 import {
+  type Correction,
+  correctionSchema,
   processingSchema,
   type ProcessingItem,
   preferenceSchema,
@@ -184,6 +192,18 @@ export function useEntries(
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
   return useAssetPage(BASE + '/materials?' + params, (url) => get(shelfPageSchema, url), resume)
+}
+
+export function useCorrection(event: string): UseQueryResult<Correction> {
+  return useQuery({
+    ...currentHolding,
+    queryKey: [...keys.all, 'correction', event],
+    queryFn: async () => {
+      const receipt = await get(correctionSchema, BASE + '/corrections/' + seg(event))
+      if (receipt.event !== event) throw new LibraryContractError()
+      return receipt
+    },
+  })
 }
 
 export function useEntry(id: string | null, version: number | null, holding: string | null) {

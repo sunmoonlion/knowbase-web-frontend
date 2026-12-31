@@ -496,7 +496,25 @@
       "lookup": "Check save status",
       "scope": "Task {task} · Version {version} · Maximum permission applies to {limit}"
     },
+    "correction": {
+      "title": "Table correction",
+      "basis": "Document v{version} · Read using table v{previous}",
+      "changed": "This correction selected table v{edition}.",
+      "current": "Table v{edition} is available now.",
+      "pending": "No verified table is available yet.",
+      "receipt": "Original reading receipt {id}",
+      "note": "The original task keeps its references. This notice starts no processing or charges.",
+      "denied": "This correction or your access could not be verified.",
+      "prior": "View original table v{n}",
+      "updated": "View correction v{n}",
+      "latest": "View current table v{n}",
+      "back": "Back to library",
+      "retry": "Check again",
+      "delegated": "This was a delegated read. Check the original task for its authorized scope.",
+      "loading": "Checking access…"
+    },
     "reads": {
+      "taskRows": "Returned {count} facts",
       "title": "Who read it",
       "none": "No matching read receipts found.",
       "operation": {

@@ -49,6 +49,7 @@ import { AssetPages } from './asset-pages'
 import { MethodShelf } from './method-shelf'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
+import { CorrectionPanel } from './correction-panel'
 import { ImpactList, MaterialDetail } from './material-detail'
 
 const selectClass = 'h-8 rounded-lg border border-input bg-transparent px-2 text-sm'
@@ -137,6 +138,12 @@ export function useLibraryWorkspace(csrfToken: string) {
           <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
             {grouped ? (
               <AssetSearch query={query} open={() => setGrouped(false)} />
+            ) : search.has('correction') ? (
+              <CorrectionPanel
+                key={location?.correction}
+                event={location?.correction}
+                csrfToken={csrfToken}
+              />
             ) : kind ? (
               <MethodShelf
                 clearSearch={clearHere}

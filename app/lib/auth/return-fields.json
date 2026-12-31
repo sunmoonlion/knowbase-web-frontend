@@ -10,6 +10,7 @@
     "markOperation",
     "favoriteOperation",
     "readingOperation",
+    "correction",
     "method_kind",
     "method_holding"
   ],
@@ -23,9 +24,21 @@
     "state",
     "days"
   ],
-  "subscriptions": ["subscription", "revision"],
-  "upload": ["from", "ref", "batch", "folder"],
-  "resume": ["ref"],
-  "settings": ["preferenceOperation"],
+  "subscriptions": [
+    "subscription",
+    "revision"
+  ],
+  "upload": [
+    "from",
+    "ref",
+    "batch",
+    "folder"
+  ],
+  "resume": [
+    "ref"
+  ],
+  "settings": [
+    "preferenceOperation"
+  ],
   "supply": []
 }

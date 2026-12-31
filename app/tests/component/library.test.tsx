@@ -1143,6 +1143,83 @@ describe('LibraryWorkspace', () => {
       expect(writes[0]).toMatchObject({ action: 'bookmark', read_id, number: 1 })
     },
   )
+  it.each(['valid', 'mismatch', 'delegated', 'revoked'])(
+    '更正只按原号核实，明确选版才查阅 %s',
+    async (mode) => {
+      const event = crypto.randomUUID(),
+        id = crypto.randomUUID()
+      const item = entry(id, 'purchased', '更正原件.pdf')
+      const row = {
+        event,
+        read_id: crypto.randomUUID(),
+        material_id: id,
+        holding_id: mode === 'delegated' ? null : item.holding_id,
+        version_no: 1,
+        previous: 2,
+        replacement: 1,
+        current: 1,
+      }
+      const reads: number[] = []
+      let denied = false,
+        opened = 0
+      search = new URLSearchParams({ correction: event })
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.endsWith('/corrections/' + event))
+            return denied
+              ? json({}, 404)
+              : json({ ...row, event: mode === 'mismatch' ? crypto.randomUUID() : event })
+          if (url.includes('/materials/')) opened++
+          if (url.endsWith('/materials/' + id + '?version_no=1&holding_id=' + item.holding_id))
+            return json(item)
+          if (url.endsWith('/renditions?holding_id=' + item.holding_id))
+            return json(
+              [1, 2].map((n) => ({
+                kind: 'table',
+                processor: 'knowfeed',
+                processor_version: '3',
+                status: 'ready',
+                detail: {},
+                created_at: item.version.created_at,
+                ready_at: item.version.created_at,
+                current: n === 1,
+                rendition_no: n,
+                sha256: String(n).repeat(64),
+              })),
+            )
+          if (url.endsWith('/facts?holding_id=' + item.holding_id)) {
+            const q = JSON.parse(String(init?.body))
+            expect(q.table_sha256).toBe(String(q.rendition_no).repeat(64))
+            reads.push(q.rendition_no)
+            return json({}, 403)
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const t = messages.library.correction
+      if (mode === 'mismatch' || mode === 'delegated') {
+        await screen.findByText(mode === 'mismatch' ? t.denied : t.delegated)
+        expect(opened).toBe(0)
+        return
+      }
+      await screen.findByText(item.material.name)
+      expect(reads).toEqual([])
+      if (mode === 'revoked') {
+        denied = true
+        fireEvent.click(screen.getByText(t.retry))
+        await screen.findByText(t.denied)
+        expect(screen.queryByText(item.material.name)).toBeNull()
+        expect(reads).toEqual([])
+        return
+      }
+      fireEvent.click(screen.getByText('查看原表格 v2'))
+      await waitFor(() => expect(reads).toEqual([2]))
+      fireEvent.click(screen.getByText('查看本次更正 v1'))
+      await waitFor(() => expect(reads).toEqual([2, 1]))
+    },
+  )
+
   it('从所选表格修订追到原样行，返回后保持定位，错误凭据不能展示结果', async () => {
     const item = entry('m-only', 'purchased', '汇总.pdf')
     const t = messages.library.reader
