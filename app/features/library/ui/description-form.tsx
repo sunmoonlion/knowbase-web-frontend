@@ -3,9 +3,17 @@
 import { useTranslations } from 'next-intl'
 
 import type { Vocabulary } from '@/contracts/library'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-import { isPeriodic, isResearch, periodForYear, type Draft } from '../model/library'
+import {
+  isPeriodic,
+  isResearch,
+  periodForYear,
+  EMPTY_DRAFT,
+  type reviewDescription,
+  type Draft,
+} from '../model/library'
 
 const selectClass =
   'h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring'
@@ -17,11 +25,13 @@ export function DescriptionForm({
   onChange,
   vocabulary,
   recognized,
+  review,
   disabled = false,
 }: {
   draft: Draft
   onChange: (draft: Draft) => void
   vocabulary: Vocabulary
+  review: ReturnType<typeof reviewDescription>
   recognized: Set<string>
   disabled?: boolean
 }) {
@@ -213,6 +223,36 @@ export function DescriptionForm({
         </div>
       </div>
 
+      {review.incompatible.length > 0 ? (
+        <div
+          className="space-y-2 rounded-lg border border-amber-500 p-3 text-sm sm:col-span-2"
+          role="alert"
+        >
+          <p>{t('unavailableFields')}</p>
+          {review.incompatible.map((key) => {
+            const raw = draft[key]
+            const choices = vocabulary.research.closed[key]
+            const value = Array.isArray(raw)
+              ? raw.map((code) => choices?.[code] ?? code).join('、')
+              : (choices?.[raw] ?? raw)
+            return (
+              <div key={key} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-all">
+                  {t('priorValue', { field: t(key), value })}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => set({ [key]: EMPTY_DRAFT[key] })}
+                >
+                  {t('removeField', { field: t(key) })}
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
       {research ? (
         <div className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
           <p className="text-muted-foreground text-xs sm:col-span-2">{t('researchHint')}</p>
@@ -223,7 +263,7 @@ export function DescriptionForm({
             </span>
             <Input
               value={draft.institution}
-              maxLength={100}
+              maxLength={vocabulary.research.max_text}
               onChange={(event) => set({ institution: event.target.value })}
             />
           </label>
@@ -234,9 +274,16 @@ export function DescriptionForm({
             </span>
             <Input
               value={draft.analysts}
+              aria-invalid={review.tooMany || review.tooLong}
               placeholder={t('analystsPlaceholder')}
               onChange={(event) => set({ analysts: event.target.value })}
             />
+            {review.tooMany ? (
+              <span role="alert">{t('tooMany', { limit: vocabulary.research.max_analysts })}</span>
+            ) : null}
+            {review.tooLong ? (
+              <span role="alert">{t('tooLong', { limit: vocabulary.research.max_text })}</span>
+            ) : null}
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-medium">
@@ -245,7 +292,7 @@ export function DescriptionForm({
             </span>
             <Input
               value={draft.rating}
-              maxLength={100}
+              maxLength={vocabulary.research.max_text}
               onChange={(event) => set({ rating: event.target.value })}
             />
           </label>

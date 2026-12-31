@@ -52,6 +52,9 @@ const VOCABULARY = {
   industries: ['银行'],
   languages: { zh: '中文' },
   research: {
+    applies_to: 'research',
+    max_analysts: 20,
+    max_text: 100,
     closed: {
       forecast: { initiation: '首次覆盖' },
       market: { cn: 'A股' },
@@ -1443,7 +1446,55 @@ describe('LibraryWorkspace', () => {
     },
   )
 
-  it('切换列表与卡片沿用本页及选择，改类清除不再适用的日期和研报条件', async () => {
+  it('编辑改类后保留行业，研究员须本人移除或改回后才能保存', async () => {
+    const item = entry('disc', 'uploaded', '摘要.pdf')
+    search = new URLSearchParams('material=disc&version_no=1')
+    Object.assign(item.material.description, {
+      doc_type: 'research_company',
+      doc_class: 'research',
+      industry: '银行',
+      attributes: { analysts: ['林冬'] },
+    })
+    const writes: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (url.includes('/library/materials?')) return json(shelf([item]))
+        if (url.endsWith('/materials/disc?version_no=1')) return json(item)
+        if (url.endsWith('/versions')) return json([item.version])
+        if (url.endsWith('/description')) {
+          writes.push(JSON.parse(String(init?.body)))
+          return json(item)
+        }
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const section = within(await screen.findByRole('article', { name: item.material.name }))
+    const kind = section.getByDisplayValue('公司研究')
+    fireEvent.change(kind, { target: { value: 'annual_report' } })
+    const save = section.getByRole('button', { name: '保存并确认' })
+    expect(save).toBeDisabled()
+    expect(section.getByRole('button', { name: '只保存' })).toBeDisabled()
+    expect(section.getByText(/研究员.*林冬/)).toBeVisible()
+    expect(section.getByDisplayValue('银行')).toBeVisible()
+    fireEvent.change(kind, { target: { value: 'research_company' } })
+    expect(section.getByDisplayValue('林冬')).toBeVisible()
+    expect(save).toBeEnabled()
+    fireEvent.change(kind, { target: { value: 'annual_report' } })
+    fireEvent.click(section.getByRole('button', { name: '移除研究员' }))
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(writes).toEqual([
+        expect.objectContaining({
+          doc_type: 'annual_report',
+          industry: '银行',
+          attributes: {},
+          confirm: true,
+        }),
+      ]),
+    )
+  })
+  it('切换列表与卡片沿用本页及选择，确认移除后才按新分类查询', async () => {
     const urls: URLSearchParams[] = []
     vi.stubGlobal(
       'fetch',
@@ -1485,6 +1536,13 @@ describe('LibraryWorkspace', () => {
     await click('列表')
     expect(urls).toHaveLength(count)
     await click('公告')
+    expect(screen.getByText(/研究员.*林冬/)).toBeVisible()
+    expect(screen.getByText(/披露年份.*2025/)).toBeVisible()
+    await click('保留原筛选')
+    expect(screen.getByLabelText('研究员')).toHaveValue('林冬')
+    expect(urls).toHaveLength(count)
+    await click('公告')
+    await click('移除并切换')
     await click('年报')
     await waitFor(() => expect(urls.at(-1)?.get('doc_type')).toBe('annual_report'))
     expect(urls.at(-1)?.has('year')).toBe(false)
@@ -2021,12 +2079,26 @@ describe('UploadPanel', () => {
     expect(screen.getByLabelText('可以出售')).not.toBeChecked()
     expect(screen.getByLabelText(/描述无误，我确认/)).not.toBeChecked()
     fireEvent.change(screen.getByDisplayValue('公司研究'), { target: { value: 'annual_report' } })
+    const submit = screen.getByRole('button', { name: '上传' })
+    expect(submit).toBeDisabled()
+    expect(screen.getByText(/发布机构.*中信证券/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '移除发布机构' }))
     const year = screen.getByPlaceholderText('2025')
     for (const value of ['2', '20', '202', '2025']) {
       fireEvent.change(year, { target: { value } })
       expect(year).toHaveValue(value)
     }
     expect(screen.getByText(/2025-01-01.*2025-12-31/)).toBeInTheDocument()
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.change(screen.getByDisplayValue('年报'), { target: { value: 'research_company' } })
+    const inputNames = screen.getByPlaceholderText('多位用顿号或逗号隔开')
+    fireEvent.change(inputNames, {
+      target: { value: Array.from({ length: 21 }, (_, i) => '研究员' + i).join('、') },
+    })
+    expect(screen.getByText(/最多.*20/)).toBeVisible()
+    expect(submit).toBeDisabled()
+    fireEvent.change(inputNames, { target: { value: '林冬' } })
+    expect(submit).toBeEnabled()
   })
 
   it('追加版本不带来源和引用申请展示', async () => {
@@ -2092,9 +2164,15 @@ describe('UploadPanel', () => {
     expect(screen.getByText(/链接不会改变展示范围/)).toBeInTheDocument()
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['%PDF'], '年报.pdf')] } })
-    // 链接预填的照链接：类型是年报，不是识别出来的公司研究
-    await waitFor(() => expect(screen.getByDisplayValue('年报')).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: '上传' }))
+    // 预填类型与首页识别的机构冲突，先保留两者，移除不适用项后才交件。
+    const remove = await screen.findByRole('button', { name: '移除发布机构' })
+    expect(screen.getByDisplayValue('年报')).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: '上传' })
+    expect(submit).toBeDisabled()
+    expect(sent).toHaveLength(0)
+    fireEvent.click(remove)
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
     await waitFor(() => expect(sent).toHaveLength(1))
     const query = new URL(sent[0], 'http://x').searchParams
     expect([query.get('from'), query.get('ref'), query.get('doc_type')]).toEqual([

@@ -221,7 +221,7 @@ export function classOf(vocabulary: Vocabulary | undefined, docType: string) {
 }
 
 export function isResearch(vocabulary: Vocabulary | undefined, docType: string) {
-  return classOf(vocabulary, docType) === 'research'
+  return !!vocabulary && classOf(vocabulary, docType) === vocabulary.research.applies_to
 }
 
 export function isPeriodic(vocabulary: Vocabulary | undefined, docType: string) {
@@ -235,22 +235,44 @@ export function periodForYear(vocabulary: Vocabulary | undefined, docType: strin
   return { period_start: `${year}-01-01`, period_end: `${year}-${rule.period_end}` }
 }
 
-// 研报的几维（只有研报带）：空的不写
-export function attributesOf(draft: Draft, research: boolean): Record<string, unknown> {
-  if (!research) return {}
-  const attributes: Record<string, unknown> = {}
+type Attributes = Partial<
+  Pick<Draft, 'institution' | 'rating' | 'forecast' | 'market' | 'depth' | 'frequency'> & {
+    analysts: string[]
+  }
+>
+
+// 改选类型只影响哪些栏可用。本人移除前保留原值，服务端也能拒绝不合规提交。
+function attributesOf(draft: Draft): Attributes {
+  const attributes: Attributes = {}
   if (draft.institution.trim()) attributes.institution = draft.institution.trim()
   const analysts = draft.analysts
-    .split(/[、,，\s]+/)
+    .split(/[、,，\r\n]+/)
     .map((name) => name.trim())
     .filter(Boolean)
-  if (analysts.length) attributes.analysts = [...new Set(analysts)].slice(0, 20)
+  if (analysts.length) attributes.analysts = [...new Set(analysts)]
   if (draft.rating.trim()) attributes.rating = draft.rating.trim()
   if (draft.forecast.length) attributes.forecast = draft.forecast
   if (draft.market) attributes.market = draft.market
   if (draft.depth) attributes.depth = draft.depth
   if (draft.frequency) attributes.frequency = draft.frequency
   return attributes
+}
+
+export function reviewDescription(draft: Draft, vocabulary: Vocabulary | undefined) {
+  const attributes = attributesOf(draft)
+  const names = attributes.analysts ?? []
+  const incompatible = isResearch(vocabulary, draft.doc_type)
+    ? []
+    : (Object.keys(attributes) as (keyof Attributes)[])
+  const tooMany = !!vocabulary && names.length > vocabulary.research.max_analysts
+  const tooLong =
+    !!vocabulary && names.some((name) => Array.from(name).length > vocabulary.research.max_text)
+  return {
+    incompatible,
+    tooMany,
+    tooLong,
+    blocked: !vocabulary || !!draft.partialYear || tooMany || tooLong || incompatible.length > 0,
+  }
 }
 
 const orNull = (value: string) => (value.trim() ? value.trim() : null)
@@ -261,12 +283,7 @@ function normalizedSubject(value: string) {
 }
 
 // 改描述的请求体（整份替换）
-export function descriptionBody(
-  draft: Draft,
-  vocabulary: Vocabulary | undefined,
-  confirm: boolean,
-) {
-  const research = isResearch(vocabulary, draft.doc_type)
+export function descriptionBody(draft: Draft, confirm: boolean) {
   return {
     subject: orNull(normalizedSubject(draft.subject)),
     doc_type: orNull(draft.doc_type),
@@ -277,7 +294,7 @@ export function descriptionBody(
     topics: draft.topics,
     industry: orNull(draft.industry),
     language: orNull(draft.language),
-    attributes: attributesOf(draft, research),
+    attributes: attributesOf(draft),
     confirm,
   }
 }
@@ -291,12 +308,8 @@ export type UploadOptions = {
 }
 
 // 上传的查询参数：描述放在参数里，研报的几维是一段 JSON；文件本身是请求体
-export function uploadQuery(
-  draft: Draft,
-  vocabulary: Vocabulary | undefined,
-  options: UploadOptions,
-) {
-  const body = descriptionBody(draft, vocabulary, options.confirm)
+export function uploadQuery(draft: Draft, options: UploadOptions) {
+  const body = descriptionBody(draft, options.confirm)
   const query = new URLSearchParams({ name: options.name })
   for (const key of [
     'subject',

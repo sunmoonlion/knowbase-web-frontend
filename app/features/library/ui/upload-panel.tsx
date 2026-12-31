@@ -30,6 +30,7 @@ import {
   paths,
   prefillOf,
   recognizedFields,
+  reviewDescription,
   uploadQuery,
   type Draft,
 } from '../model/library'
@@ -71,6 +72,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const accept = (usage.data?.accepted ?? ['.pdf', '.xlsx', '.xls', '.csv', '.txt', '.md']).join(
     ',',
   )
+  const review = reviewDescription(draft, vocabulary.data)
   const attestNeeded = needsAttest('self', license)
   const busy = recognize.isPending || upload.isPending || addVersion.isPending
 
@@ -120,8 +122,8 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
       )
       return
     }
-    if (attestNeeded && !attest) return
-    const query = uploadQuery(draft, vocabulary.data, {
+    if (review.blocked || (attestNeeded && !attest)) return
+    const query = uploadQuery(draft, {
       name: file.name,
       confirm,
       license,
@@ -227,8 +229,12 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                 <p className="text-muted-foreground text-xs">{t('describeHint')}</p>
               </div>
               <DescriptionForm
+                review={review}
                 draft={draft}
-                onChange={setDraft}
+                onChange={(next) => {
+                  setDraft(next)
+                  setConfirm(false)
+                }}
                 vocabulary={vocabulary.data}
                 recognized={recognized}
                 disabled={busy}
@@ -304,7 +310,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                   entries.isFetching ||
                   (asVersionOf !== null &&
                     !duplicates.some((e) => e.material.material_id === asVersionOf)) ||
-                  Boolean(draft.partialYear) ||
+                  (asVersionOf === null && review.blocked) ||
                   (attestNeeded && !attest && asVersionOf === null)
                 }
               >

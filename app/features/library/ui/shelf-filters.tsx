@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -34,13 +35,71 @@ export function ShelfFilters({
   const classes = Object.entries(v?.doc_classes ?? {})
   const types = Object.entries(v?.doc_types ?? {}).filter(([, type]) => type.class === f.docClass)
   const basis = (code: string) => (t.has('basisNames.' + code) ? t('basisNames.' + code) : code)
-  const yearLabel = t(
-    isPeriodic(v, f.docType)
-      ? 'reportYear'
-      : f.docType || (types.length && !types.some(([type]) => isPeriodic(v, type)))
-        ? 'publicYear'
-        : 'mixedYear',
-  )
+  const [proposal, setProposal] = useState<{
+    name: string
+    patch: Partial<Filters>
+    removed: string[]
+  } | null>(null)
+  const researchClass = v?.research.applies_to
+  function yearKind(group: string, code: string) {
+    if (code) return isPeriodic(v, code) ? 'reportYear' : 'publicYear'
+    const choices = Object.keys(v?.doc_types ?? {}).filter(
+      (key) => v?.doc_types[key].class === group,
+    )
+    if (!choices.length) return 'mixedYear'
+    if (choices.every((key) => isPeriodic(v, key))) return 'reportYear'
+    return choices.some((key) => isPeriodic(v, key)) ? 'mixedYear' : 'publicYear'
+  }
+  const year = yearKind(f.docClass, f.docType)
+  const yearLabel = t(year)
+  function choose(docClass: string, docType: string, name: string) {
+    const patch: Partial<Filters> = { docClass, docType }
+    const removed: string[] = []
+    if (f.year && year !== yearKind(docClass, docType)) {
+      removed.push(form('priorValue', { field: yearLabel, value: f.year }))
+      patch.year = ''
+    }
+    if (docClass !== researchClass)
+      for (const key of ['institution', 'analyst', 'rating'] as const) {
+        if (!f[key]) continue
+        removed.push(
+          form('priorValue', { field: form(key === 'analyst' ? 'analysts' : key), value: f[key] }),
+        )
+        patch[key] = ''
+      }
+    if (removed.length) setProposal({ name, patch, removed })
+    else set(patch)
+  }
+  if (proposal)
+    return (
+      <section
+        className="space-y-2 rounded-lg border border-amber-500 p-3 text-sm"
+        aria-label={t('filters')}
+      >
+        <p role="alert">{form('switchReview', { name: proposal.name })}</p>
+        <ul>
+          {proposal.removed.map((text) => (
+            <li key={text} className="break-all">
+              {text}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setProposal(null)}>
+            {form('keepFilters')}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              set(proposal.patch)
+              setProposal(null)
+            }}
+          >
+            {form('removeAndSwitch')}
+          </Button>
+        </div>
+      </section>
+    )
   const advanced = [
     f.basis && basis(f.basis),
     v?.topics[f.topic] ?? f.topic,
@@ -94,16 +153,7 @@ export function ShelfFilters({
               if (f[field] === value) return
               const docClass = field === 'docClass' ? value : f.docClass
               const docType = field === 'docType' ? value : ''
-              const keepYear =
-                f.docClass === docClass &&
-                isPeriodic(v, f.docType) === isPeriodic(v, docType) &&
-                ((docType && f.docType) || !types.some(([code]) => isPeriodic(v, code)))
-              set({
-                docClass,
-                docType,
-                year: keepYear ? f.year : '',
-                ...(docClass === 'research' ? {} : { institution: '', analyst: '', rating: '' }),
-              })
+              choose(docClass, docType, item.name)
             }}
           >
             {item.name}
@@ -138,7 +188,7 @@ export function ShelfFilters({
             </option>
           ))}
         </select>
-        {f.docClass === 'research' &&
+        {f.docClass === researchClass &&
           (['institution', 'analyst', 'rating'] as const).map((key) => {
             const label = form(key === 'analyst' ? 'analysts' : key)
             return (
@@ -148,7 +198,7 @@ export function ShelfFilters({
                 aria-label={label}
                 placeholder={label}
                 value={f[key]}
-                maxLength={100}
+                maxLength={v?.research.max_text}
                 onChange={(event) => set({ [key]: event.target.value })}
               />
             )

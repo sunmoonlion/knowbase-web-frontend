@@ -104,7 +104,7 @@ describe('描述与上传', () => {
     expect(periodForYear(vocabulary, 'research_company', '2025')).toBeNull()
   })
 
-  it('research dimensions travel only with research reports', () => {
+  it('改类不从请求里悄悄删掉已有属性，研究员姓名保留空格', () => {
     const draft = {
       ...EMPTY_DRAFT,
       doc_type: 'research_company',
@@ -113,14 +113,15 @@ describe('描述与上传', () => {
       analysts: '张三、李四, 张三',
       rating: '买入',
     }
-    expect(descriptionBody(draft, vocabulary, true)).toMatchObject({
+    expect(descriptionBody(draft, true)).toMatchObject({
       subject: '600519.SH',
       attributes: { institution: '中信证券', analysts: ['张三', '李四'], rating: '买入' },
       confirm: true,
     })
     expect(
-      descriptionBody({ ...draft, doc_type: 'annual_report' }, vocabulary, false).attributes,
-    ).toEqual({})
+      descriptionBody({ ...draft, doc_type: 'annual_report', analysts: '林冬、Ada Wu' }, false)
+        .attributes,
+    ).toEqual({ institution: '中信证券', analysts: ['林冬', 'Ada Wu'], rating: '买入' })
   })
 
   it('upload query holds the description, license, attestation and the source app', () => {
@@ -131,7 +132,6 @@ describe('描述与上传', () => {
         topics: ['results', 'equity'],
         rating: '增持',
       },
-      vocabulary,
       {
         name: 'a.pdf',
         confirm: true,
@@ -194,9 +194,9 @@ describe('描述与上传', () => {
       period_end: '2025-12-31',
     }
     expect(duplicatesOf([existing], 'a.pdf', draft)).toEqual([existing])
-    expect(
-      descriptionBody({ ...draft, subject: 'org:kb-stats-bureau' }, vocabulary, true).subject,
-    ).toBe('org:kb-stats-bureau')
+    expect(descriptionBody({ ...draft, subject: 'org:kb-stats-bureau' }, true).subject).toBe(
+      'org:kb-stats-bureau',
+    )
     expect(duplicatesOf([existing], 'a.pdf', { ...draft, period_start: '2025-06-01' })).toEqual([])
     expect(duplicatesOf([existing], 'b.pdf', draft)).toEqual([])
     expect(duplicatesOf([existing], 'a.pdf', { ...draft, edition: 'summary' })).toEqual([])

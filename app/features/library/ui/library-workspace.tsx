@@ -413,6 +413,7 @@ function KnowledgeShelf({
         }}
       />
       <ShelfFilters
+        key={mode}
         byType={byType}
         filters={filters}
         set={set}

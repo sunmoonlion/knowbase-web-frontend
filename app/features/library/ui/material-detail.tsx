@@ -35,6 +35,7 @@ import {
   canConvert,
   canHandToMarket,
   descriptionBody,
+  reviewDescription,
   draftOf,
   formatBytes,
   isLowering,
@@ -166,11 +167,14 @@ function DescriptionSection({
   const d = entry.material.description
   const [draft, setDraft] = useState<Draft>(() => draftOf(d))
   const editable = entry.material.mine
-  const save = (confirm: boolean) =>
+  const review = reviewDescription(draft, vocabulary)
+  const save = (confirm: boolean) => {
+    if (review.blocked || actions.describe.isPending || !editable) return
     actions.describe.mutate({
       id: entry.material.material_id,
-      body: descriptionBody(draft, vocabulary, confirm),
+      body: descriptionBody(draft, confirm),
     })
+  }
   // 没确认的栏都当待确认：识别出来的、迁移来的，本人点确认后才参与解析
   const pending = new Set(
     d.status === 'unconfirmed'
@@ -200,6 +204,7 @@ function DescriptionSection({
         <p className="text-muted-foreground text-xs">{t('unconfirmedHint')}</p>
       ) : null}
       <DescriptionForm
+        review={review}
         draft={draft}
         onChange={setDraft}
         vocabulary={vocabulary}
@@ -211,7 +216,7 @@ function DescriptionSection({
           <Button
             type="button"
             size="sm"
-            disabled={Boolean(draft.partialYear) || actions.describe.isPending}
+            disabled={review.blocked || actions.describe.isPending}
             onClick={() => save(true)}
           >
             {t('saveConfirm')}
@@ -220,7 +225,7 @@ function DescriptionSection({
             type="button"
             size="sm"
             variant="outline"
-            disabled={Boolean(draft.partialYear) || actions.describe.isPending}
+            disabled={review.blocked || actions.describe.isPending}
             onClick={() => save(false)}
           >
             {t('saveOnly')}

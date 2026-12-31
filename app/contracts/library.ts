@@ -101,6 +101,9 @@ export const vocabularySchema = z.object({
   industries: z.array(z.string()),
   languages: z.record(z.string(), z.string()),
   research: z.object({
+    applies_to: z.string().min(1),
+    max_analysts: z.number().int().positive(),
+    max_text: z.number().int().positive(),
     closed: z.record(z.string(), z.record(z.string(), z.string())),
     open: z.array(z.string()),
   }),
