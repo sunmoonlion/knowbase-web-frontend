@@ -1104,6 +1104,7 @@
       "blankPage": "No text was extracted for this page."
     },
     "facts": {
+      "citation": "Material v{version} · Table reading v{revision} · {layer} row {number}",
       "checks": {
         "title": "Review checks for this revision",
         "assets_equal_liabilities_plus_equity": "Assets versus liabilities plus equity",

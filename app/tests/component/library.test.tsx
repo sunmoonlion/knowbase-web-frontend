@@ -1325,6 +1325,9 @@ describe('LibraryWorkspace', () => {
     const item = entry('m-only', 'purchased', '汇总.pdf')
     const t = messages.library.reader
     const f = messages.library.facts
+    const offer = messages.library.readingOffer
+    const offered: { operation: string }[] = []
+    const citation = crypto.randomUUID()
     const pin = item.holding_id
     const meta = {
       kind: 'table',
@@ -1406,6 +1409,24 @@ describe('LibraryWorkspace', () => {
               sha256: String(n).repeat(64),
             })),
           )
+        if (url.endsWith('/reading-references')) {
+          const point = JSON.parse(String(init?.body))
+          offered.push(point)
+          return json({
+            operation: point.operation,
+            reference: citation,
+            expires_at: new Date(Date.now() + 60000).toISOString(),
+            withdrawn_at: null,
+          })
+        }
+        if (url.endsWith('/reading-references/' + offered.at(-1)?.operation + '/withdraw')) {
+          return json({
+            operation: offered.at(-1)?.operation,
+            reference: citation,
+            expires_at: new Date(Date.now() + 60000).toISOString(),
+            withdrawn_at: new Date().toISOString(),
+          })
+        }
         if (url.endsWith('/facts?holding_id=' + pin)) {
           const q = JSON.parse(String(init?.body))
           requests.push(q)
@@ -1478,19 +1499,36 @@ describe('LibraryWorkspace', () => {
     await click(f.chart)
     expect(screen.getByText(t.skip)).toBeVisible()
     await click(t.table)
-    await click('50000')
+    await click('50000 查看出处')
+    async function cite(id: string) {
+      const detail = within(screen.getByRole('region', { name: f.position }))
+      fireEvent.click(detail.getByText(offer.citeMember))
+      await click(offer.issue)
+      await click(offer.withdraw)
+      await click(offer.close)
+      expect(offered.at(-1)).toEqual({
+        operation: expect.any(String),
+        read_id: expect.any(String),
+        number: 1,
+        row_id: id,
+        purpose: 'chat',
+      })
+    }
+    await cite(standard.id)
     expect(screen.getByText(f.checkDefinition)).toBeVisible()
     expect(screen.getByText(new RegExp(standard.meaning.pin.publication))).toBeVisible()
     fireEvent.click(screen.getByText(f.traceDefinition))
     expect(screen.getByText(/合并范围 = group/)).toBeVisible()
     expect(screen.getByRole('region', { name: f.position })).toHaveFocus()
     await click(f.locate)
-    expect(screen.getByRole('button', { name: '50000' })).toHaveFocus()
-    await click('50000')
+    expect(screen.getByRole('button', { name: '50000 查看出处' })).toHaveFocus()
+    await click('50000 查看出处')
     await click(f.lookup)
     expect(await screen.findByText('原表收入')).toBeVisible()
     expect(screen.getByText(/第 52 行/)).toBeVisible()
-    await click('5')
+    await click('5 查看出处')
+    await cite(raw.id)
+    expect(offered).toHaveLength(2)
     expect(screen.getByText('单位来自本表表头')).toBeVisible()
     expect(screen.getByText(/第 2 页 · 第 51 行 · 原表/)).toBeVisible()
     expect(requests.at(-1)).toMatchObject({
@@ -1499,9 +1537,9 @@ describe('LibraryWorkspace', () => {
       table_sha256: '1'.repeat(64),
     })
     await click(f.back)
-    expect(await screen.findByRole('button', { name: '50000' })).toHaveFocus()
+    expect(await screen.findByRole('button', { name: '50000 查看出处' })).toHaveFocus()
     fireEvent.change(screen.getByRole('combobox', { name: f.layer }), { target: { value: 'raw' } })
-    await click('5')
+    await click('5 查看出处')
     expect(screen.getByText('表头标注相互冲突')).toBeVisible()
     expect(screen.getByRole('region', { name: f.position })).toHaveTextContent(
       '币种待核 · 元、万元',

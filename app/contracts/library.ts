@@ -448,6 +448,7 @@ export const readingReceiptSchema = z.object({
 export type ReadingReceipt = z.infer<typeof readingReceiptSchema>
 export type OfferInput = {
   read_id: string
+  row_id?: string
   number: number
   start?: number
   end?: number

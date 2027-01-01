@@ -151,8 +151,6 @@ export function ReadingSelection({
   const t = useTranslations('library.readingOffer')
   const names = useTranslations('library.readings')
   const marks = useTranslations('library.marks')
-  const issue = useContext(Offer)
-  const [purpose, setPurpose] = useState<OfferInput['purpose']>('chat')
   const row = page.rows.find((r) => r.number === number)
   if (!row || disabled) return null
   const preview =
@@ -162,8 +160,11 @@ export function ReadingSelection({
           .slice(start, end)
           .join('')
   return (
-    <details className="space-y-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer py-2">{t(row.member ? 'citeMember' : 'title')}</summary>
+    <ReadingAction
+      target={{ read_id: page.read_id, number, start, end }}
+      record={!!row.member}
+      preview={preview}
+    >
       <p>
         {t('preview')} · v{page.version_no} ·{' '}
         {page.rendition
@@ -172,6 +173,30 @@ export function ReadingSelection({
         · {t(page.kind, { number, sheet: page.sheet + 1 })} ·{' '}
         {t(start !== undefined ? 'range' : page.kind === 'pages' ? 'page' : 'row')}
       </p>
+    </ReadingAction>
+  )
+}
+
+export function ReadingAction({
+  target,
+  record,
+  preview,
+  children,
+}: {
+  target: Omit<OfferInput, 'purpose'>
+  record: boolean
+  preview: string
+  children: ReactNode
+}) {
+  const t = useTranslations('library.readingOffer')
+  const issue = useContext(Offer)
+  const [purpose, setPurpose] = useState<OfferInput['purpose']>('chat')
+  return (
+    <details className="space-y-2 text-sm [overflow-wrap:anywhere]">
+      <summary className="min-h-10 cursor-pointer py-2">
+        {t(record ? 'citeMember' : 'title')}
+      </summary>
+      {children}
       <blockquote className="max-h-40 overflow-auto rounded border p-2 whitespace-pre-wrap">
         {preview}
       </blockquote>
@@ -194,7 +219,7 @@ export function ReadingSelection({
         <Button
           type="button"
           disabled={!issue || !preview.trim()}
-          onClick={() => issue?.({ purpose, number, start, end, read_id: page.read_id })}
+          onClick={() => issue?.({ purpose, ...target })}
         >
           {t('issue')}
         </Button>

@@ -1104,6 +1104,7 @@
       "blankPage": "本页没有提取到文字。"
     },
     "facts": {
+      "citation": "资料 v{version} · 表格读法 v{revision} · {layer}第 {number} 行",
       "checks": {
         "title": "核对本版质检依据",
         "assets_equal_liabilities_plus_equity": "资产总计与负债、权益之和",

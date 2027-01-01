@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Entry, TablePin, TableRow, TableWindow } from '@/contracts/library'
 import { usePersonalTable } from '../api/library'
+import { ReadingAction } from './reading-reference'
 import { ErrorNote } from './error-note'
 import { numeric, ValueBar } from './value-bar'
 
@@ -109,7 +110,7 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
           }
         }}
       >
-        {amount(row)}
+        {amount(row)} <span className="block text-xs">{r('viewEvidence')}</span>
       </button>
     )
   }
@@ -262,213 +263,240 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
               ))}
             </details>
           )}
-          {current && (
-            <div
-              ref={detail}
-              tabIndex={-1}
-              className="rounded-lg border p-2"
-              role="region"
-              aria-label={t('position')}
-            >
-              <p>
-                {t('line', { n: current.number })} · {current.label} · {period(current)} ·{' '}
-                {amount(current)} · {unit(current)}
-              </p>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  anchor.current = current.id
-                  selectRow(null)
-                }}
+          <div
+            className={
+              current
+                ? 'grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,34%)]'
+                : ''
+            }
+          >
+            {current && (
+              <div
+                ref={detail}
+                tabIndex={-1}
+                className="min-w-0 space-y-2 rounded-lg border p-2 lg:col-start-2 lg:row-start-1"
+                role="region"
+                aria-label={t('position')}
               >
-                {t('locate')}
-              </Button>
-              {current.code ? (
-                <>
+                <p>
+                  {t('line', { n: current.number })} · {current.label} · {period(current)} ·{' '}
+                  {amount(current)} · {unit(current)}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    anchor.current = current.id
+                    selectRow(null)
+                  }}
+                >
+                  {t('locate')}
+                </Button>
+                {current.code ? (
+                  <>
+                    <p>
+                      {current.code} ·{' '}
+                      {t('rule', {
+                        rule: current.rule ?? '—',
+                        version: current.chart_version ?? '—',
+                      })}
+                    </p>
+                    {current.meaning && (
+                      <div className="space-y-1 wrap-anywhere">
+                        {!current.meaning.available && <p role="status">{t('checkDefinition')}</p>}
+                        {current.meaning.pin && (
+                          <>
+                            <p>
+                              {t('definition')} · {current.meaning.name} ·{' '}
+                              {current.meaning.revision}
+                            </p>
+                            <p>
+                              {t('release')} · {current.meaning.pin.publication}
+                            </p>
+                            <details>
+                              <summary className="cursor-pointer py-2">
+                                {t('traceDefinition')}
+                              </summary>
+                              <p>{current.meaning.pin.version}</p>
+                              <p>
+                                {t('roleVersion')} · {current.meaning.pin.role}
+                              </p>
+                              {current.meaning.pin.dimensions.map((a) => (
+                                <p key={a.axis}>
+                                  {t('axis.' + a.field)} = {a.value} · {a.axis}
+                                </p>
+                              ))}
+                              <p>SHA-256 · {current.meaning.pin.digest}</p>
+                            </details>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        anchor.current = ''
+                        trace(current.id)
+                        selectRow(null)
+                      }}
+                    >
+                      {t('lookup')}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p>{location(current)}</p>
+                    <p>
+                      {current.unit_source
+                        ? t(`unitEvidence.${current.unit_source}`)
+                        : t('unitEvidence.unknown')}
+                    </p>
+                    {current.mapping_issue && (
+                      <p role="status">{t(`issue.${current.mapping_issue}`)}</p>
+                    )}
+                    {current.label_parts.map(([page, line, label]) => (
+                      <p key={page + '-' + line}>
+                        {t('page', { n: page })} · {t('line', { n: line })} ·{' '}
+                        {label || t('numberOnly')}
+                      </p>
+                    ))}
+                  </>
+                )}
+                <ReadingAction
+                  key={current.id}
+                  record
+                  target={{ read_id: page.read_id, number: current.number, row_id: current.id }}
+                  preview={[current.label, period(current), amount(current), unit(current)].join(
+                    ' · ',
+                  )}
+                >
                   <p>
-                    {current.code} ·{' '}
-                    {t('rule', {
-                      rule: current.rule ?? '—',
-                      version: current.chart_version ?? '—',
+                    {t('citation', {
+                      version: page.version_no,
+                      revision: page.rendition_no,
+                      layer: t(page.layer),
+                      number: current.number,
                     })}
                   </p>
-                  {current.meaning && (
-                    <div className="space-y-1 wrap-anywhere">
-                      {!current.meaning.available && <p role="status">{t('checkDefinition')}</p>}
-                      {current.meaning.pin && (
-                        <>
-                          <p>
-                            {t('definition')} · {current.meaning.name} · {current.meaning.revision}
-                          </p>
-                          <p>
-                            {t('release')} · {current.meaning.pin.publication}
-                          </p>
-                          <details>
-                            <summary className="cursor-pointer py-2">
-                              {t('traceDefinition')}
-                            </summary>
-                            <p>{current.meaning.pin.version}</p>
-                            <p>
-                              {t('roleVersion')} · {current.meaning.pin.role}
-                            </p>
-                            {current.meaning.pin.dimensions.map((a) => (
-                              <p key={a.axis}>
-                                {t('axis.' + a.field)} = {a.value} · {a.axis}
-                              </p>
-                            ))}
-                            <p>SHA-256 · {current.meaning.pin.digest}</p>
-                          </details>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      anchor.current = ''
-                      trace(current.id)
-                      selectRow(null)
-                    }}
-                  >
-                    {t('lookup')}
+                  <p>{current.id}</p>
+                </ReadingAction>
+              </div>
+            )}
+            {!page.rows.length ? (
+              <p>{page.layer === 'standard' && page.scanned === 0 ? t('rawOnly') : t('noRows')}</p>
+            ) : (
+              <div className="min-w-0 space-y-2">
+                {!source && (
+                  <Button type="button" variant="outline" onClick={() => showPlot(!plot)}>
+                    {plot ? r('table') : t('chart')}
                   </Button>
-                </>
-              ) : (
-                <>
-                  <p>{location(current)}</p>
-                  <p>
-                    {current.unit_source
-                      ? t(`unitEvidence.${current.unit_source}`)
-                      : t('unitEvidence.unknown')}
-                  </p>
-                  {current.mapping_issue && (
-                    <p role="status">{t(`issue.${current.mapping_issue}`)}</p>
-                  )}
-                  {current.label_parts.map(([page, line, label]) => (
-                    <p key={page + '-' + line}>
-                      {t('page', { n: page })} · {t('line', { n: line })} ·{' '}
-                      {label || t('numberOnly')}
-                    </p>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-          {!page.rows.length ? (
-            <p>{page.layer === 'standard' && page.scanned === 0 ? t('rawOnly') : t('noRows')}</p>
-          ) : (
-            <>
-              {!source && (
-                <Button type="button" variant="outline" onClick={() => showPlot(!plot)}>
-                  {plot ? r('table') : t('chart')}
-                </Button>
-              )}
-              {plot && !source ? (
-                <figure>
-                  <figcaption>{t('coverage')}</figcaption>
-                  {Object.entries(Object.groupBy(page.rows, unit)).map(([group, rows]) => {
-                    const max = Math.max(
-                      0,
-                      ...(rows ?? []).map((a) =>
-                        plottable(a) ? Math.abs(numeric(a.value) ?? 0) : 0,
-                      ),
-                    )
-                    return (
-                      <div key={group}>
-                        <strong>{group}</strong>
-                        {rows?.map((row) => {
-                          const n = numeric(row.value)
-                          return (
-                            <div
-                              key={row.id}
-                              className="grid grid-cols-[1fr_1fr_30%] items-center gap-2 border-t"
-                            >
-                              <span>
-                                {row.number} · {row.label} · {period(row)}
-                              </span>
-                              {n !== null && plottable(row) && row.unit ? (
-                                <ValueBar n={n} max={max} />
-                              ) : (
-                                <span>{r('skip')}</span>
-                              )}
-                              {choose(row)}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )
-                  })}
-                </figure>
-              ) : (
-                <div
-                  className="overflow-x-auto"
-                  tabIndex={0}
-                  role="region"
-                  aria-label={t(page.layer)}
-                >
-                  <table className="w-full min-w-[36rem] text-left">
-                    <thead>
-                      <tr>
-                        {(['number', 'field', 'period', 'value', 'unit', 'position'] as const).map(
-                          (k) => (
+                )}
+                {plot && !source ? (
+                  <figure>
+                    <figcaption>{t('coverage')}</figcaption>
+                    {Object.entries(Object.groupBy(page.rows, unit)).map(([group, rows]) => {
+                      const max = Math.max(
+                        0,
+                        ...(rows ?? []).map((a) =>
+                          plottable(a) ? Math.abs(numeric(a.value) ?? 0) : 0,
+                        ),
+                      )
+                      return (
+                        <div key={group}>
+                          <strong>{group}</strong>
+                          {rows?.map((row) => {
+                            const n = numeric(row.value)
+                            return (
+                              <div
+                                key={row.id}
+                                className="grid grid-cols-[1fr_1fr_30%] items-center gap-2 border-t"
+                              >
+                                <span>
+                                  {row.number} · {row.label} · {period(row)}
+                                </span>
+                                {n !== null && plottable(row) && row.unit ? (
+                                  <ValueBar n={n} max={max} />
+                                ) : (
+                                  <span>{r('skip')}</span>
+                                )}
+                                {choose(row)}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )
+                    })}
+                  </figure>
+                ) : (
+                  <div
+                    className="overflow-x-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label={t(page.layer)}
+                  >
+                    <table className="w-full min-w-[36rem] text-left">
+                      <thead>
+                        <tr>
+                          {(
+                            ['number', 'field', 'period', 'value', 'unit', 'position'] as const
+                          ).map((k) => (
                             <th key={k} className="p-1">
                               {t(k)}
                             </th>
-                          ),
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {page.rows.map((row) => (
-                        <tr key={row.id} className="border-t [&_td]:p-1">
-                          <td>{row.number}</td>
-                          <td>{row.label}</td>
-                          <td>{period(row)}</td>
-                          <td>{choose(row)}</td>
-                          <td>{unit(row)}</td>
-                          <td>
-                            {row.code ?? location(row)}
-                            {row.meaning?.available === false && current?.id !== row.id && (
-                              <p>{t('checkDefinition')}</p>
-                            )}
-                            {row.mapping_issue && current?.id !== row.id && (
-                              <p>{t(`issue.${row.mapping_issue}`)}</p>
-                            )}
-                          </td>
+                          ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {page.rows.map((row) => (
+                          <tr key={row.id} className="border-t [&_td]:p-1">
+                            <td>{row.number}</td>
+                            <td>{row.label}</td>
+                            <td>{period(row)}</td>
+                            <td>{choose(row)}</td>
+                            <td>{unit(row)}</td>
+                            <td>
+                              {row.code ?? location(row)}
+                              {row.meaning?.available === false && current?.id !== row.id && (
+                                <p>{t('checkDefinition')}</p>
+                              )}
+                              {row.mapping_issue && current?.id !== row.id && (
+                                <p>{t(`issue.${row.mapping_issue}`)}</p>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!stack.length}
+                    onClick={() => {
+                      paginate(stack.slice(0, -1))
+                      selectRow(null)
+                    }}
+                  >
+                    {r('prev')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!page.next_cursor}
+                    onClick={() => {
+                      if (page.next_cursor) paginate([...stack, page.next_cursor])
+                      selectRow(null)
+                    }}
+                  >
+                    {r('next')}
+                  </Button>
                 </div>
-              )}
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!stack.length}
-                  onClick={() => {
-                    paginate(stack.slice(0, -1))
-                    selectRow(null)
-                  }}
-                >
-                  {r('prev')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!page.next_cursor}
-                  onClick={() => {
-                    if (page.next_cursor) paginate([...stack, page.next_cursor])
-                    selectRow(null)
-                  }}
-                >
-                  {r('next')}
-                </Button>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </>
       )}
     </div>
