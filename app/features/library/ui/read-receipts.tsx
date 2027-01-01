@@ -3,13 +3,16 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+import { Link } from '@/i18n/navigation'
+import { paths } from '../model/library'
 import { Button } from '@/components/ui/button'
 import { type ReceiptView, useReads } from '../api/library'
 import { ErrorNote } from './error-note'
 
-export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
+export function ReadReceipts(view: ReceiptView & { expanded?: boolean }): React.JSX.Element {
   const t = useTranslations('library.reads')
   const names = useTranslations('library.readings')
+  const terms = useTranslations('library.authorizations.terms')
   const format = useFormatter()
   const [open, setOpen] = useState(view.expanded ?? false)
   const [all, setAll] = useState(false)
@@ -69,7 +72,30 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
                     <summary className="cursor-pointer">
                       {t('receipt', { id: r.receipt_id })}
                     </summary>
-                    {r.reading && (
+                    {r.reading?.kind === 'sharing' && r.mine && (
+                      <p>
+                        <Link
+                          className="inline-flex min-h-11 items-center underline"
+                          href={
+                            paths.consents +
+                            '?view=received&kind=sharing&authorization_id=' +
+                            r.reading.share
+                          }
+                        >
+                          {t('shared', { id: r.reading.share, revision: r.reading.revision })}
+                        </Link>
+                        {' · '}
+                        {terms(r.reading.delivery)} · {terms(r.reading.reading)} v
+                        {r.reading.pin.revision}
+                        {r.reading.range.kind !== 'original' &&
+                          ' · ' +
+                            t(r.reading.range.kind === 'pages' ? 'pages' : 'scope', {
+                              count: r.reading.range.scanned,
+                              positions: r.reading.range.returned.join(', ') || '—',
+                            })}
+                      </p>
+                    )}
+                    {r.reading && r.reading.kind !== 'sharing' && (
                       <p>
                         {r.reading.rendition &&
                           names(r.reading.rendition.kind) +

@@ -205,6 +205,19 @@ it.each([
     '/zh-CN/settings?preferenceOperation=4bdb21a3-b4df-448e-a782-926310765030&preferenceOperation=x',
     '/zh-CN/settings',
   ],
+  [
+    '/zh-CN/consents?view=received&kind=sharing&authorization_id=4bdb21a3-b4df-448e-a782-926310765030&search=a',
+    '/zh-CN/consents?view=received&kind=sharing&authorization_id=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
+  [
+    '/zh-CN/consents?shareOperation=4bdb21a3-b4df-448e-a782-926310765030&recipient=private',
+    '/zh-CN/consents?shareOperation=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
+  ['/zh-CN/consents?shareOperation=x', '/zh-CN/consents'],
+  [
+    '/zh-CN/consents?shareOperation=4bdb21a3-b4df-448e-a782-926310765030&shareOperation=4bdb21a3-b4df-448e-a782-926310765030',
+    '/zh-CN/consents',
+  ],
   ['/zh-CN/settings?preferenceOperation=x', '/zh-CN/settings'],
   ['/zh-CN/settings?token=secret', '/zh-CN/settings'],
 ])(

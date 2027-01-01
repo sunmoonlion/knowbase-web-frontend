@@ -2,7 +2,12 @@
 
 import { useTranslations } from 'next-intl'
 import { useState, useRef, useEffect } from 'react'
-import { authorizationKinds, authorizationStates, type PlatformPreview } from '@/contracts/library'
+import {
+  availableKind,
+  authorizationKinds,
+  authorizationStates,
+  type PlatformPreview,
+} from '@/contracts/library'
 import { ApiClientError } from '@/lib/common/api-client'
 import { useSearchParams } from 'next/navigation'
 import { DecisionPreview, DecisionReceipt } from './platform-decision'
@@ -14,9 +19,10 @@ import { useAuthorizations, usePlatformDecisions } from '../api/library'
 import { AuthorizationList } from './authorization-list'
 import { paths } from '../model/library'
 import { ErrorNote } from './error-note'
+import { SharePanel } from './sharing'
 import { ReadReceipts } from './read-receipts'
 
-export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
+export function ConsentsPanel({ csrfToken }: { csrfToken: string }): React.JSX.Element {
   const search = useSearchParams()
   const t = useTranslations('library.authorizations')
   const pinned = new URLSearchParams()
@@ -39,17 +45,23 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
   const keys = ['authorization_id', 'kind', 'days', 'state', 'search']
   const invalid =
     !nav.includes(view) ||
-    ['material_id', 'version_no', 'view', 'withdrawal', ...keys].some(
+    ['material_id', 'version_no', 'view', 'withdrawal', 'shareOperation', ...keys].some(
       (k) => search.getAll(k).length > 1,
     ) ||
     (view === 'reads' && keys.some((k) => search.has(k))) ||
-    ['material_id', 'authorization_id', 'withdrawal'].some(
+    ['material_id', 'authorization_id', 'withdrawal', 'shareOperation'].some(
       (k) => search.has(k) && !uuid.test(search.get(k) ?? ''),
     ) ||
     (search.has('withdrawal') && search.has('view') && search.get('view') !== 'issued') ||
     (search.has('kind') &&
-      (view === 'received' ||
-        !authorizationKinds.some((k) => k !== 'holding' && k === search.get('kind')))) ||
+      !authorizationKinds.some(
+        (k) => availableKind(k, view === 'received') && k === search.get('kind'),
+      )) ||
+    (search.has('shareOperation') &&
+      (search.has('withdrawal') ||
+        view === 'reads' ||
+        (search.has('kind') && search.get('kind') !== 'sharing'))) ||
+    (search.has('withdrawal') && search.get('kind') === 'sharing') ||
     (search.has('state') && !authorizationStates.some((s) => s === search.get('state'))) ||
     (search.has('days') && !['7', '30', '90'].includes(search.get('days') ?? '')) ||
     (search.get('search')?.length ?? 0) > 200 ||
@@ -98,6 +110,17 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
             {t('clear')}
           </Link>
         </p>
+      )}
+      {(search.has('shareOperation') || search.get('kind') === 'sharing') && (
+        <SharePanel
+          key={'share:' + initial.toString()}
+          csrfToken={csrfToken}
+          operation={search.get('shareOperation')}
+          authorization={search.get('authorization_id')}
+          material={id}
+          version={version ? Number(version) : null}
+          received={view === 'received'}
+        />
       )}
       {view === 'reads' ? (
         <ReadReceipts

@@ -31,6 +31,14 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
     (query.size !== 1 || !uuidPattern.test(query.get('preferenceOperation') ?? ''))
   )
     return path
+  if (
+    page === 'consents' &&
+    query.has('shareOperation') &&
+    (query.has('withdrawal') ||
+      query.getAll('shareOperation').length !== 1 ||
+      !uuidPattern.test(query.get('shareOperation') ?? ''))
+  )
+    return path
   if (page === 'library' && !libraryLocation(entries)) return path
   return query.size ? `${path}?${query}` : path
 }

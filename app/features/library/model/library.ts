@@ -363,12 +363,13 @@ export function remember(
     | 'folderOperation'
     | 'markOperation'
     | 'recycleOperation'
+    | 'shareOperation'
     | 'favoriteOperation'
     | 'readingOperation'
     | 'descriptionOperation'
     | 'organizationOperation',
   operation: string | null,
-) {
+): void {
   const url = new URL(window.location.href)
   if (operation) url.searchParams.delete('organization_work')
   if (operation) url.searchParams.set(key, operation)

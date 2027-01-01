@@ -23,6 +23,7 @@
     "version_no",
     "view",
     "withdrawal",
+    "shareOperation",
     "authorization_id",
     "kind",
     "state",

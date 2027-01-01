@@ -1,3 +1,4 @@
+import { shareReading, sharedPin } from './sharing'
 import { z } from 'zod'
 import { specialtyVocabulary, methodAssignmentSchema } from './specialty'
 
@@ -545,13 +546,25 @@ export const correctionSchema = z.discriminatedUnion('kind', [
 ])
 export type Correction = z.infer<typeof correctionSchema>
 
+const readRange = source.extend({
+  returned: z.array(rowIndex).max(50),
+  field: position.nullable(),
+  filtered: z.boolean(),
+})
+
 const readReceipt = z.object({
-  reading: source
-    .extend({
-      returned: z.array(rowIndex).max(50),
-      field: position.nullable(),
-      filtered: z.boolean(),
-    })
+  reading: readRange
+    .or(
+      z.object({
+        kind: z.literal('sharing'),
+        share: z.uuid(),
+        revision: rowIndex,
+        reading: shareReading,
+        pin: sharedPin,
+        delivery: z.enum(['read', 'download']),
+        range: readRange.or(z.object({ kind: z.literal('original') })),
+      }),
+    )
     .or(
       z.object({
         kind: z.literal('facts'),
@@ -678,7 +691,14 @@ export const authorizationKinds = [
   'run',
   'method',
   'holding',
+  'sharing',
 ] as const
+export function availableKind(
+  kind: (typeof authorizationKinds)[number],
+  received: boolean,
+): boolean {
+  return kind === 'sharing' || (kind === 'holding') === received
+}
 export const authorizationStates = [
   'active',
   'scheduled',

@@ -226,7 +226,13 @@ export function MaterialDetail({
 
 type Actions = ReturnType<typeof useLibraryActions>
 
-function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string }) {
+function VersionsSection({
+  entry,
+  csrfToken,
+}: {
+  entry: Entry
+  csrfToken: string
+}): React.JSX.Element {
   const t = useTranslations('library.detail')
   const format = useFormatter()
   const id = entry.material.material_id
@@ -296,6 +302,22 @@ function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string
             >
               {t('authorizations')}
             </Link>
+            {processable ? (
+              <Link
+                className="ms-4 inline-flex min-h-11 items-center text-sm underline"
+                href={
+                  paths.consents +
+                  '?view=issued&kind=sharing&material_id=' +
+                  id +
+                  '&version_no=' +
+                  v.version_no
+                }
+              >
+                {t('share')}
+              </Link>
+            ) : !entry.material.mine ? (
+              <p className="text-muted-foreground text-xs">{t('shareBasis')}</p>
+            ) : null}
             {displays.isSuccess && (
               <DisplayChange
                 rows={[{ material_id: id, version_no: v.version_no, name: entry.material.name }]}

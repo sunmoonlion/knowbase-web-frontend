@@ -7,10 +7,12 @@ import { Input } from '@/components/ui/input'
 import { Link } from '@/i18n/navigation'
 import {
   authorizationKinds,
+  availableKind,
   authorizationStates,
   type AuthorizationRow,
   type PlatformConsent,
 } from '@/contracts/library'
+import { useShareExpiry } from './share-expiry'
 import { paths } from '../model/library'
 import type { useAuthorizations } from '../api/library'
 
@@ -26,13 +28,15 @@ export function AuthorizationList({
   change: (value: URLSearchParams) => void
   result: ReturnType<typeof useAuthorizations>
   renderProcess: (process: PlatformConsent, key: string) => ReactNode
-}) {
+}): React.JSX.Element {
   const t = useTranslations('library.authorizations')
   const tc = useTranslations('library.consents')
   const format = useFormatter()
   const when = (iso: string) =>
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' })
-  const rows = result.data?.pages.flatMap((p) => p.items)
+  const rows = result.data?.pages
+    .flatMap((p) => p.items)
+    .filter((r) => !result.isError || r.kind !== 'sharing')
   const checked = result.data?.pages[0]?.checked_at
   const filter = (name: string, choices: readonly string[], group: string) => (
     <label className="grid gap-1 text-sm">
@@ -77,12 +81,11 @@ export function AuthorizationList({
           />
         </label>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {!received &&
-            filter(
-              'kind',
-              authorizationKinds.filter((k) => k !== 'holding'),
-              'kinds',
-            )}
+          {filter(
+            'kind',
+            authorizationKinds.filter((k) => availableKind(k, received)),
+            'kinds',
+          )}
           {filter('state', authorizationStates, 'states')}
           {filter('days', ['7', '30', '90'], 'windows')}
         </div>
@@ -121,7 +124,10 @@ export function AuthorizationList({
       )}
       <ul className="divide-y border-y">
         {rows?.map((row) => (
-          <li key={row.key} className="space-y-2 py-4 text-sm [overflow-wrap:anywhere]">
+          <Entry
+            key={row.key}
+            until={row.kind === 'sharing' && row.state === 'active' ? row.expires_at : null}
+          >
             <header className="flex flex-wrap items-center justify-between gap-2">
               <strong className="min-w-0">
                 {row.name ??
@@ -185,7 +191,21 @@ export function AuthorizationList({
                     {t('subscription')}
                   </Link>
                 )}
-                {row.material_id && row.name && (
+                {row.kind === 'sharing' && (
+                  <Link
+                    className="inline-flex min-h-11 items-center underline"
+                    href={
+                      paths.consents +
+                      '?view=' +
+                      (received ? 'received' : 'issued') +
+                      '&kind=sharing&authorization_id=' +
+                      row.authorization_id
+                    }
+                  >
+                    {t(received ? 'openShare' : 'reviewShare')}
+                  </Link>
+                )}
+                {row.kind !== 'sharing' && row.material_id && row.name && (
                   <Link
                     className="inline-flex min-h-10 items-center underline"
                     href={paths.library(null, row.material_id, row.version_no)}
@@ -195,7 +215,7 @@ export function AuthorizationList({
                 )}
               </div>
             )}
-          </li>
+          </Entry>
         ))}
       </ul>
       {result.hasNextPage && (
@@ -209,6 +229,22 @@ export function AuthorizationList({
         </Button>
       )}
     </section>
+  )
+}
+
+function Entry({
+  until,
+  children,
+}: {
+  until: string | null
+  children: ReactNode
+}): React.JSX.Element {
+  const expired = useShareExpiry(until)
+  const t = useTranslations('library.authorizations')
+  return (
+    <li className="space-y-2 py-4 text-sm [overflow-wrap:anywhere]">
+      {expired ? t('states.expired') : children}
+    </li>
   )
 }
 

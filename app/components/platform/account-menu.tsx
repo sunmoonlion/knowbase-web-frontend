@@ -90,6 +90,7 @@ const allowed = [
   'material',
   'material_id',
   'revision',
+  'shareOperation',
   'state',
   'subscription',
   'version_no',

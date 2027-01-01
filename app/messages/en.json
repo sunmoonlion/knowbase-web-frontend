@@ -430,7 +430,9 @@
       "adoptBase": "I have reviewed version {latest}. Use it as the base.",
       "checkBatch": "Check original batch {batch}",
       "compareHint": "Review the comparison and choose how to save. A new version requires your confirmation.",
-      "compareAgainst": "Compare with version {version}"
+      "compareAgainst": "Compare with version {version}",
+      "share": "Share",
+      "shareBasis": "For purchases, check the original order’s sharing rights. Incoming shares are managed under Received."
     },
     "readings": {
       "loading": "Loading readings…",
@@ -595,7 +597,8 @@
       "pages": "Searched {count} pages. Returned page numbers {positions}.",
       "raw": "Source data",
       "standard": "Standardized data",
-      "organization": "Organization lines {first}–{last} · Task {task} · Request {operation}"
+      "organization": "Organization lines {first}–{last} · Task {task} · Request {operation}",
+      "shared": "Share {id} · revision {revision}"
     },
     "history": {
       "title": "Change log",
@@ -877,7 +880,8 @@
         "subscription": "Subscription permission",
         "run": "Run permission",
         "method": "Method read",
-        "holding": "Acquisition"
+        "holding": "Acquisition",
+        "sharing": "Named share"
       },
       "states": {
         "active": "Active",
@@ -920,10 +924,16 @@
         "pages": "Pages",
         "table": "Table",
         "index": "Index",
-        "parse": "Parse"
+        "parse": "Parse",
+        "sharing": "Named share",
+        "original": "Original",
+        "read": "Personal reading",
+        "download": "Personal reading and original download"
       },
       "starts": "Effective from {date}",
-      "renditions": "Pinned readings"
+      "renditions": "Pinned readings",
+      "openShare": "Check access and read",
+      "reviewShare": "Manage this share"
     },
     "folders": {
       "tree": "Knowledge folders",
@@ -1367,6 +1377,83 @@
         "privacy": "Privacy requirements need verification",
         "safety": "Safety restrictions need verification",
         "retention": "Retention is still required"
+      }
+    },
+    "sharing": {
+      "send": "Share this version",
+      "account": "Recipient username",
+      "own": "Source · my upload",
+      "prior": "Source · received share",
+      "previous": "Current terms",
+      "after": "Terms after confirmation",
+      "until": "End time (local)",
+      "expires": "Ends {date}",
+      "readings": "Permitted content",
+      "personal": "This grant applies to the named account. The default license stays the same. Personal use only, excluding model processing, publishing, sales, private notes and future versions.",
+      "allowDownload": "Allow the original file to be downloaded",
+      "fileOnly": "This original requires download permission. You can select another reading instead.",
+      "allowOnward": "Allow the recipient to share further",
+      "permitted": "May share within these limits",
+      "limited": "No further sharing",
+      "counts": "Dependent shares to recheck · {branches}. Reads and downloads so far · {reads}, including {downloads} downloads.",
+      "independent": "A separate source remains on record and will be checked independently.",
+      "separate": "Other sources remain subject to their own terms.",
+      "copies": "Pending access is checked again before delivery. Past deliveries remain on record. Downloaded copies cannot be remotely erased.",
+      "stop": "Stop new access through this share and its dependent shares.",
+      "attest": "I have the right to share this version and have verified the account, content and time limit.",
+      "reviewed": "I checked the affected permissions and previous deliveries.",
+      "denied": "No change was confirmed. Check the recipient, permitted content and deadline, then preview again. Changes must narrow the current terms.",
+      "current": "Current access",
+      "operation": "Operation",
+      "proof": "Authorization {id} · revision {revision}",
+      "manage": "Check this authorization",
+      "return": "Back to this version",
+      "last": "Find my last decision",
+      "lookup": "Look up this operation",
+      "uncertain": "The outcome is unknown. Only look up this operation.",
+      "checking": "Checking…",
+      "unverified": "Current access could not be verified. Check the account and source permission.",
+      "refresh": "Check current access",
+      "inactive": "This share is no longer active. Check any other access separately.",
+      "partial": "Some permissions cannot currently be verified. Only verified content is available.",
+      "onward": "Share with another account",
+      "narrow": "Reduce access or shorten the term",
+      "withdraw": "Withdraw share",
+      "back": "Back to review",
+      "cancel": "Cancel",
+      "open": "Read {kind}",
+      "download": "Download original",
+      "history": "Check use of this version",
+      "reading": "Checking access and reading…",
+      "unknownRead": "Delivery could not be verified. Check usage records under this authorization.",
+      "preview": {
+        "share": "Preview share",
+        "narrow": "Preview changes",
+        "withdraw": "Preview withdrawal"
+      },
+      "confirm": {
+        "share": "Confirm share",
+        "narrow": "Confirm changes",
+        "withdraw": "Confirm withdrawal"
+      },
+      "done": {
+        "share": "Sharing took effect",
+        "narrow": "Changes took effect",
+        "withdraw": "Withdrawal took effect"
+      },
+      "notice": {
+        "queued": "Effective. Some updates are still pending.",
+        "received": "Notice delivered to inbox.",
+        "superseded": "Notice replaced by a later revision.",
+        "outdated": "Delivery can no longer be confirmed for this notice.",
+        "waiting": "Effective. The inbox has a reference. Delivery awaits identity verification."
+      },
+      "columns": {
+        "label": "Field",
+        "value": "Value",
+        "unit": "Unit",
+        "currency": "Currency",
+        "period": "Period end"
       }
     }
   },

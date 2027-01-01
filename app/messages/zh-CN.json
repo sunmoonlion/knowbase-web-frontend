@@ -430,7 +430,9 @@
       "adoptBase": "已核对，改为在第 {latest} 版后追加",
       "checkBatch": "查回原批次 {batch}",
       "compareHint": "比对后确认保存方式。确认前不会新增版本。",
-      "compareAgainst": "与第 {version} 版比对"
+      "compareAgainst": "与第 {version} 版比对",
+      "share": "分享",
+      "shareBasis": "购买资料须核实原交易的转授约定。收到的分享请从「我获得的」核对。"
     },
     "readings": {
       "loading": "正在取读法…",
@@ -595,7 +597,8 @@
       "pages": "已检索 {count} 页，本次返回原页码 {positions}。",
       "raw": "原样数据",
       "standard": "标准化数据",
-      "organization": "智能整理第 {first} 至 {last} 行 · 任务 {task} · 请求 {operation}"
+      "organization": "智能整理第 {first} 至 {last} 行 · 任务 {task} · 请求 {operation}",
+      "shared": "分享授权 {id} · 修订 {revision}"
     },
     "history": {
       "title": "改动留痕",
@@ -877,7 +880,8 @@
         "subscription": "订阅授权",
         "run": "运行授权",
         "method": "方法读取",
-        "holding": "取得依据"
+        "holding": "取得依据",
+        "sharing": "指定分享"
       },
       "states": {
         "active": "有效",
@@ -920,10 +924,16 @@
         "pages": "按页文字",
         "table": "表格",
         "index": "索引",
-        "parse": "解析"
+        "parse": "解析",
+        "sharing": "指定分享",
+        "original": "原件",
+        "read": "本人阅读",
+        "download": "本人阅读及原件下载"
       },
       "starts": "生效时间 {date}",
-      "renditions": "指定读法"
+      "renditions": "指定读法",
+      "openShare": "核对并阅读",
+      "reviewShare": "核对分享"
     },
     "folders": {
       "tree": "知识目录",
@@ -1367,6 +1377,83 @@
         "privacy": "需核对个人信息保护要求",
         "safety": "需核对安全限制",
         "retention": "仍有留存要求"
+      }
+    },
+    "sharing": {
+      "send": "分享此版本",
+      "account": "接收账号",
+      "own": "依据 · 本人上传",
+      "prior": "依据 · 获准转授的分享",
+      "previous": "当前范围",
+      "after": "确认后范围",
+      "until": "截止时间（本地时间）",
+      "expires": "截至 {date}",
+      "readings": "允许的读法",
+      "personal": "本次只单独授权指定账号，不改变资料的默认许可。仅供对方本人按所选范围使用，不含模型加工、公开、销售、私人批注和后续版本。",
+      "allowDownload": "允许下载原件",
+      "fileOnly": "此格式的原件需要下载权限，也可改选其他读法。",
+      "allowOnward": "允许对方继续转授",
+      "permitted": "可在此范围内转授",
+      "limited": "不可继续转授",
+      "counts": "将复核 {branches} 项下游分享。已有 {reads} 次交付，含 {downloads} 次下载。",
+      "independent": "另有独立依据，使用时分别核权。",
+      "separate": "其他依据按各自范围核验。",
+      "copies": "在途请求交付前再次核权。保留既有交付记录，已下载的副本无法远程抹除。",
+      "stop": "停止凭本项和下游转授新增的阅读、下载和转授。",
+      "attest": "我有权分享此版本，已核对接收账号、范围和期限。",
+      "reviewed": "我已核对受影响的授权和既有交付。",
+      "denied": "未确认变更。请核对账号、读法和期限后重新预览。调整只能缩小当前范围。",
+      "current": "当前范围",
+      "operation": "操作号",
+      "proof": "授权号 {id} · 修订 {revision}",
+      "manage": "核对本项授权",
+      "return": "返回此版本",
+      "last": "查上次办理回执",
+      "lookup": "按原号查回",
+      "uncertain": "结果待核，只按此操作号查回。",
+      "checking": "正在核对…",
+      "unverified": "暂时无法核实当前范围。请核对账号和来源资格。",
+      "refresh": "重查当前范围",
+      "inactive": "这项分享已失效，其他依据请分别核对。",
+      "partial": "有读法暂时无法核实，只开放已核实范围。",
+      "onward": "转授给指定账号",
+      "narrow": "缩小范围或缩短期限",
+      "withdraw": "撤回分享",
+      "back": "返回核对",
+      "cancel": "取消",
+      "open": "阅读{kind}",
+      "download": "下载原件",
+      "history": "查本版使用记录",
+      "reading": "正在核权并读取…",
+      "unknownRead": "未核实本次交付，请按本项授权核对使用记录。",
+      "preview": {
+        "share": "预览分享",
+        "narrow": "预览调整",
+        "withdraw": "预览撤回"
+      },
+      "confirm": {
+        "share": "确认分享",
+        "narrow": "确认调整",
+        "withdraw": "确认撤回"
+      },
+      "done": {
+        "share": "分享已生效",
+        "narrow": "调整已生效",
+        "withdraw": "撤回已生效"
+      },
+      "notice": {
+        "queued": "已生效，部分工作待同步。",
+        "received": "通知已送达收件箱。",
+        "superseded": "通知已被后续修订替代。",
+        "outdated": "本次通知已失效。",
+        "waiting": "已生效，收件中心已登记，待核对接收身份后入箱。"
+      },
+      "columns": {
+        "label": "字段",
+        "value": "数值",
+        "unit": "单位",
+        "currency": "币种",
+        "period": "期末"
       }
     }
   },

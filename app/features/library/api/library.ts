@@ -3,6 +3,8 @@
 // 我的数据的取数：同源 /api/web/v1/library，凭本人会话；改动带 CSRF。答复一律过 zod。
 import {
   type UseQueryResult,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -50,6 +52,7 @@ import {
   historyEntrySchema,
   impactSchema,
   authorizationPageSchema,
+  availableKind,
   platformPreviewSchema,
   platformReceiptSchema,
   type PlatformConsent,
@@ -547,7 +550,9 @@ export function useExperts(enabled: boolean) {
   })
 }
 
-export function useAuthorizations(filters: string) {
+export function useAuthorizations(
+  filters: string,
+): UseInfiniteQueryResult<InfiniteData<z.infer<typeof authorizationPageSchema>, string | null>> {
   return useInfiniteQuery({
     queryKey: [...keys.all, 'authorizations', filters],
     initialPageParam: null as string | null,
@@ -557,7 +562,8 @@ export function useAuthorizations(filters: string) {
       const result = await get(authorizationPageSchema, BASE + '/authorizations?' + params)
       for (const r of result.items) {
         if (
-          (r.kind === 'holding') !== (params.get('view') === 'received') ||
+          !availableKind(r.kind, params.get('view') === 'received') ||
+          (params.has('kind') && r.kind !== params.get('kind')) ||
           (params.has('material_id') && r.material_id !== params.get('material_id')) ||
           (params.has('version_no') && r.version_no !== Number(params.get('version_no'))) ||
           (params.has('authorization_id') &&
@@ -573,6 +579,13 @@ export function useAuthorizations(filters: string) {
     retry: false,
     gcTime: 0,
     staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (q) =>
+      q.state.data?.pages.some((page) =>
+        page.items.some((r) => r.kind === 'sharing' && r.state === 'active'),
+      )
+        ? 30000
+        : false,
   })
 }
 
