@@ -36,6 +36,7 @@ export const recycled = item.extend({
   history: z.array(ownerReceipt),
   recoverable: z.boolean(),
   review_at: time.nullable(),
+  retention_reason: z.enum(['rights', 'privacy', 'safety', 'retention']).nullable(),
   stoppable: z.boolean(),
   clearance: z
     .strictObject({

@@ -241,6 +241,7 @@ function Clearance({ view, waiting }: { view: Detail; waiting: boolean }) {
   return (
     <>
       <DisposalSteps steps={view.steps} />
+      {view.retention_reason && <p>{t('retention.' + view.retention_reason)}</p>}
       {view.review_at && (
         <p>
           {t('nextReview')} <Moment value={view.review_at} />

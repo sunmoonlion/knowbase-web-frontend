@@ -43,6 +43,7 @@ const detail = (record: string) => ({
   history: [removed(record)],
   recoverable: true,
   review_at: null,
+  retention_reason: null,
   steps: [],
   stoppable: false,
   clearance: null,
@@ -364,4 +365,26 @@ it('特殊处置按执行号查看本人关系和逐版进度，不能恢复或�
   expect(screen.queryByRole('button', { name: '恢复本人原稿' })).toBeNull()
   expect(screen.queryByRole('button', { name: '撤回未开始的清除' })).toBeNull()
   expect(calls.every((m) => !m || m === 'GET')).toBe(true)
+})
+
+it('按原删除记录展示获准公开的保留原因和复查时间，只能恢复本人关系', async () => {
+  const id = crypto.randomUUID()
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/search')) return reply({ records: [], after: null })
+    return reply({
+      ...detail(id),
+      state: 'held',
+      revision: 4,
+      review_at: at,
+      retention_reason: 'rights',
+    })
+  })
+  page()
+  await click('回收站')
+  fireEvent.change(await screen.findByLabelText('删除记录号'), { target: { value: id } })
+  await click('按记录号查进度')
+  expect(await screen.findByText(/需核对权利依据/)).toBeVisible()
+  expect(screen.getByText(/下一次复查/)).toBeVisible()
+  expect(screen.getByRole('button', { name: '恢复本人原稿' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: '撤回未开始的清除' })).toBeNull()
 })
