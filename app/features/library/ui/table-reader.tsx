@@ -59,6 +59,8 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
       anchor.current = null
     }
   }, [page, selected])
+  const plottable = (row: TableRow): boolean =>
+    row.unit_verified && row.meaning?.available !== false
   function period(row: TableRow) {
     return (
       [row.period_end, ...[row.duration, row.consolidation].map((k) => (k && t.has(k) ? t(k) : k))]
@@ -291,6 +293,36 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                       version: current.chart_version ?? '—',
                     })}
                   </p>
+                  {current.meaning && (
+                    <div className="space-y-1 wrap-anywhere">
+                      {!current.meaning.available && <p role="status">{t('checkDefinition')}</p>}
+                      {current.meaning.pin && (
+                        <>
+                          <p>
+                            {t('definition')} · {current.meaning.name} · {current.meaning.revision}
+                          </p>
+                          <p>
+                            {t('release')} · {current.meaning.pin.publication}
+                          </p>
+                          <details>
+                            <summary className="cursor-pointer py-2">
+                              {t('traceDefinition')}
+                            </summary>
+                            <p>{current.meaning.pin.version}</p>
+                            <p>
+                              {t('roleVersion')} · {current.meaning.pin.role}
+                            </p>
+                            {current.meaning.pin.dimensions.map((a) => (
+                              <p key={a.axis}>
+                                {t('axis.' + a.field)} = {a.value} · {a.axis}
+                              </p>
+                            ))}
+                            <p>SHA-256 · {current.meaning.pin.digest}</p>
+                          </details>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
@@ -340,7 +372,7 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                     const max = Math.max(
                       0,
                       ...(rows ?? []).map((a) =>
-                        a.unit_verified ? Math.abs(numeric(a.value) ?? 0) : 0,
+                        plottable(a) ? Math.abs(numeric(a.value) ?? 0) : 0,
                       ),
                     )
                     return (
@@ -356,7 +388,7 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                               <span>
                                 {row.number} · {row.label} · {period(row)}
                               </span>
-                              {n !== null && row.unit_verified && row.unit ? (
+                              {n !== null && plottable(row) && row.unit ? (
                                 <ValueBar n={n} max={max} />
                               ) : (
                                 <span>{r('skip')}</span>
@@ -398,6 +430,9 @@ export function TableReader({ entry, pin, csrfToken }: Props) {
                           <td>{unit(row)}</td>
                           <td>
                             {row.code ?? location(row)}
+                            {row.meaning?.available === false && current?.id !== row.id && (
+                              <p>{t('checkDefinition')}</p>
+                            )}
                             {row.mapping_issue && current?.id !== row.id && (
                               <p>{t(`issue.${row.mapping_issue}`)}</p>
                             )}

@@ -1124,9 +1124,21 @@
         "source": "Value missing in the source.",
         "unit": "Unit unverified or unsuitable for the target. Original value retained.",
         "position": "Missing source page and row or cell location.",
+        "meaning": "The definition needs review. The original row is retained.",
         "ambiguous": "Multiple rows for the same period and scope. Review required.",
         "unmapped": "No approved mapping for this row.",
         "range": "Converted value exceeds the storage limit."
+      },
+      "checkDefinition": "Evidence only. Review the definition or mapping.",
+      "definition": "Definition and revision",
+      "release": "Definition release",
+      "traceDefinition": "Role, dimensions and digest",
+      "roleVersion": "Entity role revision",
+      "axis": {
+        "currency": "Currency",
+        "duration": "Duration",
+        "unit": "Unit",
+        "consolidation": "Scope"
       },
       "numberOnly": "Number only",
       "unknownPlace": "Source location unknown",

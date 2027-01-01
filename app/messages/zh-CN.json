@@ -1124,9 +1124,21 @@
         "source": "原件未列数值。",
         "unit": "单位缺少依据或与目标字段不符，已保留原值。",
         "position": "缺少原件页行或单元格位置。",
+        "meaning": "业务含义待重核，原样行已保留。",
         "ambiguous": "同一期间和口径有多行，待核对。",
         "unmapped": "本行暂无适用的标准字段。",
         "range": "换算值超出可保存范围。"
+      },
+      "checkDefinition": "仅供查证，业务含义或规则待重核。",
+      "definition": "业务含义与修订",
+      "release": "含义发布号",
+      "traceDefinition": "查角色、维度与摘要",
+      "roleVersion": "主体角色修订",
+      "axis": {
+        "currency": "币种",
+        "duration": "期间",
+        "unit": "单位",
+        "consolidation": "合并范围"
       },
       "numberOnly": "本行仅含数值",
       "unknownPlace": "未提供原件位置",

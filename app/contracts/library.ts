@@ -291,6 +291,28 @@ const factRow = z.object({
   cell: z.string().nullable(),
   rule: z.string().nullable(),
   chart_version: position.nullable(),
+  meaning: z
+    .object({
+      available: z.boolean(),
+      name: z.string().nullable(),
+      revision: rowIndex.nullable(),
+      pin: z
+        .object({
+          version: z.uuid(),
+          publication: z.uuid(),
+          digest: z.string().regex(/^[a-f0-9]{64}$/),
+          role: z.uuid(),
+          dimensions: z.array(
+            z.object({
+              axis: z.uuid(),
+              field: z.enum(['consolidation', 'currency', 'duration', 'unit']),
+              value: z.string(),
+            }),
+          ),
+        })
+        .nullable(),
+    })
+    .nullable(),
   unit_verified: z.boolean(),
   unit_source: z
     .enum(['row', 'statement_page', 'above_title', 'declared_elsewhere', 'missing', 'conflict'])
@@ -304,6 +326,7 @@ const factRow = z.object({
       'unit',
       'position',
       'ambiguous',
+      'meaning',
       'unmapped',
       'range',
     ])
@@ -353,7 +376,9 @@ export const tablePageSchema = z
       p.rows.every(
         (row) =>
           row.number <= p.scanned &&
-          (p.layer === 'raw' ? row.code === null : !!row.code && !!row.rule),
+          (p.layer === 'raw'
+            ? row.code === null && row.meaning === null
+            : !!row.code && !!row.rule),
       ),
   )
 export type TableRow = z.infer<typeof factRow>

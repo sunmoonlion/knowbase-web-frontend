@@ -1289,6 +1289,18 @@ describe('LibraryWorkspace', () => {
       statement_label: null,
       rule: 'sum',
       chart_version: 2,
+      meaning: {
+        available: false,
+        name: '一般企业营业收入',
+        revision: 1,
+        pin: {
+          role: crypto.randomUUID(),
+          publication: crypto.randomUUID(),
+          version: crypto.randomUUID(),
+          dimensions: [{ axis: crypto.randomUUID(), field: 'consolidation', value: 'group' }],
+          digest: 'f'.repeat(64),
+        },
+      },
       unit_verified: true,
       label_parts: [],
       unit_source: null,
@@ -1301,6 +1313,7 @@ describe('LibraryWorkspace', () => {
       code: null,
       rule: null,
       chart_version: null,
+      meaning: null,
       value: '5',
       unit: '万元',
       row_no: 52,
@@ -1397,7 +1410,14 @@ describe('LibraryWorkspace', () => {
     expect(screen.getByText(f.checks.incomplete)).toBeVisible()
     expect(screen.getByText(f.checks.currency)).toBeVisible()
     expect(screen.getByText(/缺少字段 BS.TOTAL_EQUITY/)).toBeVisible()
+    await click(f.chart)
+    expect(screen.getByText(t.skip)).toBeVisible()
+    await click(t.table)
     await click('50000')
+    expect(screen.getByText(f.checkDefinition)).toBeVisible()
+    expect(screen.getByText(new RegExp(standard.meaning.pin.publication))).toBeVisible()
+    fireEvent.click(screen.getByText(f.traceDefinition))
+    expect(screen.getByText(/合并范围 = group/)).toBeVisible()
     expect(screen.getByRole('region', { name: f.position })).toHaveFocus()
     await click(f.locate)
     expect(screen.getByRole('button', { name: '50000' })).toHaveFocus()
