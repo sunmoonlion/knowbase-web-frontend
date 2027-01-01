@@ -1178,6 +1178,71 @@ describe('LibraryWorkspace', () => {
       expect(writes[0]).toMatchObject({ action: 'bookmark', read_id, number: 1 })
     },
   )
+  it.each(['original', 'separate', 'denied', 'delegated', 'invalid'])(
+    '正式更正须核具体版本，不自动查看或借用另一条依据 %s',
+    async (mode) => {
+      const event = crypto.randomUUID()
+      const id = crypto.randomUUID(),
+        old = crypto.randomUUID(),
+        next = crypto.randomUUID()
+      const delegated = mode === 'delegated'
+      const row = {
+        event,
+        kind: 'publication',
+        material_id: id,
+        version_no: 1,
+        read_id: delegated ? crypto.randomUUID() : null,
+        holding_id: delegated ? null : old,
+        revised:
+          mode === 'separate' || mode === 'invalid'
+            ? { version_no: mode === 'invalid' ? 3 : 2, holding_id: next }
+            : null,
+      }
+      search = new URLSearchParams({ correction: event })
+      let withdrawn = false
+      const actions: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.endsWith('/corrections/' + event)) {
+            actions.push(init?.method ?? 'GET')
+            return withdrawn ? json({}, 404) : json(row)
+          }
+          if (url.includes('/materials/')) actions.push('read')
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const t = messages.library.correction
+      if (mode === 'invalid') {
+        await screen.findByText(t.denied)
+        expect(actions).toEqual(['GET'])
+        return
+      }
+      await screen.findByText(/原发布方已更正资料第 1 版/)
+      if (delegated) expect(screen.getByText(t.delegated)).toBeVisible()
+      else
+        expect(screen.getByRole('link', { name: '查看原引用 v1' })).toHaveAttribute(
+          'href',
+          '/library?material=' + id + '&version_no=1&holding_id=' + old,
+        )
+      const updated = screen.queryByRole('link', { name: '查看另行取得的更正版 v2' })
+      if (mode === 'separate')
+        expect(updated).toHaveAttribute(
+          'href',
+          '/library?material=' + id + '&version_no=2&holding_id=' + next,
+        )
+      else expect(updated).toBeNull()
+      expect(actions).toEqual(['GET'])
+      if (mode === 'denied') {
+        withdrawn = true
+        fireEvent.click(screen.getByText(t.retry))
+        await screen.findByText(t.denied)
+        expect(screen.queryByRole('link', { name: '查看原引用 v1' })).toBeNull()
+        expect(actions).toEqual(['GET', 'GET'])
+      }
+    },
+  )
+
   it.each(['valid', 'mismatch', 'delegated', 'revoked'])(
     '更正只按原号核实，明确选版才查阅 %s',
     async (mode) => {
@@ -1186,6 +1251,7 @@ describe('LibraryWorkspace', () => {
       const item = entry(id, 'purchased', '更正原件.pdf')
       const row = {
         event,
+        kind: 'table',
         read_id: crypto.randomUUID(),
         material_id: id,
         holding_id: mode === 'delegated' ? null : item.holding_id,

@@ -469,18 +469,37 @@ export type MarkChange = { expected: number } & (
   | { action: 'edit'; mark_id: string; note: string }
   | { action: 'remove'; mark_id: string }
 )
-export const correctionSchema = z
-  .strictObject({
-    event: z.uuid(),
-    read_id: z.uuid(),
-    material_id: z.uuid(),
-    version_no: rowIndex,
-    holding_id: z.uuid().nullable(),
-    previous: rowIndex,
-    replacement: rowIndex.nullable(),
-    current: rowIndex.nullable(),
-  })
-  .refine((r) => r.previous !== r.replacement)
+const correctionLink = {
+  event: z.uuid(),
+  material_id: z.uuid(),
+  version_no: rowIndex,
+  holding_id: z.uuid().nullable(),
+}
+export const correctionSchema = z.discriminatedUnion('kind', [
+  z
+    .strictObject({
+      ...correctionLink,
+      kind: z.literal('table'),
+      read_id: z.uuid(),
+      previous: rowIndex,
+      replacement: rowIndex.nullable(),
+      current: rowIndex.nullable(),
+    })
+    .refine((r) => r.previous !== r.replacement),
+  z
+    .strictObject({
+      ...correctionLink,
+      kind: z.literal('publication'),
+      read_id: z.uuid().nullable(),
+      revised: z.strictObject({ version_no: rowIndex, holding_id: z.uuid() }).nullable(),
+    })
+    .refine(
+      (r) =>
+        !!r.read_id !== !!r.holding_id &&
+        (!r.revised ||
+          (r.revised.version_no === r.version_no + 1 && r.revised.holding_id !== r.holding_id)),
+    ),
+])
 export type Correction = z.infer<typeof correctionSchema>
 
 const readReceipt = z.object({

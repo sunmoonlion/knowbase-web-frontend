@@ -539,7 +539,11 @@
       "scope": "Task {task} · Version {version} · Maximum permission applies to {limit}"
     },
     "correction": {
-      "title": "Table correction",
+      "title": "Material correction",
+      "published": "The publisher corrected document v{version}. The original reference still points to that version.",
+      "original": "View original reference v{n}",
+      "revised": "View separately acquired revision v{n}",
+      "separate": "You do not currently have separate access to the revised version.",
       "basis": "Document v{version} · Read using table v{previous}",
       "changed": "This correction selected table v{edition}.",
       "current": "Table v{edition} is available now.",

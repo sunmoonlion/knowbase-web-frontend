@@ -539,7 +539,11 @@
       "scope": "原任务 {task} · 第 {version} 版 · 许可上限为{limit}"
     },
     "correction": {
-      "title": "表格读法有更正",
+      "title": "资料更正",
+      "published": "原发布方已更正资料第 {version} 版。原引用仍指向这一版。",
+      "original": "查看原引用 v{n}",
+      "revised": "查看另行取得的更正版 v{n}",
+      "separate": "当前没有可单独打开的更正版。",
       "basis": "资料第 {version} 版 · 查阅时使用表格第 {previous} 版",
       "changed": "更正后为表格第 {edition} 版。",
       "current": "当前可用的是表格第 {edition} 版。",

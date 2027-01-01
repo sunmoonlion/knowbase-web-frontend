@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import type { Correction } from '@/contracts/library'
 import { Link } from '@/i18n/navigation'
 import { useCorrection, useEntry, useRenditions } from '../api/library'
+import { paths } from '../model/library'
 import { TableReader } from './table-reader'
 
 type Session = { csrfToken: string }
@@ -33,7 +34,9 @@ function Receipt({ event, csrfToken }: Session & { event: string }): React.JSX.E
   const row = result.isSuccess && !result.isFetching ? result.data : null
   return (
     <>
-      {row ? (
+      {row?.kind === 'publication' ? (
+        <Publication row={row} />
+      ) : row ? (
         <>
           <p>{t('basis', { version: row.version_no, previous: row.previous })}</p>
           {row.replacement && <p>{t('changed', { edition: row.replacement })}</p>}
@@ -65,11 +68,57 @@ function Receipt({ event, csrfToken }: Session & { event: string }): React.JSX.E
   )
 }
 
+function Publication({
+  row,
+}: {
+  row: Extract<Correction, { kind: 'publication' }>
+}): React.JSX.Element {
+  const t = useTranslations('library.correction')
+  const revised = row.revised
+  return (
+    <>
+      <p>{t('published', { version: row.version_no })}</p>
+      {row.read_id && (
+        <p className="text-muted-foreground text-sm break-all">
+          {t('receipt', { id: row.read_id })}
+        </p>
+      )}
+      <p>{t('note')}</p>
+      {!row.holding_id && <p>{t('delegated')}</p>}
+      {!revised && <p>{t('separate')}</p>}
+      <div className="flex flex-wrap gap-3">
+        {row.holding_id && (
+          <Link
+            className="py-2 underline"
+            href={paths.library(null, row.material_id, row.version_no, null, row.holding_id)}
+          >
+            {t('original', { n: row.version_no })}
+          </Link>
+        )}
+        {revised && (
+          <Link
+            className="py-2 underline"
+            href={paths.library(
+              null,
+              row.material_id,
+              revised.version_no,
+              null,
+              revised.holding_id,
+            )}
+          >
+            {t('revised', { n: revised.version_no })}
+          </Link>
+        )}
+      </div>
+    </>
+  )
+}
+
 function Tables({
   row,
   holding,
   csrfToken,
-}: Session & { row: Correction; holding: string }): React.JSX.Element {
+}: Session & { row: Extract<Correction, { kind: 'table' }>; holding: string }): React.JSX.Element {
   const t = useTranslations('library.correction')
   const [choice, select] = useState<number>()
   const entry = useEntry(row.material_id, row.version_no, holding)
