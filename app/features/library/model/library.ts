@@ -139,25 +139,6 @@ export function usagePercent(used: number, quota: number) {
 
 // —— 描述表单（接词表各维度，0049 第六节）：表单里一律是字符串 ——
 
-export type SearchGroup = Assignment & { descendants: boolean; unclassified: boolean }
-
-export function classificationQuery(input: SearchGroup[] | null, methods = false) {
-  const groups = methods
-    ? input?.filter((g) => g.unclassified || g.service_industries.length || g.specialties.length)
-    : input
-  if (!groups?.length) return null
-  return JSON.stringify({
-    revision: groups[0].classification_revision,
-    choices: groups.map((group) => ({
-      industry: methods ? null : group.industry || null,
-      services: group.service_industries,
-      specialties: group.specialties,
-      descendants: group.descendants,
-      unclassified: group.unclassified,
-    })),
-  })
-}
-
 export type Draft = Assignment & {
   partialYear?: string
   subject: string

@@ -89,3 +89,22 @@ export function selectedPaths(
     ...value.specialties,
   ].map((code) => labels.get(code) ?? code)
 }
+
+export type SearchGroup = Assignment & { descendants: boolean; unclassified: boolean }
+
+export function classificationCriteria(input: SearchGroup[] | null, research = false) {
+  const groups = !research
+    ? input?.filter((g) => g.unclassified || g.service_industries.length || g.specialties.length)
+    : input
+  if (!groups?.length) return null
+  return {
+    revision: groups[0].classification_revision,
+    choices: groups.map((group) => ({
+      industry: research ? group.industry || null : null,
+      services: group.service_industries,
+      specialties: group.specialties,
+      descendants: group.descendants,
+      unclassified: group.unclassified,
+    })),
+  }
+}

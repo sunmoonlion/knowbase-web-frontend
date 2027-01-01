@@ -173,14 +173,7 @@
       "disclosedOn": "Published on",
       "edition": "Edition",
       "industry": "Industry of research subject",
-      "unclassified": "Unclassified",
-      "descendants": "Include descendants",
-      "another": "Add an alternative",
-      "dropGroup": "Remove this group",
-      "group": "Classification group {number}",
       "inactive": "Retired",
-      "resetClassification": "Clear classification filters",
-      "groupCount": "{number} groups selected",
       "language": "Language",
       "topics": "Topics",
       "unavailableFields": "These fields do not apply. Switch back or remove them before submitting.",
@@ -1398,6 +1391,13 @@
     "apply": "Apply",
     "cancel": "Cancel",
     "selected": "Selected · {count}",
-    "check": "Review the saved assignment before making changes."
+    "check": "Review the saved assignment before making changes.",
+    "groupCount": "{number} groups selected",
+    "resetClassification": "Clear classification filters",
+    "group": "Classification group {number}",
+    "unclassified": "Unclassified",
+    "descendants": "Include descendants",
+    "dropGroup": "Remove this group",
+    "another": "Add an alternative"
   }
 }

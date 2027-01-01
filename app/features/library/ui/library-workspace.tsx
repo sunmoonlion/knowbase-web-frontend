@@ -1,4 +1,5 @@
 'use client'
+import { classificationCriteria, type SearchGroup } from '@/contracts/specialty'
 
 import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
@@ -31,13 +32,11 @@ import {
 } from '../api/library'
 import {
   EMPTY_FILTERS,
-  classificationQuery,
   formatBytes,
   paths,
   usagePercent,
   type Filters,
   type ShelfView,
-  type SearchGroup,
 } from '../model/library'
 import { ShelfFilters } from './shelf-filters'
 import { ShelfResults, rowKey, targetOf } from './shelf-results'
@@ -67,8 +66,10 @@ export function useLibraryWorkspace(csrfToken: string) {
   const [query, setQuery] = useState('')
   const [grouped, setGrouped] = useState(false)
   const [groups, setGroups] = useState<SearchGroup[] | null>(null)
-  const knowledge = classificationQuery(groups)
-  const methods = classificationQuery(groups, true)
+  const criteria = classificationCriteria(groups, true)
+  const methodCriteria = classificationCriteria(groups)
+  const knowledge = criteria && JSON.stringify(criteria)
+  const methods = methodCriteria && JSON.stringify(methodCriteria)
   function resetFilters() {
     setGroups(null)
     clearHere()

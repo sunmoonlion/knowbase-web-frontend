@@ -173,14 +173,7 @@
       "disclosedOn": "发布日期",
       "edition": "版本形态",
       "industry": "研究对象行业",
-      "unclassified": "未分类",
-      "descendants": "含下级",
-      "another": "或添加一组",
-      "dropGroup": "移除这组",
-      "group": "分类条件 {number}",
       "inactive": "已停用",
-      "resetClassification": "清空归属筛选",
-      "groupCount": "已选 {number} 组",
       "language": "语言",
       "topics": "事项",
       "unavailableFields": "这类资料不适用以下内容。请改回原类型，或逐项移除后再提交。",
@@ -1398,6 +1391,13 @@
     "apply": "确定",
     "cancel": "取消",
     "selected": "已选 {count} 项",
-    "check": "请核对原分类，再决定是否调整。"
+    "check": "请核对原分类，再决定是否调整。",
+    "groupCount": "已选 {number} 组",
+    "resetClassification": "清空归属筛选",
+    "group": "分类条件 {number}",
+    "unclassified": "未分类",
+    "descendants": "含下级",
+    "dropGroup": "移除这组",
+    "another": "或添加一组"
   }
 }

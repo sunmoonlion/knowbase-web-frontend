@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button'
 import { ChoicePanel, useCompactPicker } from '@/components/common/specialty-picker'
 import { classificationIssue, nodePaths, type SpecialtyVocabulary } from '@/contracts/specialty'
 import { useBranches, useVocabulary } from '../api/library'
-import type { SearchGroup } from '../model/library'
-import { ClassificationFilters } from './classification-fields'
+import type { SearchGroup } from '@/contracts/specialty'
+import { SpecialtyFilters } from '@/components/common/specialty-filters'
+import { ClassificationFields } from './classification-fields'
 
 type Groups = SearchGroup[] | null
 function IndustryTree({
@@ -101,7 +102,7 @@ function IndustryTree({
 
 export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Groups) => void }) {
   const t = useTranslations('library.directory')
-  const form = useTranslations('library.form')
+  const form = useTranslations('specialty')
   const [mode, show] = useState<'tree' | 'filter'>()
   const [draft, edit] = useState<Groups>(null)
   const mobile = useCompactPicker()
@@ -207,7 +208,12 @@ export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Gro
           ) : (
             <>
               <p>{t('hint')}</p>
-              <ClassificationFilters vocabulary={v} groups={draft} set={edit} />
+              <SpecialtyFilters
+                fields={ClassificationFields}
+                vocabulary={v}
+                groups={draft}
+                set={edit}
+              />
             </>
           )}
         </ChoicePanel>
