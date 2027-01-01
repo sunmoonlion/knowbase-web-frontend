@@ -7,13 +7,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { browserSessionSchema } from '@/contracts/auth'
-import {
-  crossAppLinksSchema,
-  crossAppNamePattern,
-  crossAppOriginSchema,
-  crossAppRefPattern,
-} from '@/contracts/cross-app'
-import * as previewCrossApp from '@/preview/lib/cross-app.mjs'
+import { crossAppLinksSchema } from '@/contracts/cross-app'
 import { findResponse, normalizeQuery, sseFrame } from '@/preview/lib/samples.mjs'
 import { createPreviewServer } from '@/preview/server.mjs'
 
@@ -99,10 +93,6 @@ beforeAll(async () => {
       apps: { knowfeed: 'http://localhost:3110', knowbase: 'http://localhost:3120' },
       targets: ['knowfeed', 'elsewhere'],
       defaultScenario: 'default',
-      sources: {
-        knowbench: { return_url: 'http://localhost:3100/zh-CN/workbench?ref={ref}' },
-        knowbase: {},
-      },
     },
     fixturesRoot: root,
     log: (line: string) => logged.push(line),
@@ -218,11 +208,6 @@ describe('preview: samples', () => {
 })
 
 describe('preview: moving between applications', () => {
-  it('uses the very same rules as the contract', () => {
-    expect(previewCrossApp.crossAppNamePattern.source).toBe(crossAppNamePattern.source)
-    expect(previewCrossApp.crossAppRefPattern.source).toBe(crossAppRefPattern.source)
-  })
-
   it('answers like the backend does', async () => {
     const links = crossAppLinksSchema.parse(
       await (await fetch(`${base}/api/web/v1/cross-app/links`)).json(),
@@ -230,24 +215,6 @@ describe('preview: moving between applications', () => {
     expect(links).toEqual({
       app: 'knowbase',
       targets: { knowfeed: { web_base_url: 'http://localhost:3110' } },
-    })
-    const origin = async (query: string) =>
-      crossAppOriginSchema.parse(
-        await (await fetch(`${base}/api/web/v1/cross-app/origin${query}`)).json(),
-      )
-    expect(await origin('?from=knowbench&ref=task:42')).toEqual({
-      app: 'knowbench',
-      ref: 'task:42',
-      return_url: 'http://localhost:3100/zh-CN/workbench?ref=task%3A42',
-    })
-    expect(await origin('?from=knowbase&ref=bad%20ref')).toEqual({
-      app: 'knowbase',
-      ref: null,
-      return_url: null,
-    })
-    expect(await origin('?from=unknown')).toBeNull()
-    expect(await origin('?from=knowbench&return_url=https://evil.example.test')).toMatchObject({
-      return_url: 'http://localhost:3100/zh-CN/workbench?ref=',
     })
   })
 })

@@ -216,6 +216,13 @@
     },
     "upload": {
       "directTitle": "Upload a file from {app}",
+      "directBack": "Return to the original step",
+      "directChecking": "Checking your request…",
+      "directExpired": "This link has expired or is unavailable for this account. Reopen it from the original step.",
+      "directUnavailable": "We could not check this request. Try again.",
+      "directRetry": "Check again",
+      "directHome": "Go to my library",
+      "directNoReturn": "No return address is configured. Continue in the original window when finished.",
       "directHint": "Review any prefilled details. This link does not change visibility. To share, confirm the change in the material details.",
       "pick": "Choose a file",
       "limits": "PDF, Excel (xlsx, xls), CSV, text or Markdown, at most {size} each.",

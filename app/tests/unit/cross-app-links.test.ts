@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  crossAppLinksSchema,
-  crossAppOriginSchema,
-  type CrossAppLinks,
-} from '@/contracts/cross-app'
+import { crossAppLinksSchema, uploadSourceSchema, type CrossAppLinks } from '@/contracts/cross-app'
 import { crossAppAnchorProps, crossAppHref, defineDestinations } from '@/lib/cross-app/links'
 
 const links: CrossAppLinks = {
@@ -32,7 +28,9 @@ describe('cross-app links', () => {
         values: { code: '600519' },
         ref: 'task:42',
       }),
-    ).toBe('https://knowfeed.example.test/zh-CN/requests/new?code=600519&from=knowbench&ref=task%3A42')
+    ).toBe(
+      'https://knowfeed.example.test/zh-CN/requests/new?code=600519&from=knowbench&ref=task%3A42',
+    )
   })
 
   it('fills a path segment and escapes it', () => {
@@ -120,23 +118,25 @@ describe('cross-app links', () => {
 })
 
 describe('cross-app contracts', () => {
+  const direct = {
+    app: 'knowbench',
+    expires: '2027-01-01T00:15:00Z',
+    prefill: { subject: 'org:source', doc_type: 'other_text', edition: 'full' },
+  }
   it('accepts what the backend sends', () => {
     expect(crossAppLinksSchema.parse(links)).toEqual(links)
     expect(crossAppLinksSchema.parse({ app: 'tpl', targets: {} })).toEqual({
       app: 'tpl',
       targets: {},
     })
-    expect(crossAppOriginSchema.parse(null)).toBeNull()
+    expect(uploadSourceSchema.parse(direct)).toEqual(direct)
+    const back = { ...direct, return_url: 'https://knowbench.example.test/zh-CN/workbench?ref=42' }
+    expect(uploadSourceSchema.parse(back)).toEqual(back)
+    expect(uploadSourceSchema.safeParse({ ...direct, app: 'unknown' }).success).toBe(false)
     expect(
-      crossAppOriginSchema.parse({
-        app: 'knowbench',
-        ref: 'task:42',
-        return_url: 'https://knowbench.example.test/zh-CN/workbench/back?ref=task%3A42',
-      }),
-    ).toMatchObject({ app: 'knowbench' })
-    expect(
-      crossAppOriginSchema.parse({ app: 'knowbase', ref: null, return_url: null }),
-    ).toMatchObject({ return_url: null })
+      uploadSourceSchema.safeParse({ ...direct, prefill: { ...direct.prefill, display: true } })
+        .success,
+    ).toBe(false)
   })
 
   it('refuses addresses that are not plain web addresses', () => {
@@ -154,10 +154,7 @@ describe('cross-app contracts', () => {
           targets: { knowfeed: { web_base_url: address } },
         }).success,
       ).toBe(false)
-      expect(
-        crossAppOriginSchema.safeParse({ app: 'knowbench', ref: null, return_url: address })
-          .success,
-      ).toBe(false)
+      expect(uploadSourceSchema.safeParse({ ...direct, return_url: address }).success).toBe(false)
     }
     expect(crossAppLinksSchema.safeParse({ app: 'tpl', targets: {}, token: 'x' }).success).toBe(
       false,

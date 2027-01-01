@@ -216,6 +216,13 @@
     },
     "upload": {
       "directTitle": "从 {app} 来到这里上传资料",
+      "directBack": "返回原步骤",
+      "directChecking": "正在核对原资料项…",
+      "directExpired": "此链接已失效或当前账号无法使用。请回到原步骤重新打开。",
+      "directUnavailable": "暂时无法核对原资料项，请重试。",
+      "directRetry": "重新核对",
+      "directHome": "回到我的知识库",
+      "directNoReturn": "工作台未配置返回地址。办完后请回原窗口继续。",
       "directHint": "请核对预填的描述。链接不会改变展示范围。如需展示，请在资料详情中确认。",
       "pick": "选文件",
       "limits": "PDF、Excel（xlsx、xls）、CSV、文本、Markdown，单份不超过 {size}。",

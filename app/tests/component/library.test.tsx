@@ -84,7 +84,6 @@ const VOCABULARY = {
   formats: { pdf: 'PDF' },
   subject_kinds: ['cn_security'],
   periodic: { annual_report: { period_end: '12-31', deadline: '+1y 04-30' } },
-  collectable: { security: ['annual_report'], org: [] },
 }
 
 function entry(id: string, category: string, name: string) {
@@ -244,7 +243,6 @@ function routes(
     }
     if (url.endsWith('/experts')) return json([])
     if (url.includes('/versions')) return json([ENTRIES[1].version])
-    if (url.includes('/cross-app/origin')) return json(null)
     return json({ code: 'unexpected' }, 404)
   })
 }
@@ -2687,6 +2685,14 @@ describe('UploadPanel', () => {
     read_first_page: true,
   }
 
+  const direct = 'a'.repeat(64)
+  const sourceUrl = '/api/web/v1/cross-app/uploads/' + direct
+  const source = {
+    app: 'knowbench',
+    expires: '2099-01-01T00:00:00Z',
+    prefill: { doc_type: 'annual_report', subject: '600519.SH', edition: 'full' },
+    return_url: 'https://knowbench.example/back?ref=8e98d438-f9fe-4275-88c3-f9faa14ecbcc',
+  }
   function transferFixture(
     mode: 'new' | 'append' | 'paged' | 'lost' | 'changed' = 'new',
     rows = new Map<string, Record<string, unknown>>(),
@@ -2699,12 +2705,7 @@ describe('UploadPanel', () => {
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
-        if (url.includes('/cross-app/origin'))
-          return json({
-            app: 'knowbench',
-            ref: 't:9',
-            return_url: 'https://knowbench.example/back?ref=t%3A9',
-          })
+        if (url === sourceUrl) return json(source)
         if (url.endsWith('/uploads')) return json([])
         if (!url.includes('/uploads/')) return
         const [batch, item, action] = url.split('/uploads/')[1].split('/')
@@ -2800,7 +2801,7 @@ describe('UploadPanel', () => {
     )
     const { container } = page(<UploadPanel csrfToken="csrf" />)
     const input = container.querySelector('input[type=file]') as HTMLInputElement
-    return { input, sent, checked, key, failures }
+    return { container, input, sent, checked, key, failures }
   }
 
   it('补件丢回包后只查该项，保留已保存材料和补件号', async () => {
@@ -3068,9 +3069,54 @@ describe('UploadPanel', () => {
     expect(submit).toBeDisabled()
     expect(writes).toEqual(['1', '2'])
   })
+  it('过期或换账号时不展示清单、文件选择和返回地址', async () => {
+    search = new URLSearchParams({ from: 'knowbench', ref: direct })
+    const fetcher = routes((url) =>
+      url === sourceUrl ? json({ code: 'upload_link_not_found' }, 404) : undefined,
+    )
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = page(<UploadPanel csrfToken="csrf" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('此链接已失效')
+    expect(container.querySelector('input[type=file]')).toBeNull()
+    expect(screen.queryByText('返回原步骤')).toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(leave).not.toHaveBeenCalled()
+  })
+  it.each([401, 403, 404])('原引用重试恢复后，返回前核对收到 %i 不再展示预填', async (denied) => {
+    search = new URLSearchParams({ from: 'knowbench', ref: direct })
+    const answers = [503, 200, denied]
+    const fetcher = routes((url) => {
+      if (url === sourceUrl) {
+        const status = answers.shift()
+        return status === 200 ? json(source) : json({ code: 'upload_link_unavailable' }, status)
+      }
+      if (url.endsWith('/uploads')) return json([])
+    })
+    vi.stubGlobal('fetch', fetcher)
+    page(<UploadPanel csrfToken="csrf" />)
+    fireEvent.click(await screen.findByRole('button', { name: '重新核对' }))
+    fireEvent.click(await screen.findByRole('button', { name: '返回原步骤' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('此链接已失效')
+    expect(screen.queryByText(/600519.SH/)).toBeNull()
+    expect(screen.queryByText('返回原步骤')).toBeNull()
+    expect(fetcher.mock.calls.filter(([url]) => url === sourceUrl)).toHaveLength(3)
+    expect(
+      fetcher.mock.calls.every(([, options]) => !options?.method || options.method === 'GET'),
+    ).toBe(true)
+    expect(leave).not.toHaveBeenCalled()
+  })
+  it('取消回原步骤不绑定不保存', async () => {
+    search = new URLSearchParams({ from: 'knowbench', ref: direct })
+    const { sent } = transferFixture()
+    fireEvent.click(await screen.findByRole('button', { name: '返回原步骤' }))
+    await waitFor(() => expect(leave).toHaveBeenCalledWith(source.return_url))
+    expect(sent).toEqual([])
+  })
   it('追加版本不带来源和引用申请展示', async () => {
-    search = new URLSearchParams('from=knowbench&ref=t:9')
-    const { input, sent, key } = transferFixture('append')
+    search = new URLSearchParams({ from: 'knowbench', ref: direct })
+    const { container, sent, key } = transferFixture('append')
+    await screen.findByText('从 knowbench 来到这里上传资料')
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['updated'], '我的年报.pdf')] } })
     fireEvent.click(await screen.findByRole('radio', { name: /我的年报.pdf/ }))
     fireEvent.click(screen.getByRole('button', { name: '上传' }))
@@ -3079,10 +3125,17 @@ describe('UploadPanel', () => {
     for (const key of ['from', 'ref', 'description']) expect(sent[0]).not.toHaveProperty(key)
   })
   it('a direct upload keeps the return link separate from the upload', async () => {
-    search = new URLSearchParams('from=knowbench&ref=t:9&doc_type=annual_report&subject=600519.SH')
-    const { input, sent } = transferFixture()
+    search = new URLSearchParams({
+      from: 'knowbench',
+      ref: direct,
+      doc_type: 'law',
+      subject: 'other',
+    })
+    const { container, sent } = transferFixture()
     expect(await screen.findByText('从 knowbench 来到这里上传资料')).toBeInTheDocument()
     expect(screen.getByText(/链接不会改变展示范围/)).toBeInTheDocument()
+    expect(await screen.findByText('600519.SH · 年报')).toBeInTheDocument()
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['%PDF'], '年报.pdf')] } })
     // 预填类型与首页识别的机构冲突，先保留两者，移除不适用项后才交件。
     const remove = await screen.findByRole('button', { name: '移除发布机构' })
@@ -3096,9 +3149,7 @@ describe('UploadPanel', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0]).toMatchObject({ description: { doc_type: 'annual_report' } })
     for (const key of ['from', 'ref']) expect(sent[0]).not.toHaveProperty(key)
-    await waitFor(() =>
-      expect(leave).toHaveBeenCalledWith('https://knowbench.example/back?ref=t%3A9'),
-    )
+    await waitFor(() => expect(leave).toHaveBeenCalledWith(source.return_url))
   })
 })
 

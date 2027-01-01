@@ -9,7 +9,7 @@ import { createServer, request as forward } from 'node:http'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 
-import { linksAnswer, originAnswer } from './lib/cross-app.mjs'
+import { linksAnswer } from './lib/cross-app.mjs'
 import { indexPage } from './lib/index-page.mjs'
 import {
   findResponse,
@@ -56,7 +56,7 @@ function problem(response, status, code, message) {
 
 /**
  * @typedef {{ app: string, port: number, nextPort: number, apps: Record<string, string>,
- *   targets: string[], sources: Record<string, { return_url?: string }>,
+ *   targets: string[],
  *   defaultScenario?: string }} PreviewConfig
  * @param {{ config: PreviewConfig, fixturesRoot: string, log?: (line: string) => void }} options
  */
@@ -176,9 +176,6 @@ export function createPreviewServer({ config, fixturesRoot, log = () => {} }) {
     }
     if (method === 'GET' && url.pathname === '/api/web/v1/cross-app/links') {
       return json(response, 200, linksAnswer(config))
-    }
-    if (method === 'GET' && url.pathname === '/api/web/v1/cross-app/origin') {
-      return json(response, 200, originAnswer(config, url.search))
     }
     if (scenario) {
       const live = method === 'GET' ? findStream(scenario, url.pathname) : undefined

@@ -11,7 +11,6 @@ import {
   needsAttest,
   paths,
   periodForYear,
-  prefillOf,
   recognizedFields,
 } from '@/features/library/model/library'
 
@@ -144,17 +143,13 @@ describe('描述与上传', () => {
     ).toEqual({ institution: '中信证券', analysts: ['林冬', 'Ada Wu'], rating: '买入' })
   })
 
-  it('the direct-upload link prefills what the app needs and wins over recognition', () => {
-    const search = new URLSearchParams(
-      'doc_type=annual_report&subject=600519.SH&period_end=2025-12-31&period_start=2025-01-01&edition=bad!&token=x',
-    )
-    const prefill = prefillOf(search)
-    expect(prefill).toEqual({
+  it('the checked request takes precedence over recognition', () => {
+    const prefill = {
       doc_type: 'annual_report',
       subject: '600519.SH',
       period_start: '2025-01-01',
       period_end: '2025-12-31',
-    })
+    }
     const recognition = {
       description: {
         ...entry('r').material.description,

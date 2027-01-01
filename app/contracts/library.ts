@@ -206,7 +206,6 @@ export const vocabularySchema = z.object({
   formats: z.record(z.string(), z.string()),
   subject_kinds: z.array(z.string()),
   periodic: z.record(z.string(), z.object({ period_end: z.string(), deadline: z.string() })),
-  collectable: z.record(z.string(), z.array(z.string())),
 })
 
 export const recognitionSchema = z.object({

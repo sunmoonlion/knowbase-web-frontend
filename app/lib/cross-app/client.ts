@@ -2,11 +2,9 @@
 
 import {
   crossAppLinksSchema,
-  crossAppOriginSchema,
-  crossAppNamePattern,
-  crossAppRefPattern,
+  uploadSourceSchema,
   type CrossAppLinks,
-  type CrossAppOrigin,
+  type UploadSource,
 } from '@/contracts/cross-app'
 import { requestJson } from '@/lib/common/api-client'
 
@@ -24,17 +22,9 @@ export async function fetchCrossAppLinks(): Promise<CrossAppLinks> {
   return parsed.data
 }
 
-// 链接带来的 from、ref 原样交给后端认：认不认得、回跳地址是什么，都由后端按配置定。
-// 样子明显不对的不去问，直接当作没有来处。
-export async function fetchCrossAppOrigin(
-  from: string | null,
-  ref: string | null,
-): Promise<CrossAppOrigin> {
-  if (from === null || !crossAppNamePattern.test(from)) return null
-  const query = new URLSearchParams({ from })
-  if (ref !== null && crossAppRefPattern.test(ref)) query.set('ref', ref)
-  const parsed = crossAppOriginSchema.safeParse(
-    await requestJson(`/api/web/v1/cross-app/origin?${query.toString()}`),
+export async function fetchUploadSource(ref: string): Promise<UploadSource> {
+  const parsed = uploadSourceSchema.safeParse(
+    await requestJson(`/api/web/v1/cross-app/uploads/${encodeURIComponent(ref)}`),
   )
   if (!parsed.success) throw new CrossAppContractError({ cause: parsed.error })
   return parsed.data

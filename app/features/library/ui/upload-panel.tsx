@@ -2,14 +2,16 @@
 
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Link, useRouter } from '@/i18n/navigation'
-import { useCrossAppOrigin } from '@/lib/cross-app/use-cross-app'
+import { ApiClientError } from '@/lib/common/api-client'
+import type { UploadSource } from '@/contracts/cross-app'
+import { useUploadSource } from '@/lib/cross-app/use-cross-app'
 import { leaveTo } from '@/lib/leave-to'
 import { useFolders, useUsage, useVocabulary } from '../api/library'
 import type { Receipt, UploadRequest } from '@/contracts/transfers'
-import { formatBytes, folderNames, paths, prefillOf } from '../model/library'
+import { formatBytes, folderNames, paths, type Draft } from '../model/library'
 import { useUploadBatch } from '../api/use-upload-batch'
 import { eligible, group, type Row } from '../model/upload'
 import { ErrorNote } from './error-note'
@@ -17,10 +19,59 @@ import { UploadReview } from './upload-review'
 
 export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const t = useTranslations('library.upload')
+  const { ref, query } = useUploadSource()
+  if (ref === null) return <BatchPanel csrfToken={csrfToken} />
+  if (ref && query.isPending) return <p role="status">{t('directChecking')}</p>
+  const invalid =
+    !ref ||
+    (query.error instanceof ApiClientError && [401, 403, 404, 422].includes(query.error.status))
+  async function verify() {
+    const latest = await query.refetch()
+    if (!latest.isError) return latest.data
+  }
+  return (
+    <>
+      {(invalid || query.isError) && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p>{invalid ? t('directExpired') : t('directUnavailable')}</p>
+          {!invalid && (
+            <Button disabled={query.isFetching} onClick={() => void verify()}>
+              {t('directRetry')}
+            </Button>
+          )}
+          <Link className="underline" href={paths.library()}>
+            {t('directHome')}
+          </Link>
+        </div>
+      )}
+      {!invalid && query.data && (
+        <BatchPanel
+          key={ref}
+          csrfToken={csrfToken}
+          link={{ source: query.data, verify, checking: query.isFetching || query.isError }}
+        />
+      )}
+    </>
+  )
+}
+
+const NO_PREFILL: Partial<Draft> = {}
+
+function BatchPanel({
+  csrfToken,
+  link,
+}: {
+  csrfToken: string
+  link?: {
+    source: UploadSource
+    verify: () => Promise<UploadSource | undefined>
+    checking: boolean
+  }
+}) {
+  const t = useTranslations('library.upload')
   const router = useRouter()
   const search = useSearchParams()
-  const prefill = useMemo(() => prefillOf(search), [search])
-  const origin = useCrossAppOrigin()
+  const prefill = link?.source.prefill ?? NO_PREFILL
   const vocabulary = useVocabulary()
   const usage = useUsage()
   const { tree } = useFolders(csrfToken, null)
@@ -29,7 +80,8 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const trail = folderNames(folders, folder)
   const max = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
   const ops = useUploadBatch(csrfToken, search.get('batch'), prefill, max)
-  const { rows, active, busy } = ops
+  const { rows, active } = ops
+  const busy = ops.busy || !!link?.checking
   const [filter, setFilter] = useState('all')
   const [preview, setPreview] = useState(false)
   const [limit, setLimit] = useState(false)
@@ -47,10 +99,13 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
     setPreview(false)
     void ops.upload(Array.from(files), resume)
   }
+  async function back() {
+    const current = await link?.verify()
+    if (current?.return_url) leaveTo(current.return_url)
+  }
   function done(receipt: Receipt) {
-    const back = origin.data?.return_url
-    if (back) {
-      leaveTo(back)
+    if (link?.source.return_url) {
+      void back()
       return
     }
     router.push(
@@ -63,7 +118,9 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
     )
   }
   function submit(list: Row[]) {
-    if (list.length && !busy && !restricted) void ops.submit(list, folder || null, trail, done)
+    if (!list.length || busy || restricted) return
+    const verify = link && (async () => !!(await link.verify()))
+    void ops.submit(list, folder || null, trail, done, verify)
   }
   const options = new Map((ops.recent.data ?? []).map((r) => [r.batch, r.pending]))
   if (ops.batch && !options.has(ops.batch)) options.set(ops.batch, 0)
@@ -71,9 +128,27 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
   const shown = rows.filter((r) => filter === 'all' || group(r) === filter)
   return (
     <div className="min-w-0 space-y-4 text-sm">
-      {origin.data && (
+      {link && (
         <section className="rounded-lg border p-4">
-          <h2>{t('directTitle', { app: origin.data.app })}</h2>
+          {link.source.return_url ? (
+            <Button variant="outline" disabled={busy} onClick={() => void back()}>
+              {t('directBack')}
+            </Button>
+          ) : (
+            <p>{t('directNoReturn')}</p>
+          )}
+          <h2>{t('directTitle', { app: link.source.app })}</h2>
+          <p className="[overflow-wrap:anywhere] break-words">
+            {[
+              prefill.subject,
+              prefill.doc_type
+                ? (vocabulary.data?.doc_types[prefill.doc_type]?.name ?? prefill.doc_type)
+                : null,
+              [prefill.period_start, prefill.period_end].filter(Boolean).join(' – '),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
           <p>{t('directHint')}</p>
         </section>
       )}
@@ -381,7 +456,7 @@ export function UploadPanel({ csrfToken }: { csrfToken: string }) {
                 update={(patch) => ops.patch(active.item, patch)}
                 onPage={(n) => void ops.page(active, n)}
                 onSave={() => submit([active])}
-                direct={!!origin.data?.return_url && rows.length === 1}
+                direct={!!link?.source.return_url && rows.length === 1}
               />
             )}
         </>

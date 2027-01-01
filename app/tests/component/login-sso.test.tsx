@@ -171,6 +171,13 @@ it.each([
     '/zh-CN/upload?batch=58e8c8cb-feba-414c-a959-c3b9639d28ab&folder=58e8c8cb-feba-414c-a959-c3b9639d28ab',
   ],
   ['/zh-CN/upload?from=knowbench&ref=one&ref=two', '/zh-CN/upload'],
+  ['/zh-CN/upload?from=knowbench&ref=task', '/zh-CN/upload'],
+  ['/zh-CN/upload?from=knowbench', '/zh-CN/upload'],
+  ['/zh-CN/upload?from=knowfeed&ref=' + 'f'.repeat(64), '/zh-CN/upload'],
+  [
+    '/zh-CN/upload?from=knowbench&ref=' + 'f'.repeat(64) + '&subject=private&doc_type=law',
+    '/zh-CN/upload?from=knowbench&ref=' + 'f'.repeat(64),
+  ],
   ['/zh-CN/resume?ref=bad', '/zh-CN/resume'],
   [
     '/zh-CN/library?material=m-1&version_no=2&holding_id=4bdb21a3-b4df-448e-a782-926310765030&from=knowmart',

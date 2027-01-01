@@ -19,18 +19,35 @@ export const crossAppLinksSchema = z
   })
   .strict()
 
-export const crossAppOriginSchema = z
-  .object({
-    app: appName,
-    ref: z.string().regex(crossAppRefPattern).nullable(),
-    // 回到原处的地址。只从目标应用自己的配置里来，从不从链接里来
-    return_url: webAddress.nullable(),
-  })
-  .strict()
-  .nullable()
+export const uploadSourceSchema = z.strictObject({
+  app: z.literal('knowbench'),
+  expires: z.iso.datetime({ offset: true }),
+  return_url: webAddress.optional(),
+  prefill: z.strictObject({
+    subject: z.string().min(1),
+    doc_type: z.string().min(1).optional(),
+    period_start: z.iso.date().optional(),
+    period_end: z.iso.date().optional(),
+    edition: z.string().min(1),
+  }),
+})
 
 export type CrossAppLinks = z.infer<typeof crossAppLinksSchema>
-export type CrossAppOrigin = z.infer<typeof crossAppOriginSchema>
+export type UploadSource = z.infer<typeof uploadSourceSchema>
+
+// null 为普通上传，空串为无法核验的来处。登录回跳和进入页面用同一判定。
+export function uploadRef(query: Pick<URLSearchParams, 'getAll' | 'has'>): string | null {
+  const sources = query.getAll('from')
+  const refs = query.getAll('ref')
+  if (!sources.length && !refs.length) return null
+  return sources.length === 1 &&
+    sources[0] === 'knowbench' &&
+    refs.length === 1 &&
+    /^[0-9a-f]{64}$/.test(refs[0]) &&
+    !query.has('folder')
+    ? refs[0]
+    : ''
+}
 
 export function isPlainWebAddress(value: string): boolean {
   if (/[\s\\]/.test(value)) return false

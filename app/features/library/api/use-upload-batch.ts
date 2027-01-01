@@ -248,8 +248,10 @@ export function useUploadBatch(
     folder: string | null,
     trail: string[],
     done: (receipt: Receipt) => void,
+    verify?: () => Promise<boolean>,
   ) {
     await run(async () => {
+      if (verify && !(await verify())) return
       for (const row of list) {
         if (!row.transfer || row.transfer.state !== 'ready' || !row.comparison || row.uncertain)
           continue

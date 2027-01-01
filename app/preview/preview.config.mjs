@@ -8,9 +8,7 @@ export const previewConfig = {
     knowbase: 'http://localhost:3120',
     knowbench: 'http://localhost:3100',
   },
-  // 账 56 起用户侧没有页面：不带人去别处，也没有人带到这里
   targets: [],
-  sources: {},
   // 刚打开预览时用哪个情景
   defaultScenario: 'signed-in',
 }

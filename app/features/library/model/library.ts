@@ -366,35 +366,7 @@ export function descriptionBody(draft: Draft, confirm: boolean) {
 
 // —— 识别结果 + 直达上传带来的预填 ——
 
-// 直达上传的链接带的描述（0044 第 2.4 节）：只认这几栏，值不合样子的不要
-export const PREFILL_KEYS = [
-  'subject',
-  'doc_type',
-  'period_start',
-  'period_end',
-  'disclosed_on',
-  'edition',
-] as const
-
-const PREFILL_PATTERN: Record<(typeof PREFILL_KEYS)[number], RegExp> = {
-  subject: /^[A-Za-z0-9.:-]{1,64}$/,
-  doc_type: /^[a-z_]{1,32}$/,
-  period_start: /^\d{4}-\d{2}-\d{2}$/,
-  period_end: /^\d{4}-\d{2}-\d{2}$/,
-  disclosed_on: /^\d{4}-\d{2}-\d{2}$/,
-  edition: /^[a-z]{1,16}$/,
-}
-
-export function prefillOf(search: { get(name: string): string | null }): Partial<Draft> {
-  const prefill: Partial<Draft> = {}
-  for (const key of PREFILL_KEYS) {
-    const value = search.get(key)
-    if (value && PREFILL_PATTERN[key].test(value)) prefill[key] = value
-  }
-  return prefill
-}
-
-// 链接预填的照链接（那是应用要的那一样）；没预填的用识别出来的
+// 本人核验后的清单描述优先，未给的栏目用文件识别结果。
 export function mergeDraft(prefill: Partial<Draft>, recognition: Recognition | null): Draft {
   const recognized = recognition ? draftOf(recognition.description) : EMPTY_DRAFT
   return { ...EMPTY_DRAFT, ...recognized, ...prefill }

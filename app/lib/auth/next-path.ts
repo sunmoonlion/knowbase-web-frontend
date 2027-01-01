@@ -1,4 +1,4 @@
-import { crossAppNamePattern, crossAppRefPattern } from '@/contracts/cross-app'
+import { uploadRef } from '@/contracts/cross-app'
 import { libraryLocation, uuidPattern } from '../library-location'
 import fields from './return-fields.json'
 
@@ -14,20 +14,13 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
     if ((fields[page] as string[]).includes(key)) query.append(key, value)
   }
   if (page === 'upload') {
-    const source = query.get('from')
-    const ref = query.get('ref')
     if (
-      (source !== null &&
-        (!crossAppNamePattern.test(source) ||
-          query.getAll('from').length !== 1 ||
-          query.has('folder'))) ||
+      uploadRef(query) === '' ||
       ['folder', 'batch'].some(
         (key) =>
           query.has(key) &&
           (!uuidPattern.test(query.get(key) ?? '') || query.getAll(key).length !== 1),
-      ) ||
-      (ref !== null &&
-        (!source || !crossAppRefPattern.test(ref) || query.getAll('ref').length !== 1))
+      )
     )
       return path
   }
