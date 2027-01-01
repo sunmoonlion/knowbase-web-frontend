@@ -770,6 +770,15 @@ export function useReadingPage(
         page.sheet !== query.sheet ||
         page.sheets.length <= page.sheet ||
         page.scanned < page.total ||
+        (page.members &&
+          (page.kind !== 'table' || entry.material.content_origin !== 'disclosure')) ||
+        (page.members &&
+          page.members !== 'pending' &&
+          (page.members.total !== page.scanned ||
+            page.members.empty > page.members.total ||
+            new Set(page.rows.map((r) => r.member?.fact)).size !== page.rows.length ||
+            new Set(page.rows.map((r) => r.member?.id)).size !== page.rows.length)) ||
+        page.rows.some((r) => !!r.member !== (!!page.members && page.members !== 'pending')) ||
         (query.seek === undefined
           ? page.offset !== query.offset
           : page.offset % query.limit !== 0 ||

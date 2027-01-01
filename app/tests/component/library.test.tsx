@@ -1052,6 +1052,7 @@ describe('LibraryWorkspace', () => {
               sheet: 0,
               sheets: [''],
               columns: [],
+
               rows: [{ number: 1, values: ['甲📈乙'] }],
               scanned: 1,
               total: 1,
@@ -1532,6 +1533,7 @@ describe('LibraryWorkspace', () => {
           sheet: 0,
           sheets: [''],
           columns: [],
+
           rows: value ? [{ number: 1, values: [value] }] : [],
           read_id,
           offset: 0,
@@ -1635,6 +1637,7 @@ describe('LibraryWorkspace', () => {
             sheet: 0,
             sheets: [''],
             columns: [],
+
             rows: [
               { number: 6, values: ['一箱'] },
               { number: 8, values: ['一斤'] },
@@ -1677,6 +1680,85 @@ describe('LibraryWorkspace', () => {
     expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
     expect(screen.queryByText(/一斤/)).toBeNull()
   })
+  it.each(['reviewed', 'partial', 'pending'])(
+    '原表选择报价对应的原行并校验逐条证据 %s',
+    async (mode) => {
+      const item = entry('q1', 'referenced', '市场首报.csv')
+      item.material.mine = false
+      item.material.content_origin = 'disclosure'
+      item.holding.basis = 'reference'
+      item.version.media_type = 'text/csv'
+      const t = messages.library.reader
+      const at = '2026-11-18T02:00:00Z'
+      const pins = [2, 7].map((number, i) => ({
+        number,
+        values: [i ? '梨' : '苹果', '5.00'],
+        member:
+          mode === 'pending' || (mode === 'partial' && i)
+            ? undefined
+            : {
+                id: crypto.randomUUID(),
+                fact: crypto.randomUUID(),
+                observed_at: at,
+                empty: false,
+                corrected: i === 1,
+              },
+      }))
+      search = new URLSearchParams('material=q1&version_no=1&holding_id=' + item.holding_id)
+      vi.stubGlobal(
+        'fetch',
+        routes((url) => {
+          if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.includes('/materials/q1?')) return json(item)
+          if (url.endsWith('/versions')) return json([item.version])
+          if (url.includes('/versions/1/renditions?')) return json([])
+          if (url.includes('/versions/1/reader?'))
+            return json({
+              version_no: 1,
+              sha256: item.version.sha256,
+              columns: ['品种', '价格'],
+              sheet: 0,
+              sheets: [''],
+              read_id: crypto.randomUUID(),
+              offset: 0,
+              scanned: 2,
+              total: 2,
+              kind: 'table',
+              rows: pins,
+              members:
+                mode === 'pending'
+                  ? 'pending'
+                  : {
+                      total: 2,
+                      label: '单次报价',
+                      kind: 'quotation',
+                      policy: '1',
+                      digest: 'd'.repeat(64),
+                      first: at,
+                      last: at,
+                      empty: 0,
+                      omitted: 0,
+                    },
+            })
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      fireEvent.click(await screen.findByRole('button', { name: t.open }))
+      if (mode === 'partial') {
+        expect(await screen.findByRole('button', { name: t.reload })).toBeVisible()
+        expect(screen.queryByText('梨')).toBeNull()
+        return
+      }
+      fireEvent.click(await screen.findByRole('button', { name: '梨' }))
+      fireEvent.click(await screen.findByText(messages.library.readingOffer.title))
+      expect(screen.getByText(/表 1 · 第 [27] 行/)).toHaveTextContent('表 1 · 第 7 行')
+      if (mode === 'pending') expect(screen.getByText(/表内事实待核/)).toBeVisible()
+      else {
+        expect(screen.getByText(new RegExp(pins[1].member!.fact))).toBeVisible()
+        expect(screen.getByText(/本次更正/)).toBeVisible()
+      }
+    },
+  )
   it.each(['revoked', 'wrong-version'])(
     '按成交阅读本版，图表逐项回查，换页 %s 时清空原值和出处',
     async (mode) => {
@@ -1709,6 +1791,7 @@ describe('LibraryWorkspace', () => {
               sheets: [''],
               read_id: crypto.randomUUID(),
               offset: req.offset,
+
               scanned: 21,
               total: 21,
               kind: 'table',
@@ -1732,6 +1815,8 @@ describe('LibraryWorkspace', () => {
       expect(doc.getByRole('button', { name: '0' })).toBeVisible()
       fireEvent.click(doc.getByRole('button', { name: '-273.100' }))
       expect(doc.getByText(/原值「-273.100」/)).toBeVisible()
+      fireEvent.click(doc.getByText(messages.library.readingOffer.title))
+      expect(doc.getByText(/表 1 · 第 5 行/)).toBeVisible()
       fireEvent.click(doc.getByRole('button', { name: t.next }))
       expect(await doc.findByRole('button', { name: t.reload })).toBeVisible()
       expect(doc.queryByText(/-273.100/)).toBeNull()

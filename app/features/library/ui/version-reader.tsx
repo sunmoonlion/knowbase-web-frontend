@@ -449,6 +449,7 @@ function Reader({
             labels={labels}
             chart={chart}
             seek={active}
+            locate={setLocated}
           />
         )}
       </div>
@@ -522,18 +523,21 @@ function Grid({
   labels,
   chart,
   seek,
+  locate,
 }: {
+  locate: (number: number) => void
   seek?: number
   page: ReadingPage
   labels: string[]
   chart: number | null
 }) {
   const t = useTranslations('library.reader')
-  const [selected, setSelected] = useState<{
-    number: number
-    field: number
-    value: string | null
-  } | null>(null)
+  const [field, setField] = useState<{ number: number; column: number }>()
+  const row = page.rows.find((r) => r.number === seek)
+  const selected =
+    field && row && field.number === row.number
+      ? { number: row.number, field: field.column, value: row.values[field.column] }
+      : null
   const name = (v: string | null) => (v === null ? t('uncomputed') : v.trim() ? v : t('empty'))
   const bars = page.rows.map((row) => numeric(chart === null ? null : row.values[chart]))
   const max = Math.max(...bars.map((n) => Math.abs(n ?? 0)))
@@ -541,13 +545,44 @@ function Grid({
     <button
       type="button"
       className="min-h-10 min-w-10 px-1 underline underline-offset-4"
-      onClick={() => setSelected({ number: row.number, field: i, value: row.values[i] })}
+      onClick={() => {
+        locate(row.number)
+        setField({ number: row.number, column: i })
+      }}
     >
       {name(row.values[i])}
     </button>
   )
   return (
     <>
+      {page.members === 'pending' && (
+        <p className="text-muted-foreground text-sm">{t('pendingMembers')}</p>
+      )}
+      {page.members && page.members !== 'pending' && (
+        <details className="space-y-1 text-sm wrap-anywhere">
+          <summary className="min-h-10 cursor-pointer py-2">
+            {t('members', {
+              kind: page.members.label,
+              total: page.members.total,
+              empty: page.members.empty,
+              omitted: page.members.omitted,
+            })}
+          </summary>
+          <p>{t('observedRange', { first: page.members.first, last: page.members.last })}</p>
+          <p>
+            {t('identityRule', { rule: page.members.kind, policy: page.members.policy })} · SHA-256{' '}
+            {page.members.digest}
+          </p>
+        </details>
+      )}
+      {row?.member && (
+        <section className="space-y-1 rounded-md border p-3 text-sm wrap-anywhere">
+          <p>{t('fact', { n: row.number, id: row.member.fact })}</p>
+          <p>{t('evidence', { at: row.member.observed_at, id: row.member.id })}</p>
+          {row.member.corrected && <p>{t('corrected')}</p>}
+          {row.member.empty && <p>{t('emptyObservation')}</p>}
+        </section>
+      )}
       {selected && (
         <div role="status" className="bg-muted space-y-1 rounded-md p-3 break-all">
           <p>
@@ -586,7 +621,19 @@ function Grid({
                   className="aria-current:bg-muted border-t"
                   key={row.number}
                 >
-                  <th scope="row">{row.number}</th>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="min-h-10 min-w-10 underline"
+                      aria-label={t('chooseRow', { n: row.number })}
+                      onClick={() => {
+                        setField(undefined)
+                        locate(row.number)
+                      }}
+                    >
+                      {row.number}
+                    </button>
+                  </th>
                   {row.values.map((_, i) => (
                     <td className="max-w-64 break-all whitespace-pre-wrap" key={i}>
                       {cell(row, i)}

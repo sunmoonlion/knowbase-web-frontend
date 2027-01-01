@@ -397,7 +397,29 @@ const source = z.object({
   sheet: position,
   scanned: position,
 })
+const observation = z.string().datetime({ offset: true })
+const member = z.object({
+  id: z.string().uuid(),
+  fact: z.string().uuid(),
+  observed_at: observation,
+  empty: z.boolean(),
+  corrected: z.boolean(),
+})
 export const readingPageSchema = source.extend({
+  members: z
+    .object({
+      kind: z.string().min(1),
+      label: z.string().min(1),
+      policy: z.string().min(1),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+      total: rowIndex,
+      empty: position,
+      omitted: position,
+      first: observation,
+      last: observation,
+    })
+    .or(z.literal('pending'))
+    .optional(),
   read_id: z.string().uuid(),
   offset: position,
   version_no: rowIndex,
@@ -405,7 +427,13 @@ export const readingPageSchema = source.extend({
   sheets: z.array(z.string()).min(1).max(50),
   columns: z.array(z.string()).max(200),
   rows: z
-    .array(z.object({ number: rowIndex, values: z.array(z.string().nullable()).max(200) }))
+    .array(
+      z.object({
+        number: rowIndex,
+        member: member.optional(),
+        values: z.array(z.string().nullable()).max(200),
+      }),
+    )
     .max(50),
   total: position,
 })
