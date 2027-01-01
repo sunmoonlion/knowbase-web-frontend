@@ -933,7 +933,10 @@
       "starts": "生效时间 {date}",
       "renditions": "指定读法",
       "openShare": "核对并阅读",
-      "reviewShare": "核对分享"
+      "reviewShare": "核对分享",
+      "openTask": "回原委托核对授权",
+      "openSession": "回原会话核对授权",
+      "workUnavailable": "暂时无法打开工作台"
     },
     "folders": {
       "tree": "知识目录",

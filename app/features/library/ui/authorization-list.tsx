@@ -4,6 +4,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MaterialUseLink } from './material-use-link'
 import { Link } from '@/i18n/navigation'
 import {
   authorizationKinds,
@@ -171,6 +172,21 @@ export function AuthorizationList({
             <Scope row={row} />
             {!result.isError && (
               <div className="space-y-2">
+                {row.state !== 'unverified' &&
+                  (row.kind === 'run' ||
+                    (row.kind === 'method' &&
+                      row.method &&
+                      row.method.material_id === row.material_id &&
+                      row.method.version_no === row.version_no)) && (
+                    <MaterialUseLink
+                      app={row.app}
+                      process={row.purpose}
+                      grant={row.authorization_id}
+                      material={row.material_id}
+                      version={row.version_no}
+                      call={row.method?.path.at(-1)?.call_id ?? null}
+                    />
+                  )}
                 {row.kind === 'platform' &&
                   row.state === 'active' &&
                   row.app &&

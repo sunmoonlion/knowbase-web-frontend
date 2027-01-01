@@ -451,6 +451,60 @@ describe('授权清单', () => {
     starts_at: null,
     renditions: [],
   }
+  it('授权清单只传准确版本与方法末次调用，查回失败便不再提供链接', async () => {
+    const call = crypto.randomUUID()
+    const candidate = {
+      ...row,
+      kind: 'method',
+      purpose: 'delegation',
+      app: 'knowbench',
+      method: {
+        task_id: crypto.randomUUID(),
+        material_id: id,
+        version_no: 1,
+        purpose: '核对数据',
+        path: [crypto.randomUUID(), call].map((call_id) => ({
+          method_id: crypto.randomUUID(),
+          call_id,
+          version: 1,
+          definition_digest: 'sha256:' + '1'.repeat(64),
+        })),
+      },
+    }
+    const items = [
+      candidate,
+      { ...candidate, key: 'invalid', method: null },
+      { ...candidate, key: 'unrelated', app: 'knowlab' },
+    ]
+    let available = true
+    search = new URLSearchParams({ view: 'issued' })
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        expect(init?.method ?? 'GET').toBe('GET')
+        if (url.endsWith('/cross-app/links'))
+          return json({
+            app: 'knowbase',
+            targets: {
+              knowbench: { web_base_url: 'https://work.example' },
+            },
+          })
+        return available
+          ? json({ items, checked_at: at, next_after: null })
+          : json({ code: 'offline' }, 503)
+      }),
+    )
+    page(<ConsentsPanel csrfToken="test" />)
+    const link = await screen.findByRole('link', { name: t.openTask })
+    expect(link).toHaveAttribute(
+      'href',
+      `https://work.example/zh-CN/dashboard?material_use=${row.authorization_id}.${id}.1.${call}&from=knowbase`,
+    )
+    available = false
+    fireEvent.click(screen.getByRole('button', { name: t.refresh }))
+    await screen.findByText(t.offline)
+    expect(screen.queryByRole('link', { name: t.openTask })).toBeNull()
+  })
   it('从本人取得依据按版本续查，翻页只取下一组，异常时不提供原页操作', async () => {
     search = new URLSearchParams({ view: 'received', material_id: id, version_no: '1' })
     const urls: string[] = []
@@ -2795,11 +2849,11 @@ describe('LibraryWorkspace', () => {
         sha256: item.version.sha256,
         mine: !owner,
         reader_role: 'app',
-        grant_id: null,
-        revision: null,
+        grant_id: owner ? null : crypto.randomUUID(),
+        revision: owner ? null : 1,
         reference: null,
         purpose: null,
-        process: null,
+        process: owner ? null : 'session',
         method_call_id: null,
         function_call_id: null,
       }
@@ -2810,6 +2864,13 @@ describe('LibraryWorkspace', () => {
         routes((url) => {
           if (url.endsWith('/materials/' + item.material.material_id)) return json(item)
           if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.endsWith('/cross-app/links'))
+            return json({
+              app: 'knowbase',
+              targets: {
+                knowbench: { web_base_url: 'https://work.example' },
+              },
+            })
           if (url.includes('reads')) {
             urls.push(url)
             if (urls.length === 1)
@@ -2843,6 +2904,13 @@ describe('LibraryWorkspace', () => {
       fireEvent.click(screen.getByRole('button', { name: t.reload }))
       expect(await screen.findByText('回执 ' + first)).toBeVisible()
       fireEvent.click(screen.getByText('回执 ' + first))
+      const target = { name: messages.library.authorizations.openSession }
+      if (owner) expect(screen.queryByRole('link', target)).toBeNull()
+      else
+        expect(await screen.findByRole('link', target)).toHaveAttribute(
+          'href',
+          `https://work.example/zh-CN/dashboard?material_use=${receipt.grant_id}.${id}.1&from=knowbase`,
+        )
       if (owner) expect(screen.queryByText(/仅交回片段/)).toBeNull()
       else expect(screen.getByText(/仅交回片段 · 第 17 页第 11 至 16 字/)).toBeVisible()
       expect(screen.getByText((owner ? t.role.other : t.role.self) + ' · knowbench')).toBeVisible()

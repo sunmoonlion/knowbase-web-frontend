@@ -933,7 +933,10 @@
       "starts": "Effective from {date}",
       "renditions": "Pinned readings",
       "openShare": "Check access and read",
-      "reviewShare": "Manage this share"
+      "reviewShare": "Manage this share",
+      "openTask": "Open original commission",
+      "openSession": "Open original conversation",
+      "workUnavailable": "Workbench link unavailable"
     },
     "folders": {
       "tree": "Knowledge folders",

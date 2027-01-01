@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+import { MaterialUseLink } from './material-use-link'
 import { Link } from '@/i18n/navigation'
 import { paths } from '../model/library'
 import { Button } from '@/components/ui/button'
@@ -139,6 +140,16 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }): React.
                     {r.method_call_id && <p>{t('method', { id: r.method_call_id })}</p>}
                     {r.function_call_id && <p>{t('call', { id: r.function_call_id })}</p>}
                   </details>
+                  {r.mine && (
+                    <MaterialUseLink
+                      app={r.app}
+                      process={r.process}
+                      grant={r.grant_id}
+                      material={r.material_id}
+                      version={r.version_no}
+                      call={r.method_call_id}
+                    />
+                  )}
                 </li>
               ))}
             </ul>

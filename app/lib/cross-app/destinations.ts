@@ -7,6 +7,11 @@ export const destinations = defineDestinations({
     params: ['section', 'currency', 'usage_ref'],
   },
   'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
+  'knowbench.materialUse': {
+    target: 'knowbench',
+    segments: ['dashboard'],
+    params: ['material_use'],
+  },
   'knowbench.reading': { target: 'knowbench', segments: ['dashboard'], params: ['reading'] },
   'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
   'knowmart.knowledge': { target: 'knowmart', segments: ['knowledge'] },
