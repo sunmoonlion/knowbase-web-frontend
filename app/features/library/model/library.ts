@@ -72,8 +72,12 @@ export function canConvert(entry: Entry) {
 }
 
 // 产出不改（测试证据只增不改）；买来的、采集来的没有上传新版本
-export function canAddVersion(entry: Entry) {
-  return entry.material.mine && entry.category === 'uploaded'
+export function canAddVersion(entry: Entry): boolean {
+  return (
+    entry.material.mine &&
+    entry.category === 'uploaded' &&
+    entry.material.content_origin === 'upload'
+  )
 }
 
 // —— 筛选（0044 第 2.1 节） ——
@@ -388,7 +392,12 @@ export const paths = {
     const tail = query.toString()
     return tail ? `/library?${tail}` : '/library'
   },
-  upload: '/upload',
+  upload: (folder?: string | null, batch?: string): string => {
+    const query = new URLSearchParams()
+    if (batch) query.set('batch', batch)
+    if (folder && folder !== 'unfiled') query.set('folder', folder)
+    return query.size ? '/upload?' + query : '/upload'
+  },
   consents: '/consents',
   settings: '/settings',
 }

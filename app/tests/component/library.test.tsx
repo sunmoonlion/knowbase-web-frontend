@@ -2967,7 +2967,15 @@ describe('UploadPanel', () => {
     return_url: 'https://knowbench.example/back?ref=8e98d438-f9fe-4275-88c3-f9faa14ecbcc',
   }
   function transferFixture(
-    mode: 'new' | 'append' | 'paged' | 'lost' | 'changed' = 'new',
+    mode:
+      | 'new'
+      | 'append'
+      | 'append-changed'
+      | 'append-lost'
+      | 'unavailable'
+      | 'paged'
+      | 'lost'
+      | 'changed' = 'new',
     rows = new Map<string, Record<string, unknown>>(),
   ) {
     const key = crypto.randomUUID()
@@ -2989,6 +2997,7 @@ describe('UploadPanel', () => {
         if (!action) {
           const manifest = JSON.parse(String(init?.body))
           rows.set(item, {
+            base: null,
             ...manifest,
             item,
             batch,
@@ -3026,7 +3035,7 @@ describe('UploadPanel', () => {
         if (action.startsWith('review')) {
           const same = {
             material_id: key,
-            version_no: 1,
+            version_no: mode === 'append-changed' && sent.length ? 2 : 1,
             name: entry.path,
             subject: null,
             doc_type: null,
@@ -3045,30 +3054,41 @@ describe('UploadPanel', () => {
             recognition,
             more: mode === 'paged' && !second,
             candidates:
-              mode === 'append'
-                ? [same]
-                : mode === 'paged'
-                  ? [
-                      second
-                        ? same
-                        : { ...same, same_content: true, append: false, name: '历史版.pdf' },
-                    ]
-                  : [],
+              mode === 'append-lost'
+                ? [
+                    {
+                      ...same,
+                      name: '旧名称.pdf',
+                      same_name: false,
+                      material_id: (entry.base as { material_id: string }).material_id,
+                      version_no: 2,
+                    },
+                  ]
+                : mode === 'append' || mode === 'append-changed'
+                  ? [same]
+                  : mode === 'paged'
+                    ? [
+                        second
+                          ? same
+                          : { ...same, same_content: true, append: false, name: '历史版.pdf' },
+                      ]
+                    : [],
           })
         }
         if (action === 'save') {
           const body = JSON.parse(String(init?.body))
           sent.push(body)
-          if (mode === 'changed') return json({ code: 'upload_review_changed' }, 409)
+          if (mode === 'changed' || mode === 'append-changed')
+            return json({ code: 'upload_review_changed' }, 409)
           const receipt = {
             action: body.action,
-            material_id: key,
-            version_no: body.action === 'append' ? 2 : 1,
+            material_id: body.material_id ?? key,
+            version_no: body.action === 'append' ? body.expected_version + 1 : 1,
             folder: body.folder,
             process: body.process,
           }
           Object.assign(entry, { state: 'saved', receipt })
-          return mode === 'lost' ? json({}, 503) : json(receipt)
+          return mode === 'lost' || mode === 'append-lost' ? json({}, 503) : json(receipt)
         }
       }),
     )
@@ -3099,6 +3119,7 @@ describe('UploadPanel', () => {
       received: 4,
       missing: [],
       sha256: '0'.repeat(64),
+      base: null,
       part_size: 1000,
       expires_at: '2026-12-31T12:00:00Z',
       returns: [request],
@@ -3152,6 +3173,7 @@ describe('UploadPanel', () => {
         received: state === 'saved' ? 4 : 0,
         missing: [],
         sha256: 'a'.repeat(64),
+        base: null,
         part_size: 1000,
         returns: [],
         expires_at: '2026-12-31T12:00:00Z',
@@ -3213,6 +3235,22 @@ describe('UploadPanel', () => {
     expect(screen.queryByRole('radio', { name: /历史版.pdf/ })).toBeNull()
   })
 
+  it('从同名比对选择追加，冲突后查回仍显示原选择和当前版', async () => {
+    const { input, sent, checked } = transferFixture('append-changed')
+    fireEvent.change(input, { target: { files: [new File(['rev'], '资料.pdf')] } })
+    fireEvent.click(await screen.findByRole('radio', { name: /资料.pdf.*第 2 版/ }))
+    fireEvent.click(screen.getByLabelText(/免费提取正文/))
+    fireEvent.click(screen.getByRole('button', { name: '上传' }))
+    fireEvent.click(await screen.findByRole('button', { name: messages.library.upload.check }))
+    const current = await screen.findByRole('radio', { name: /资料.pdf.*第 3 版/ })
+    expect(current).not.toBeChecked()
+    expect(screen.getByText(/从第 1 版发起，当前可比对的是第 2 版/)).toBeVisible()
+    expect(screen.getByRole('button', { name: '上传' })).toBeDisabled()
+    expect(screen.getByLabelText(/免费提取正文/)).not.toBeChecked()
+    expect(checked).toEqual(['资料.pdf'])
+    expect(sent).toHaveLength(1)
+  })
+
   it('比较范围变化后查回保留本人改写的描述，须重新确认', async () => {
     const { input, sent, checked } = transferFixture('changed')
     fireEvent.change(input, { target: { files: [new File(['file'], 'a.pdf')] } })
@@ -3228,6 +3266,85 @@ describe('UploadPanel', () => {
     expect(checked).toEqual(['a.pdf'])
     expect(sent).toHaveLength(1)
   })
+
+  it.each(['append-lost', 'unavailable'] as const)(
+    '详情原件版本改变或不可再用，显式选择，原号查回 %s',
+    async (mode) => {
+      const batch = crypto.randomUUID(),
+        item = crypto.randomUUID(),
+        material_id = crypto.randomUUID()
+      search = new URLSearchParams({ batch })
+      const rows = new Map<string, Record<string, unknown>>()
+      rows.set(item, {
+        batch,
+        item,
+        path: '更正后.pdf',
+        size: 4,
+        received: 4,
+        missing: [],
+        sha256: '2'.repeat(64),
+        base: { material_id, version_no: 1 },
+        state: 'ready',
+        part_size: 1000,
+        returns: [],
+        receipt: null,
+        expires_at: '2099-01-01T12:00:00Z',
+      })
+      const { sent, checked, failures } = transferFixture(mode, rows)
+      const t = messages.library.upload
+      const another = await screen.findByRole('radio', { name: t.anotherMaterial })
+      expect(another).not.toBeChecked()
+      const save = screen.getByRole('button', { name: '上传' })
+      expect(save).toBeDisabled()
+      expect(sent).toHaveLength(0)
+      if (mode === 'unavailable') {
+        expect(screen.getByText(t.baseUnavailable)).toBeVisible()
+        expect(screen.queryByText(/旧名称/)).toBeNull()
+        fireEvent.click(another)
+        expect(save).toBeEnabled()
+        fireEvent.click(save)
+        await waitFor(() => expect(sent).toHaveLength(1))
+        expect(sent[0].action).toBe('new')
+        expect(sent[0]).not.toHaveProperty('material_id')
+        return
+      }
+      expect(screen.getByText(/从第 1 版发起，当前可比对的是第 2 版/)).toBeVisible()
+      expect(screen.getByText(/名称与内容均不同/)).toBeVisible()
+      const append = screen.getByRole('radio', { name: /旧名称.pdf.*第 3 版/ })
+      expect(append).not.toBeChecked()
+      fireEvent.click(append)
+      fireEvent.click(screen.getByLabelText(/免费提取正文/))
+      fireEvent.click(save)
+      expect(await screen.findByText(t.unverified)).toBeVisible()
+      expect(sent).toHaveLength(1)
+      expect(sent[0]).toEqual({
+        action: 'append',
+        material_id,
+        expected_version: 2,
+        process: true,
+        review: 'a'.repeat(64),
+        page: 0,
+        folder: null,
+        folder_path: [],
+      })
+      expect(screen.queryByRole('button', { name: '上传' })).toBeNull()
+      expect(push).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: t.check }))
+      const saved = /查看已保存的第 3 版/
+      const link = await screen.findByRole('link', { name: saved })
+      expect(link.getAttribute('href')).toContain(material_id)
+      failures.push(503, 403)
+      const recover = screen.getByRole('button', { name: t.recover })
+      fireEvent.click(recover)
+      await screen.findByRole('alert')
+      expect(link).toBeVisible()
+      fireEvent.click(recover)
+      await waitFor(() => expect(screen.queryByRole('link', { name: saved })).toBeNull())
+      expect(screen.queryByText(/更正后.pdf/)).toBeNull()
+      expect(sent).toHaveLength(1)
+      expect(checked).toEqual([])
+    },
+  )
 
   it('保存回执断开后查回原项，不重新传输或确认', async () => {
     const { input, sent, checked } = transferFixture('lost')
@@ -3305,43 +3422,93 @@ describe('UploadPanel', () => {
     expect(submit).toBeEnabled()
   })
 
-  it('选择后出现新版，保留文件并要求重新核对，回执失联不再提交', async () => {
-    const item = entry('review', 'uploaded', '示例.pdf')
-    search = new URLSearchParams('material=review&version_no=1')
-    const writes: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      routes((url, init) => {
-        if (init?.method === 'POST' && url.includes('/versions?')) {
-          writes.push(new URL(url, 'http://test').searchParams.get('expected_version') ?? '')
-          if (writes.length === 1) return json({ code: 'version_conflict' }, 409)
-          throw new TypeError('offline')
-        }
-        if (url.includes('/library/materials?')) return json(shelf([item]))
-        if (url.endsWith('/materials/review?version_no=1')) return json(item)
-        if (url.endsWith('/versions'))
-          return json(
-            writes.length ? [item.version, { ...item.version, version_no: 2 }] : [item.version],
-          )
-      }),
-    )
-    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-    const panel = within(await screen.findByRole('article', { name: item.material.name }))
-    const choose = await panel.findByLabelText('上传新版本')
-    fireEvent.change(choose, { target: { files: [new File(['new'], '新版.pdf')] } })
-    const submit = panel.getByRole('button', { name: '传新版本' })
-    fireEvent.click(submit)
-    const accept = await panel.findByRole('button', { name: '已核对，改为在第 2 版后追加' })
-    expect(submit).toBeDisabled()
-    expect(writes).toEqual(['1'])
-    fireEvent.click(accept)
-    expect(panel.getByText('新版.pdf · v2 → v3')).toBeVisible()
-    expect(writes).toEqual(['1'])
-    fireEvent.click(submit)
-    expect(await panel.findByText(/未核实保存结果/)).toBeVisible()
-    expect(submit).toBeDisabled()
-    expect(writes).toEqual(['1', '2'])
-  })
+  it.each(['received', 'lost', 'wrong-base'])(
+    '详情分片送比对，换版保留文件，按原批次核对 %s',
+    async (mode) => {
+      vi.stubGlobal('crypto', webcrypto)
+      const id = crypto.randomUUID()
+      const item = entry(id, 'uploaded', '示例.pdf')
+      const folder = mode === 'wrong-base' ? 'unfiled' : crypto.randomUUID()
+      search = new URLSearchParams({ material: id, version_no: '1', folder })
+      const writes: string[] = []
+      const pins: Record<string, unknown>[] = []
+      let staged: Record<string, unknown>
+      let batch = ''
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.includes('/library/materials?')) return json(shelf([item]))
+          if (url.endsWith('/materials/' + id + '?version_no=1')) return json(item)
+          if (url.endsWith('/versions'))
+            return json([item.version, { ...item.version, version_no: 2 }])
+          if (init?.method !== 'POST' && init?.method !== 'PUT') return
+          writes.push(init.method)
+          if (!url.includes('/uploads/')) return json({}, 422)
+          const [key, row, action] = url.split('/uploads/')[1].split('/')
+          if (!action) {
+            batch = key
+            const manifest = JSON.parse(String(init.body))
+            pins.push(manifest)
+            staged = {
+              ...manifest,
+              batch,
+              item: row,
+              missing: [0],
+              received: 0,
+              returns: [],
+              state: 'transferring',
+              part_size: 1000,
+              receipt: null,
+              expires_at: '2099-01-01T12:00:00Z',
+            }
+            return json(
+              mode === 'wrong-base'
+                ? { ...staged, base: { material_id: id, version_no: 1 } }
+                : staged,
+            )
+          }
+          if (action === 'parts') {
+            expect(key).toBe(batch)
+            expect((init.body as Blob).size).toBe(3)
+            if (mode === 'lost') throw new TypeError('offline')
+            return json({ ...staged, missing: [], received: 3, state: 'ready' })
+          }
+          return json({}, 405)
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const panel = within(await screen.findByRole('article', { name: item.material.name }))
+      const choose = await panel.findByLabelText('上传新版本')
+      fireEvent.change(choose, { target: { files: [new File(['new'], '新版.pdf')] } })
+      const submit = panel.getByRole('button', { name: '上传并比对' })
+      const accept = await panel.findByRole('button', { name: '已核对，改为在第 2 版后追加' })
+      expect(submit).toBeDisabled()
+      expect(writes).toEqual([])
+      fireEvent.click(accept)
+      expect(panel.getByText('新版.pdf · v2 → v3')).toBeVisible()
+      expect(writes).toEqual([])
+      fireEvent.click(submit)
+      await waitFor(() => expect(pins).toHaveLength(1))
+      expect(pins[0]).toEqual({
+        path: '新版.pdf',
+        size: 3,
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        base: { material_id: id, version_no: 2 },
+      })
+      const address = '/upload?batch=' + batch + (folder === 'unfiled' ? '' : '&folder=' + folder)
+      if (mode === 'received') await waitFor(() => expect(push).toHaveBeenCalledWith(address))
+      else {
+        const link = await panel.findByRole('link', { name: /查回原批次/ })
+        expect(link).toHaveAttribute('href', address)
+        expect(link).toHaveTextContent(batch)
+        expect(push).not.toHaveBeenCalled()
+      }
+      expect(submit).toBeDisabled()
+      expect(choose).toBeDisabled()
+      fireEvent.click(submit)
+      expect(writes).toEqual(mode === 'wrong-base' ? ['POST'] : ['POST', 'PUT'])
+    },
+  )
   it('过期或换账号时不展示清单、文件选择和返回地址', async () => {
     search = new URLSearchParams({ from: 'knowbench', ref: direct })
     const fetcher = routes((url) =>

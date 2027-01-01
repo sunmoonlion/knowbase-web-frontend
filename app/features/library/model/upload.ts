@@ -1,6 +1,10 @@
 import type * as api from '@/contracts/transfers'
-import type { Vocabulary } from '@/contracts/library'
+import type { Usage, Vocabulary } from '@/contracts/library'
 import { EMPTY_DRAFT, descriptionBody, needsAttest, reviewDescription, type Draft } from './library'
+
+export function uploadLimit(usage?: Usage): number {
+  return usage?.max_item_bytes ?? 50 * 1024 * 1024
+}
 
 export type Row = api.Pin & {
   path: string
@@ -13,7 +17,8 @@ export type Row = api.Pin & {
   license: string
   attest: boolean
   process: boolean
-  choice?: api.Review['candidates'][number]
+  previous?: api.UploadBase
+  choice?: api.Review['candidates'][number] | null
   problem?: unknown
   uncertain?: boolean
   selected: boolean
@@ -31,9 +36,13 @@ export const blank = (pin: api.Pin, path: string): Row => ({
   page: 0,
   selected: false,
 })
-export function eligible(row: Row, vocabulary?: Vocabulary) {
+export function needsChoice(row: Row): boolean {
+  return !!(row.previous || row.transfer?.base || row.comparison?.candidates.length)
+}
+export function eligible(row: Row, vocabulary?: Vocabulary): boolean {
   if (row.uncertain || !row.comparison || row.transfer?.state !== 'ready') return false
   if (row.choice) return true
+  if (row.choice === undefined && needsChoice(row)) return false
   const check = reviewDescription(row.draft, vocabulary)
   return (
     !check.blocked &&

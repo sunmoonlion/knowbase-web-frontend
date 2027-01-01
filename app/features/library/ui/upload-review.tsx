@@ -12,7 +12,7 @@ import {
   reviewDescription,
   type Draft,
 } from '../model/library'
-import { eligible, type Row } from '../model/upload'
+import { eligible, needsChoice, type Row } from '../model/upload'
 import { DescriptionForm } from './description-form'
 
 export function UploadReview({
@@ -40,6 +40,8 @@ export function UploadReview({
   const { draft, confirm, license, attest, comparison, choice, process } = row
   if (!comparison) return null
   const { recognition, candidates } = comparison
+  const base = row.previous ?? row.transfer?.base
+  const current = base && candidates.find((c) => c.material_id === base.material_id)
   const recognized = recognizedFields(recognition, prefill)
   const review = reviewDescription(draft, vocabulary)
   const attestNeeded = needsAttest('self', license)
@@ -52,15 +54,22 @@ export function UploadReview({
           : t('recognizedNothing')}{' '}
         {t('rulesVersion', { version: recognition.rules_version })}
       </p>
-      {candidates.length > 0 && (
+      {needsChoice(row) && (
         <section className="space-y-3 rounded-lg border border-amber-300 p-4">
-          <p>{t('duplicate')}</p>
+          <p>{t('compareHint')}</p>
+          {base && (current || (!row.page && !comparison.more)) && (
+            <p role="status">
+              {current
+                ? t('compareBase', { previous: base.version_no, latest: current.version_no })
+                : t('baseUnavailable')}
+            </p>
+          )}
           <label className="flex items-center gap-2">
             <input
               name="duplicate"
               type="radio"
-              checked={!choice}
-              onChange={() => update({ choice: undefined, process: false })}
+              checked={choice === null}
+              onChange={() => update({ choice: null, process: false })}
             />
             {t('anotherMaterial')}
           </label>
@@ -86,7 +95,15 @@ export function UploadReview({
                 </Link>
                 <p>
                   {t(c.public ? 'public' : 'mine')} ·{' '}
-                  {t(c.same_content ? (c.same_name ? 'sameBoth' : 'sameContent') : 'sameName')}{' '}
+                  {t(
+                    c.same_content
+                      ? c.same_name
+                        ? 'sameBoth'
+                        : 'sameContent'
+                      : c.same_name
+                        ? 'sameName'
+                        : 'differentNameAndContent',
+                  )}{' '}
                   {hint}
                 </p>
                 {(c.same_content || c.append) && (

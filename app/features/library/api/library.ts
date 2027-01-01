@@ -88,38 +88,6 @@ async function get<T>(schema: z.ZodType<T>, path: string): Promise<T> {
   return parse(schema, await requestJson<unknown>(path))
 }
 
-// 文件本身就是请求体（后端按原样收、50 MB 封顶）
-export async function sendFile(
-  path: string,
-  file: Blob,
-  csrfToken: string,
-  method: 'PUT' | 'POST' = 'POST',
-): Promise<unknown> {
-  const response = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    cache: 'no-store',
-    redirect: 'manual',
-    body: file,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/octet-stream',
-      'X-CSRF-Token': csrfToken,
-    },
-  })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok) {
-    const candidate = (payload ?? {}) as Record<string, unknown>
-    throw new ApiClientError(response.status, {
-      code: typeof candidate.code === 'string' ? candidate.code : 'request_failed',
-      message_key: 'errors.requestFailed',
-      retryable: false,
-      correlation_id: typeof candidate.correlation_id === 'string' ? candidate.correlation_id : '',
-    })
-  }
-  return payload
-}
-
 export function errorCode(error: unknown): string | null {
   if (error instanceof ApiClientError) return error.problem.code
   if (error instanceof LibraryContractError) return 'contract_invalid'
@@ -864,41 +832,6 @@ export async function markDecision(operation: string, change?: MarkChange, csrfT
 function useRefresh() {
   const client = useQueryClient()
   return () => client.invalidateQueries({ queryKey: keys.all })
-}
-
-export type AppendTarget = { id: string; expected: number }
-export function useAddVersion(csrfToken: string) {
-  const refresh = useRefresh()
-  const mutation = useMutation({
-    retry: false,
-    mutationFn: async ({
-      id,
-      file,
-      process,
-      expected,
-    }: AppendTarget & { file: File; process: boolean }) => {
-      const query = new URLSearchParams({ name: file.name, expected_version: String(expected) })
-      if (process) query.set('process', 'true')
-      const saved = parse(
-        entrySchema,
-        await sendFile(`${material(id)}/versions?${query}`, file, csrfToken),
-      )
-      if (saved.material.material_id !== id || saved.version.version_no !== expected + 1)
-        throw new LibraryContractError()
-      return saved
-    },
-    onSuccess: refresh,
-    onError: (error) => (errorCode(error) === 'version_conflict' ? refresh() : undefined),
-  })
-  const { error } = mutation
-  const conflict = errorCode(error) === 'version_conflict'
-  const uncertain =
-    !!error &&
-    (!(error instanceof ApiClientError) ||
-      error.status < 400 ||
-      error.status >= 500 ||
-      error.status === 408)
-  return { ...mutation, conflict, uncertain }
 }
 
 export function useLibraryActions(csrfToken: string) {

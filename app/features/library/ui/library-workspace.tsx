@@ -520,11 +520,7 @@ function KnowledgeShelf({
           ))}
         </div>
         <Link
-          href={
-            activeFolder && activeFolder !== 'unfiled'
-              ? paths.upload + '?folder=' + encodeURIComponent(activeFolder)
-              : paths.upload
-          }
+          href={paths.upload(activeFolder)}
           className="text-primary ml-auto px-2 text-sm underline"
         >
           {t('upload')}

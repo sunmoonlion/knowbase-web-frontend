@@ -14,7 +14,7 @@ import { useFolders, useUsage, useVocabulary } from '../api/library'
 import type { Receipt, UploadRequest } from '@/contracts/transfers'
 import { formatBytes, folderNames, paths, type Draft } from '../model/library'
 import { useUploadBatch } from '../api/use-upload-batch'
-import { eligible, group, type Row } from '../model/upload'
+import { eligible, group, needsChoice, uploadLimit, type Row } from '../model/upload'
 import { ErrorNote } from './error-note'
 import { UploadReview } from './upload-review'
 
@@ -79,7 +79,7 @@ function BatchPanel({
   const folders = new Map((tree.data?.items ?? []).map((f) => [f.id, f]))
   const [folder, setFolder] = useState(search.get('folder') ?? '')
   const trail = folderNames(folders, folder)
-  const max = usage.data?.max_item_bytes ?? 50 * 1024 * 1024
+  const max = uploadLimit(usage.data)
   const ops = useUploadBatch(csrfToken, search.get('batch'), prefill, max)
   const { rows, active } = ops
   const busy = ops.busy || !!link?.checking
@@ -88,9 +88,7 @@ function BatchPanel({
   const [limit, setLimit] = useState(false)
   const restricted = !!folder && !trail.length
   const chosen = rows.filter((r) => r.selected && group(r) === 'ready')
-  const ready = chosen.filter(
-    (r) => eligible(r, vocabulary.data) && !r.comparison?.candidates.length,
-  )
+  const ready = chosen.filter((r) => eligible(r, vocabulary.data) && !needsChoice(r))
   const bulk = active?.comparison && !active.choice && chosen.length > 0
   function pick(files: FileList | null, resume?: Row) {
     if (!files?.length || busy) return
@@ -329,7 +327,7 @@ function BatchPanel({
                         desc.period_start,
                         desc.period_end,
                         ...(vocabulary.data ? selectedPaths(desc, vocabulary.data) : []),
-                        t(r.comparison.candidates.length ? 'compare' : 'separate'),
+                        t(needsChoice(r) ? 'compare' : 'separate'),
                       ]
                         .filter(Boolean)
                         .join(' · ')}

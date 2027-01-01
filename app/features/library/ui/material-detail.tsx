@@ -11,6 +11,7 @@ import { Link } from '@/i18n/navigation'
 import { OrganizationButton } from './organization'
 import { VersionReader } from './version-reader'
 import { DisplayChange } from './display-change'
+import { VersionUpload } from './version-upload'
 import { ReadReceipts } from './read-receipts'
 
 import type { Entry, Vocabulary } from '@/contracts/library'
@@ -19,7 +20,6 @@ import { Input } from '@/components/ui/input'
 
 import {
   downloadHref,
-  useAddVersion,
   useExperts,
   useHistory,
   useConversion,
@@ -229,15 +229,11 @@ function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string
   const location = libraryLocation(useSearchParams())
   const versions = useVersions(id)
   const displays = useMaterialUses(id)
-  const addVersion = useAddVersion(csrfToken)
   const [open, setOpen] = useState<number | null>(null)
-  const [selection, select] = useState<{ file: File; expected: number } | null>(null)
   const latest = Math.max(
     entry.material.current_version,
     ...(versions.data ?? []).map((v) => v.version_no),
   )
-  const changed = selection && (selection.expected !== latest || addVersion.conflict)
-  const [process, setProcess] = useState(false)
   const processable = entry.material.mine && entry.material.content_origin === 'upload'
   const showProcessing =
     processable || (entry.material.mine && entry.material.content_origin === 'collected')
@@ -320,87 +316,14 @@ function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string
         ))}
       </ul>
       <ErrorNote error={versions.error} />
-      {canAddVersion(entry) ? (
-        <div className="space-y-2 border-t pt-3 text-sm">
-          <label className="block space-y-2">
-            <span className="font-medium">{t('newVersion')}</span>
-            <input
-              className="block w-full min-w-0"
-              type="file"
-              disabled={addVersion.isPending || addVersion.uncertain}
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                addVersion.reset()
-                select(file ? { file, expected: entry.version.version_no } : null)
-              }}
-            />
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={process}
-              onChange={(event) => setProcess(event.target.checked)}
-            />
-            {t('processNew')}
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!selection || !!changed || addVersion.isPending || addVersion.uncertain}
-            onClick={() =>
-              selection &&
-              addVersion.mutate(
-                { id, ...selection, process },
-                {
-                  onSuccess: () => {
-                    select(null)
-                    setProcess(false)
-                  },
-                },
-              )
-            }
-          >
-            {t('uploadVersion')}
-          </Button>
-          {selection && (
-            <p className="break-all">
-              {selection.file.name} · v{selection.expected} → v{selection.expected + 1}
-            </p>
-          )}
-          {selection && changed && (
-            <div className="space-y-2">
-              <p role="alert">{t('reviewBase', { previous: selection.expected, latest })}</p>
-              {latest > selection.expected ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    select({ ...selection, expected: latest })
-                    addVersion.reset()
-                  }}
-                >
-                  {t('adoptBase', { latest })}
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" onClick={() => void versions.refetch()}>
-                  {t('checkVersions')}
-                </Button>
-              )}
-            </div>
-          )}
-          {addVersion.uncertain ? (
-            <p role="alert">{t('unverified')}</p>
-          ) : (
-            !changed && <ErrorNote error={addVersion.error} />
-          )}
-          {addVersion.data && (
-            <p role="status">
-              {t('addedVersion', { version: addVersion.data.version.version_no })}
-            </p>
-          )}
-        </div>
-      ) : null}
+      {canAddVersion(entry) && (
+        <VersionUpload
+          entry={entry}
+          folder={location?.folder}
+          latest={latest}
+          csrfToken={csrfToken}
+        />
+      )}
     </section>
   )
 }

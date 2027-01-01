@@ -8,9 +8,10 @@ import {
   comparison,
   type Pin,
   type Transfer,
+  type UploadBase,
 } from '@/contracts/transfers'
-import { requestJson } from '@/lib/common/api-client'
-import { BASE, LibraryContractError, parse, sendFile } from './library'
+import { ApiClientError, requestJson } from '@/lib/common/api-client'
+import { BASE, LibraryContractError, parse } from './library'
 
 const root = BASE + '/uploads'
 const address = ({ batch, item }: Pin) => root + '/' + uuid.parse(batch) + '/' + uuid.parse(item)
@@ -91,20 +92,62 @@ export async function fingerprint(file: File) {
   return Array.from(new Uint8Array(sha), (x) => x.toString(16).padStart(2, '0')).join('')
 }
 
+async function putPart(path: string, file: Blob, csrfToken: string): Promise<unknown> {
+  const response = await fetch(path, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'manual',
+    body: file,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/octet-stream',
+      'X-CSRF-Token': csrfToken,
+    },
+  })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) {
+    const candidate = (payload ?? {}) as Record<string, unknown>
+    throw new ApiClientError(response.status, {
+      code: typeof candidate.code === 'string' ? candidate.code : 'request_failed',
+      message_key: 'errors.requestFailed',
+      retryable: false,
+      correlation_id: typeof candidate.correlation_id === 'string' ? candidate.correlation_id : '',
+    })
+  }
+  return payload
+}
+
+export function uncertain(error: unknown): boolean {
+  return (
+    !(error instanceof ApiClientError) ||
+    error.status < 400 ||
+    error.status >= 500 ||
+    error.status === 408
+  )
+}
+
 export async function transfer(
-  pin: Pin,
+  pin: Pin & { base?: UploadBase },
   path: string,
   file: File,
   sha256: string,
   csrfToken: string,
   progress: (file: Transfer) => void,
   original?: Transfer,
-) {
+): Promise<Transfer> {
   const url = address(pin)
-  const body = { path, sha256, size: file.size }
+  const base = original?.base ?? pin.base ?? null
+  const body = { path, sha256, size: file.size, base }
   let result = original ?? check(pin, await requestJson(url, { method: 'POST', csrfToken, body }))
-  function accept() {
-    if (result.path !== path || result.size !== file.size || result.sha256 !== sha256)
+  function accept(): void {
+    if (
+      result.path !== path ||
+      result.size !== file.size ||
+      result.sha256 !== sha256 ||
+      result.base?.material_id !== base?.material_id ||
+      result.base?.version_no !== base?.version_no
+    )
       throw new LibraryContractError()
     progress(result)
   }
@@ -113,7 +156,7 @@ export async function transfer(
     const offset = i * result.part_size
     if (offset >= file.size || !result.missing.includes(i)) throw new LibraryContractError()
     const chunk = file.slice(offset, offset + result.part_size)
-    result = check(pin, await sendFile(url + '/parts/' + i, chunk, csrfToken, 'PUT'))
+    result = check(pin, await putPart(url + '/parts/' + i, chunk, csrfToken))
     if (result.missing.includes(i)) throw new LibraryContractError()
     accept()
   }

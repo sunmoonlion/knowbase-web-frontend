@@ -10,15 +10,6 @@ import type { Transfer, Receipt } from '@/contracts/transfers'
 import { mergeDraft, type Draft } from '../model/library'
 import { blank, body, type Row } from '../model/upload'
 
-function uncertain(error: unknown) {
-  return (
-    !(error instanceof ApiClientError) ||
-    error.status < 400 ||
-    error.status >= 500 ||
-    error.status === 408
-  )
-}
-
 export function useUploadBatch(
   csrf: string,
   initial: string | null,
@@ -72,6 +63,7 @@ export function useUploadBatch(
         patch(row.item, {
           comparison,
           choice: undefined,
+          process: false,
           page,
           problem: undefined,
           uncertain: false,
@@ -181,7 +173,7 @@ export function useUploadBatch(
           )
           await inspect({ ...row, transfer })
         } catch (problem) {
-          patch(row.item, { problem, uncertain: uncertain(problem) })
+          patch(row.item, { problem, uncertain: api.uncertain(problem) })
         }
       }
       void recent.refetch()
@@ -194,7 +186,7 @@ export function useUploadBatch(
       if (!transfer) throw new Error('upload_not_found')
       patch(row.item, { transfer, problem: undefined, uncertain: false, selected: false })
       if (transfer.returns.length) void recent.refetch()
-      if (transfer.state === 'ready') await inspect(row)
+      if (transfer.state === 'ready') await inspect({ ...row, transfer })
     })
   }
   async function answer(
@@ -211,7 +203,7 @@ export function useUploadBatch(
         reply = await api.answer(row, request, operation, reason, csrf)
       } catch (error) {
         clearDenied(error, row.batch)
-        if (!uncertain(error) && errorCode(error) !== 'unexpected_response') refused()
+        if (!api.uncertain(error) && errorCode(error) !== 'unexpected_response') refused()
         throw error
       }
       patch(row.item, {
@@ -239,7 +231,7 @@ export function useUploadBatch(
           comparison: undefined,
         })
       } catch (problem) {
-        patch(row.item, { problem, uncertain: uncertain(problem) })
+        patch(row.item, { problem, uncertain: api.uncertain(problem) })
       }
     })
   }
@@ -277,10 +269,13 @@ export function useUploadBatch(
           patch(row.item, {
             problem,
             selected: false,
-            uncertain: uncertain(problem),
+            uncertain: api.uncertain(problem),
             ...(changed
               ? {
                   comparison: undefined,
+                  previous: row.choice?.append
+                    ? { material_id: row.choice.material_id, version_no: row.choice.version_no }
+                    : undefined,
                   choice: undefined,
                   confirm: false,
                   attest: false,

@@ -23,11 +23,14 @@ const request = z
   })
   .refine((r) => !r.reply || !r.pending)
 export type UploadRequest = z.infer<typeof request>
+const base = z.strictObject({ material_id: uuid, version_no: number.positive() })
+export type UploadBase = z.infer<typeof base>
 export const row = z
   .object({
     batch: uuid,
     item: uuid,
     path: z.string(),
+    base: base.nullable(),
     size: number.positive(),
     sha256: hash,
     received: number,
