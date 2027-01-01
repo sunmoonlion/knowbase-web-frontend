@@ -44,7 +44,7 @@ import { ReadingOffers } from './reading-reference'
 import { MarkActions } from './reading-marks'
 import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
-import { AssetFilters } from './asset-filters'
+import { useAssetFilters, type ResearchFilter } from './asset-filters'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf } from './method-shelf'
@@ -75,7 +75,12 @@ export function useLibraryWorkspace(csrfToken: string) {
     clearHere()
   }
   const view = useRef<ShelfView>(null)
-  const [origin, setOrigin] = useState<{ href: string; view: ShelfView | null }>()
+  const [origin, setOrigin] = useState<{
+    href: string
+    view: ShelfView | null
+    groups: SearchGroup[] | null
+    grouped: boolean
+  }>()
   const [resume, setResume] = useState<ShelfView | null>(null)
   function clearHere() {
     setDraft('')
@@ -88,12 +93,23 @@ export function useLibraryWorkspace(csrfToken: string) {
     startTransition(() => {
       clearHere()
       if (origin) {
+        setGroups(origin.groups)
+        setGrouped(origin.grouped)
         setResume(origin.view)
         router.replace(origin.href)
       }
     })
   }
   const kind = location?.kind
+  const { toolbar, industry } = useAssetFilters(groups, (next, browse) => {
+    setGroups(next)
+    const shelf = view.current
+    // 资料筛选收窄当前列表。行业树是跨三栏浏览入口。
+    if (!browse && shelf?.kind === 'knowledge' && (shelf.filtered || next?.some((g) => g.industry)))
+      return
+    setResume(null)
+    setGrouped(!!next || !!query)
+  })
   const page = useTranslations('pages.library')
   const searchBar = (
     <form
@@ -102,12 +118,17 @@ export function useLibraryWorkspace(csrfToken: string) {
       onSubmit={(event) => {
         event.preventDefault()
         const text = draft.trim()
-        if (!text && !groups) {
-          clear()
+        if (!text) {
+          if (query) clear()
           return
         }
-        if (!query && text) {
-          setOrigin({ href: '/library' + (search.size ? '?' + search : ''), view: view.current })
+        if (!query) {
+          setOrigin({
+            href: '/library' + (search.size ? '?' + search : ''),
+            view: view.current,
+            groups,
+            grouped,
+          })
           setResume(null)
         }
         setQuery(text)
@@ -144,16 +165,7 @@ export function useLibraryWorkspace(csrfToken: string) {
     },
     content: (
       <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
-        {!search.has('correction') && (
-          <AssetFilters
-            groups={groups}
-            set={(next) => {
-              setGroups(next)
-              setResume(null)
-              setGrouped(!!next || !!query)
-            }}
-          />
-        )}
+        {!search.has('correction') && toolbar}
         <h1 className="text-xl font-semibold tracking-tight">{page('title')}</h1>
         <p className="text-muted-foreground mt-1 mb-4 text-sm">{page('lead')}</p>
         <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
@@ -189,6 +201,7 @@ export function useLibraryWorkspace(csrfToken: string) {
                 key={query ? 'search' : 'browse'}
                 view={view}
                 resume={resume}
+                industry={industry}
                 classification={knowledge}
                 clearSearch={resetFilters}
                 csrfToken={csrfToken}
@@ -240,9 +253,11 @@ function KnowledgeShelf({
   csrfToken,
   query,
   classification,
+  industry,
   clearSearch,
 }: {
   classification: string | null
+  industry: ResearchFilter
   csrfToken: string
   query: string
   clearSearch: () => void
@@ -274,6 +289,7 @@ function KnowledgeShelf({
     },
   )
   const filters = conditions[mode]
+  const [scope, setScope] = useState(classification)
   const [selectedIds, setChecked] = useState<string[]>([])
 
   const filtered = !!(
@@ -312,6 +328,10 @@ function KnowledgeShelf({
   const checked = [...new Set(selectedRows.map((e) => e.material.material_id))]
   const targets = selectedRows.map(targetOf)
   const [reviewIds, setReviewIds] = useState<string[]>([])
+  if (scope !== classification) {
+    setScope(classification)
+    resetSelection()
+  }
   const reviewing =
     reviewIds.length > 0 &&
     reviewIds.length === checked.length &&
@@ -328,6 +348,7 @@ function KnowledgeShelf({
   const [preference, choose] = useState<boolean | null>(initial?.preference ?? null)
   useImperativeHandle(view, () => ({
     kind: 'knowledge' as const,
+    filtered: byType || filtered,
     mode,
     conditions,
     order,
@@ -458,6 +479,7 @@ function KnowledgeShelf({
       <ShelfFilters
         key={mode}
         byType={byType}
+        industry={industry}
         filters={filters}
         set={set}
         vocabulary={vocabulary.data}

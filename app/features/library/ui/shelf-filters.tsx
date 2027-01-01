@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import type { ResearchFilter } from './asset-filters'
 import type { Vocabulary } from '@/contracts/library'
 import {
   DISPLAY_APPS,
@@ -18,6 +19,7 @@ type Options = Record<string, string>
 
 export function ShelfFilters({
   byType,
+  industry,
   filters: f,
   set,
   vocabulary: v,
@@ -27,6 +29,7 @@ export function ShelfFilters({
   clearCategory,
 }: {
   byType: boolean
+  industry: ResearchFilter
   filters: Filters
   set: (patch: Partial<Filters>) => void
   vocabulary?: Vocabulary
@@ -136,6 +139,7 @@ export function ShelfFilters({
       </section>
     )
   const advanced = [
+    industry.summary && form('priorValue', { field: form('industry'), value: industry.summary }),
     f.basis && basis(f.basis),
     v?.topics[f.topic] ?? f.topic,
     ...Object.entries(f.attributes?.values ?? {}).map(([key, value]) => {
@@ -299,6 +303,14 @@ export function ShelfFilters({
           {advanced && ' · ' + advanced}
         </summary>
         <div className="flex flex-wrap gap-2 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={(e) => industry.open(e.currentTarget)}
+          >
+            {form('industry')}
+          </Button>
           {select('topic', form('topics'), v?.topics ?? {})}
           {select('dataFormat', t('format'), v?.formats ?? {})}
           {select(

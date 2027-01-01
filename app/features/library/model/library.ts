@@ -98,6 +98,7 @@ export type AssetPageState = { scope: string; history: string[]; expired: boolea
 export type ShelfView = { page: AssetPageState; order: string } & (
   | {
       kind: 'knowledge'
+      filtered: boolean
       mode: KnowledgeView
       conditions: Record<KnowledgeView, Filters>
       preference: boolean | null

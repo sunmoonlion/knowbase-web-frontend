@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { ChoicePanel, useCompactPicker } from '@/components/common/specialty-picker'
@@ -100,7 +100,12 @@ function IndustryTree({
   )
 }
 
-export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Groups) => void }) {
+export type ResearchFilter = { summary: string; open: (from: HTMLButtonElement) => void }
+
+export function useAssetFilters(groups: Groups, set: (value: Groups, browse: boolean) => void) {
+  const button = useRef<HTMLButtonElement>(null)
+  const origin = useRef<HTMLButtonElement>(null)
+  const library = useTranslations('library.form')
   const t = useTranslations('library.directory')
   const form = useTranslations('specialty')
   const [mode, show] = useState<'tree' | 'filter'>()
@@ -116,27 +121,40 @@ export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Gro
     !v ||
     (mode === 'tree' && (branches.isError || branches.data?.revision !== v.classification_revision))
   const invalid = !!v && draft?.some((row) => classificationIssue(row, v, false))
-  function apply(next: Groups) {
+  function close() {
     show(undefined)
-    set(next)
+    origin.current?.focus()
+    origin.current = null
   }
+  function open(from: HTMLButtonElement) {
+    edit(groups)
+    origin.current = from
+    show('filter')
+    button.current?.focus()
+  }
+  function apply(next: Groups) {
+    close()
+    set(next, mode === 'tree')
+  }
+  const industries = new Set(groups?.map((g) => g.industry).filter(Boolean))
+  const summary = Array.from(industries, (code) => labels?.get(code) ?? code).join(
+    ' ' + t('any') + ' ',
+  )
   const clear = (
     <Button type="button" variant="outline" onClick={() => apply(null)}>
       {form('resetClassification')}
     </Button>
   )
-  return (
+  const toolbar = (
     <section className="mb-3 min-w-0 space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
           className="min-h-11"
+          ref={button}
           aria-expanded={mode === 'filter'}
-          onClick={() => {
-            edit(groups)
-            show(mode === 'filter' ? undefined : 'filter')
-          }}
+          onClick={(e) => (mode === 'filter' ? close() : open(e.currentTarget))}
         >
           {t('filter')}
         </Button>
@@ -156,9 +174,14 @@ export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Gro
           {groups
             .map((g) =>
               [
-                ...[g.industry, ...g.service_industries, ...g.specialties]
-                  .filter(Boolean)
-                  .map((code) => labels?.get(code) ?? code),
+                g.industry &&
+                  library('priorValue', {
+                    field: library('industry'),
+                    value: labels?.get(g.industry) ?? g.industry,
+                  }),
+                ...[...g.service_industries, ...g.specialties].map(
+                  (code) => labels?.get(code) ?? code,
+                ),
                 g.unclassified && form('unclassified'),
                 g.descendants && form('descendants'),
               ]
@@ -185,7 +208,7 @@ export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Gro
           }
           invalid={invalid || pending || changed}
           apply={mode === 'filter' ? () => apply(draft) : undefined}
-          cancel={() => show(undefined)}
+          cancel={close}
         >
           {pending ? (
             <p role="status">{t('loading')}</p>
@@ -220,4 +243,5 @@ export function AssetFilters({ groups, set }: { groups: Groups; set: (value: Gro
       )}
     </section>
   )
+  return { toolbar, industry: { summary, open } }
 }

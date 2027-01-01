@@ -2313,6 +2313,84 @@ describe('LibraryWorkspace', () => {
     await waitFor(() => expect(seen.at(-1)?.has('classification')).toBe(false))
     expect(seen.every((q) => !q.has('industry'))).toBe(true)
   })
+  it('研究对象行业留在知识栏，叠加研报条件，换成年报仍保留行业', async () => {
+    const seen: URLSearchParams[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/library/materials?')) {
+          seen.push(new URL(url, 'https://base.test').searchParams)
+          return json({ ...shelf(ENTRIES), years: [2025, 2024] })
+        }
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+    const click = async (name: string) =>
+      fireEvent.click(await screen.findByRole('button', { name }))
+    const set = async (name: string, value: string) =>
+      fireEvent.change(await screen.findByLabelText(name), { target: { value } })
+    await click('分类')
+    await click('研报')
+    await set('研究员', '林冬')
+    await set('披露年份', '2025')
+    await set('取得来源', 'upload')
+    await waitFor(() => expect(seen.at(-1)?.get('basis')).toBe('upload'))
+    fireEvent.click(await screen.findByLabelText('我的年报.pdf'))
+    await click('筛选行业和专业')
+    await set('研究对象行业', 'ind_0021')
+    await click('确定')
+    await waitFor(() => expect(seen.at(-1)?.has('classification')).toBe(true))
+    const combined = seen.at(-1)!
+    expect(Object.fromEntries(combined)).toMatchObject({
+      doc_class: 'research',
+      year: '2025',
+      basis: 'upload',
+      attributes: JSON.stringify({ revision: 3, values: { analysts: '林冬' } }),
+    })
+    expect(JSON.parse(combined.get('classification')!)).toEqual({
+      revision: 3,
+      choices: [
+        {
+          industry: 'ind_0021',
+          services: [],
+          specialties: [],
+          descendants: false,
+          unclassified: false,
+        },
+      ],
+    })
+    expect(seen.every((q) => !q.has('industry') && !q.has('limit'))).toBe(true)
+    expect(await screen.findByLabelText('我的年报.pdf')).not.toBeChecked()
+    const more = screen.getByText(/高级筛选/)
+    expect(more).toHaveTextContent(/研究对象行业.*银行/)
+    fireEvent.click(more)
+    await click('研究对象行业')
+    await set('研究对象行业', 'ind_0022')
+    await click('取消')
+    expect(seen.at(-1)).toBe(combined)
+    expect(more).toHaveTextContent(/研究对象行业.*银行/)
+    await click('公告')
+    await click('移除并切换')
+    await click('年报')
+    await set('报告年度', '2024')
+    await waitFor(() => expect(seen.at(-1)?.get('year')).toBe('2024'))
+    expect(seen.at(-1)?.get('classification')).toBe(combined.get('classification'))
+    expect(seen.at(-1)?.has('attributes')).toBe(false)
+    const annual = seen.at(-1)
+    await click('搜索个人库')
+    expect(seen.at(-1)).toBe(annual)
+    await set('搜索知识、工具方法和专家方法', '年报')
+    await click('搜索个人库')
+    await click('清空归属筛选')
+    await waitFor(() => expect(seen.at(-1)?.has('classification')).toBe(false))
+    await click('清空搜索')
+    await waitFor(() => expect(seen.at(-1)?.toString()).toBe(annual?.toString()))
+    await click('清空归属筛选')
+    await waitFor(() => expect(seen.at(-1)?.has('classification')).toBe(false))
+    expect(seen.at(-1)?.get('year')).toBe('2024')
+    expect(screen.getByText(/高级筛选/)).not.toHaveTextContent(/银行|林冬/)
+  })
   it('切换列表与卡片沿用本页及选择，确认移除后才按新分类查询', async () => {
     const urls: URLSearchParams[] = []
     vi.stubGlobal(
