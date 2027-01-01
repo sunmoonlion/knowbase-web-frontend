@@ -1,5 +1,6 @@
 'use client'
 
+import { selectedPaths } from '@/contracts/specialty'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -327,10 +328,7 @@ function BatchPanel({
                         desc.subject,
                         desc.period_start,
                         desc.period_end,
-                        ...desc.specialties.map(
-                          (code) =>
-                            vocabulary.data?.specialties.find((item) => item.code === code)?.label,
-                        ),
+                        ...(vocabulary.data ? selectedPaths(desc, vocabulary.data) : []),
                         t(r.comparison.candidates.length ? 'compare' : 'separate'),
                       ]
                         .filter(Boolean)

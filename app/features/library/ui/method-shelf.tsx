@@ -12,7 +12,8 @@ import { methodLink } from '@/lib/library-location'
 import type { MethodKind } from '@/contracts/library'
 import { Link } from '@/i18n/navigation'
 
-import { useHeldMethod, useMethods } from '../api/library'
+import { selection, selectedPaths, type MethodAssignment } from '@/contracts/specialty'
+import { useHeldMethod, useMethods, useVocabulary } from '../api/library'
 
 type Props = { kind: MethodKind; selected: string | null }
 
@@ -52,6 +53,24 @@ function HeldVersions({ kind, methodId, selected }: Props & { methodId: string }
   )
 }
 
+function Assignment({ value }: { value: MethodAssignment | null }) {
+  const t = useTranslations('library.methods')
+  const { data: v } = useVocabulary(!!value)
+  if (!value) return <p>{t('checkTags')}</p>
+  const saved = value.paths.join(' · ') || t('noTags')
+  const current = v ? selectedPaths(selection(value), v).join(' · ') || t('noTags') : null
+  return (
+    <div>
+      {current && <p>{current}</p>}
+      {(!v || v.classification_revision !== value.classification_revision) && (
+        <p>
+          {t('original', { revision: value.classification_revision })} · {saved}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function MethodDetail({ kind, selected }: Props) {
   const [show, setShow] = useState(false)
   const t = useTranslations('library.methods')
@@ -81,6 +100,17 @@ function MethodDetail({ kind, selected }: Props) {
           </Button>
           {show && <HeldVersions kind={kind} methodId={item.method_id} selected={item.id} />}
           <p>{item.purpose}</p>
+          <Assignment value={item.classification} />
+          {item.sources.includes('author') && (
+            <CrossAppLink
+              className="inline-flex min-h-11 items-center underline"
+              to="knowlab.frozen"
+              values={{ method: item.method_id, frozen: String(item.version) }}
+              fallback={<span>{t('noStudio')}</span>}
+            >
+              {t('editTags')}
+            </CrossAppLink>
+          )}
           <p>
             {t('source')} · {item.sources.map((s) => t(s)).join(' / ')}
           </p>
@@ -117,11 +147,13 @@ export function MethodShelf({
   kind,
   selected,
   query,
+  classification,
   clearSearch,
   view,
   resume,
 }: Props & {
   query: string
+  classification: string | null
   clearSearch: () => void
   view: Ref<ShelfView>
   resume: ShelfView | null
@@ -132,11 +164,18 @@ export function MethodShelf({
   const [order, setOrder] = useState(initial?.order ?? 'recent')
   const [draft, setDraft] = useState(initial?.draft ?? '')
   const [version, setVersion] = useState<number | undefined>(initial?.version)
-  const results = useMethods(kind, { query, source, order, version, resume: initial?.page })
+  const results = useMethods(kind, {
+    query,
+    source,
+    order,
+    version,
+    classification,
+    resume: initial?.page,
+  })
   useImperativeHandle(view, () => ({ kind, order, source, draft, version, page: results.position }))
   const select = 'h-10 max-w-full rounded-lg border border-input bg-background px-2'
   const page = results.data
-  const filtered = !!(source || query || version)
+  const filtered = !!(source || query || version || classification)
   return (
     <div className="grid min-w-0 items-start gap-4 text-sm lg:grid-cols-2">
       {selected && <MethodDetail kind={kind} selected={selected} />}
@@ -219,6 +258,9 @@ export function MethodShelf({
                   ? t('empty')
                   : t(kind === 'tool' ? 'noTools' : 'noExperts')}
             </p>
+            {!!page.classification_pending && (
+              <p>{t('pendingTags', { count: page.classification_pending })}</p>
+            )}
             {!page.total && filtered ? (
               <Button
                 type="button"
@@ -227,7 +269,7 @@ export function MethodShelf({
                   setSource('')
                   setDraft('')
                   setVersion(undefined)
-                  if (query) clearSearch()
+                  if (query || classification) clearSearch()
                 }}
               >
                 {t('clearAll')}

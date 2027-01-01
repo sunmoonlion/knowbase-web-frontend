@@ -898,7 +898,8 @@ describe('LibraryWorkspace', () => {
       'fetch',
       routes((url) => {
         const params = new URL(url, 'https://base.test').searchParams
-        if (url.includes('/methods?')) return json({ items: [], total: 0, next_cursor: null })
+        if (url.includes('/methods?'))
+          return json({ items: [], total: 0, classification_pending: 0, next_cursor: null })
         if (!url.includes('/materials?')) return
         if (params.has('q')) return json(shelf([]))
         if (!params.has('cursor')) return json(shelf([first], 'next', 2))
@@ -950,6 +951,58 @@ describe('LibraryWorkspace', () => {
     expect(screen.queryByRole('article')).toBeNull()
   })
 
+  it('从本人行业目录跨三栏筛选，保留同名节点路径与待核数量', async () => {
+    const calls: URL[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((path) => {
+        if (path.endsWith('/classification-branches'))
+          return json({ revision: 3, services: { ind_0021: ['spc_0001'] } })
+        const req = new URL(path, 'https://base.test')
+        if (req.searchParams.has('classification')) calls.push(req)
+        if (req.pathname.endsWith('/methods'))
+          return json({ items: [], total: 0, classification_pending: 2, next_cursor: null })
+        if (req.pathname.endsWith('/materials') && req.searchParams.has('classification'))
+          return json(shelf([ENTRIES[0]]))
+      }),
+    )
+    page(<LibraryWorkspace csrfToken="csrf" />)
+    fireEvent.click(await screen.findByRole('button', { name: '按行业浏览' }))
+    const tree = within(await screen.findByRole('navigation', { name: '我的行业' }))
+    expect(tree.queryByText('非银行金融')).toBeNull()
+    fireEvent.click(tree.getByRole('button', { name: '展开 银行' }))
+    fireEvent.click(tree.getByRole('button', { name: '银行 / 授信评估' }))
+    expect(await screen.findByRole('link', { name: '查看全部知识' })).toBeVisible()
+    expect(await screen.findAllByText('另有 2 个方法版本的分类待核。')).toHaveLength(2)
+    expect(calls.map((x) => x.searchParams.get('kind') ?? 'knowledge').sort()).toEqual([
+      'expert',
+      'knowledge',
+      'tool',
+    ])
+    for (const req of calls)
+      expect(JSON.parse(req.searchParams.get('classification')!)).toEqual({
+        revision: 3,
+        choices: [
+          {
+            industry: null,
+            services: ['ind_0021'],
+            specialties: ['spc_0001'],
+            descendants: true,
+            unclassified: false,
+          },
+        ],
+      })
+    const all = screen.getByRole('link', { name: '查看全部知识' })
+    all.addEventListener('click', (e) => e.preventDefault(), { once: true })
+    fireEvent.click(all)
+    await waitFor(() => expect(calls).toHaveLength(4))
+    expect(calls.at(-1)?.searchParams.get('classification')).toBe(
+      calls[0].searchParams.get('classification'),
+    )
+    expect(screen.getByText(/银行 \/ 授信评估/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '清空归属筛选' }))
+    expect(screen.queryByText(/银行 \/ 授信评估/)).toBeNull()
+  })
   it('个人库搜索分别查三类，关键词不写入链接，清空恢复原栏', async () => {
     const requests: URL[] = []
     search = new URLSearchParams({ category: 'uploaded' })
@@ -960,7 +1013,7 @@ describe('LibraryWorkspace', () => {
         if (req.searchParams.get('q') !== '年报') return
         requests.push(req)
         if (req.pathname.endsWith('methods'))
-          return json({ items: [], total: 0, next_cursor: null })
+          return json({ items: [], total: 0, classification_pending: 0, next_cursor: null })
         if (req.pathname.endsWith('materials')) return json(shelf([ENTRIES[0]]))
       }),
     )
@@ -1909,6 +1962,7 @@ describe('LibraryWorkspace', () => {
         version: 1,
         digest: 'sha256:' + '1'.repeat(64),
         title: '两仓核验',
+        classification: null,
         purpose: '复核明细',
         sources: ['market'],
         conflict: false,
@@ -1918,7 +1972,7 @@ describe('LibraryWorkspace', () => {
       search = new URLSearchParams({ method_kind: 'tool', method_holding: id })
       const req = routes((url) => {
         if (url.includes('/library/methods?'))
-          return json({ items: [item], total: 1, next_cursor: null })
+          return json({ items: [item], total: 1, next_cursor: null, classification_pending: 0 })
         if (url.endsWith('/methods/' + id))
           return mode === 'lost'
             ? json({}, 404)
@@ -2029,7 +2083,7 @@ describe('LibraryWorkspace', () => {
     expect(panel.getByDisplayValue('食品饮料')).toBeVisible()
     fireEvent.click(panel.getByRole('button', { name: '移除服务行业 银行' }))
     expect(save).toBeDisabled()
-    fireEvent.click(panel.getByRole('button', { name: '移除专业 授信评估' }))
+    fireEvent.click(panel.getByRole('button', { name: '移除专业 银行 / 授信评估' }))
     fireEvent.change(panel.getByLabelText('添加服务行业'), { target: { value: 'ind_0022' } })
     fireEvent.change(panel.getByLabelText('添加专业'), { target: { value: 'spc_0002' } })
     fireEvent.click(save)
@@ -2201,11 +2255,12 @@ describe('LibraryWorkspace', () => {
       }),
     )
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-    fireEvent.click(await screen.findByText('高级筛选'))
+    fireEvent.click(await screen.findByText('筛选行业和专业'))
     fireEvent.click(await screen.findByLabelText('未分类'))
+    fireEvent.click(screen.getByRole('button', { name: '确定' }))
     expect(await screen.findByText(/另有 2 份分类待核/)).toBeVisible()
     expect(screen.queryByText(messages.library.shelf.noMatch)).toBeNull()
-    fireEvent.click(screen.getByLabelText('未分类'))
+    fireEvent.click(screen.getByRole('button', { name: '清空归属筛选' }))
     await waitFor(() => expect(screen.queryByText(/另有 2 份分类待核/)).toBeNull())
   })
   it('行业和专业按组筛选，清空后不发送旧选择', async () => {
@@ -2219,7 +2274,7 @@ describe('LibraryWorkspace', () => {
       }),
     )
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-    fireEvent.click(await screen.findByText('高级筛选'))
+    fireEvent.click(await screen.findByText('筛选行业和专业'))
     const first = within(await screen.findByRole('group', { name: '分类条件 1' }))
     fireEvent.change(first.getByLabelText('添加服务行业'), { target: { value: 'ind_0021' } })
     fireEvent.change(first.getByLabelText('按名称或路径找行业和专业'), {
@@ -2232,6 +2287,7 @@ describe('LibraryWorkspace', () => {
     const second = within(await screen.findByRole('group', { name: '分类条件 2' }))
     fireEvent.change(second.getByLabelText('添加服务行业'), { target: { value: 'ind_0022' } })
     fireEvent.change(second.getByLabelText('添加专业'), { target: { value: 'spc_0002' } })
+    fireEvent.click(screen.getByRole('button', { name: '确定' }))
     await waitFor(() =>
       expect(JSON.parse(seen.at(-1)?.get('classification') ?? 'null')).toEqual({
         revision: 3,
@@ -3478,7 +3534,8 @@ describe('空库和无结果', () => {
   it.each(['tool', 'expert'] as const)('没有 %s 时只带方法类型去工坊和市场', async (kind) => {
     search = new URLSearchParams({ method_kind: kind })
     const req = routes((url) => {
-      if (url.includes('/library/methods?')) return json({ items: [], next_cursor: null, total: 0 })
+      if (url.includes('/library/methods?'))
+        return json({ items: [], next_cursor: null, total: 0, classification_pending: 0 })
       if (url.endsWith('/cross-app/links'))
         return json({
           app: 'knowbase',

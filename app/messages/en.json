@@ -173,22 +173,12 @@
       "disclosedOn": "Published on",
       "edition": "Edition",
       "industry": "Industry of research subject",
-      "findNode": "Find service industries or specialties by path",
-      "addService": "Add service industry",
-      "addTopic": "Add specialty",
-      "removeService": "Remove service industry {name}",
-      "removeTopic": "Remove specialty {name}",
-      "newer": "Classification changed from revision {old} to {current}. Review your selections.",
-      "adopt": "Use the reviewed classification",
-      "retired": "Some choices were retired. Replace or remove them.",
-      "missingService": "Restore the corresponding service industry or remove the specialty.",
       "unclassified": "Unclassified",
       "descendants": "Include descendants",
       "another": "Add an alternative",
       "dropGroup": "Remove this group",
       "group": "Classification group {number}",
       "inactive": "Retired",
-      "services": "Service industries and specialties",
       "resetClassification": "Clear classification filters",
       "groupCount": "{number} groups selected",
       "language": "Language",
@@ -210,9 +200,7 @@
       "market": "Market",
       "depth": "Depth",
       "frequency": "Frequency",
-      "forecast": "Forecast",
-      "markEmpty": "Leave service assignments empty",
-      "emptyOnSave": "Saving will record no service assignments."
+      "forecast": "Forecast"
     },
     "upload": {
       "directTitle": "Upload a file from {app}",
@@ -670,7 +658,13 @@
       "create": "Create in the studio",
       "findMethod": "Find in the market",
       "studioMissing": "The studio is currently unavailable.",
-      "marketMissing": "The method market is currently unavailable."
+      "marketMissing": "The method market is currently unavailable.",
+      "checkTags": "Classification pending",
+      "noTags": "Unclassified",
+      "pendingTags": "Classification pending for {count} other method versions.",
+      "editTags": "Edit this version’s classification in the studio",
+      "noStudio": "The studio is unavailable. Your original version is unchanged.",
+      "original": "Paths as saved · revision {revision}"
     },
     "shelf": {
       "space": "Space",
@@ -1304,6 +1298,20 @@
         "excerpt_invalid": "Choose nonempty text or a shorter range.",
         "not_found": "The source or permission is no longer available."
       }
+    },
+    "directory": {
+      "open": "Browse industries",
+      "tree": "My industries",
+      "filter": "Filter by industry and specialty",
+      "hint": "Research industry applies to knowledge only. Specialty filters apply to knowledge, tools and experts.",
+      "expand": "Expand {path}",
+      "collapse": "Collapse {path}",
+      "scope": "A selected path includes its descendants.",
+      "empty": "No industries to browse yet.",
+      "unavailable": "The directory changed or is unavailable. Your selections have been kept.",
+      "refresh": "Check again",
+      "loading": "Checking the directory",
+      "any": "or"
     }
   },
   "supply": {
@@ -1372,5 +1380,24 @@
     "failed": "Failed",
     "unsatisfiable": "Unavailable",
     "timeout": "Timed out"
+  },
+  "specialty": {
+    "findNode": "Find service industries or specialties by path",
+    "addService": "Add service industry",
+    "addTopic": "Add specialty",
+    "removeService": "Remove service industry {name}",
+    "removeTopic": "Remove specialty {name}",
+    "adopt": "Use the reviewed classification",
+    "retired": "Some choices were retired. Replace or remove them.",
+    "missingService": "Restore the corresponding service industry or remove the specialty.",
+    "services": "Service industries and specialties",
+    "markEmpty": "Leave service assignments empty",
+    "emptyOnSave": "Saving will record no service assignments.",
+    "newer": "Classification changed from revision {old} to {current}. Review your selections.",
+    "choose": "Choose specialties",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "selected": "Selected · {count}",
+    "check": "Review the saved assignment before making changes."
   }
 }

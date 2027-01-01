@@ -16,6 +16,7 @@ describe('where knowledge takes people', () => {
       'knowbench.delivery': { target: 'knowbench', segments: ['workbench'] },
       'knowmart.knowledge': { target: 'knowmart', segments: ['knowledge'] },
       'knowmart.knowbots': { target: 'knowmart', segments: ['knowbots'], params: ['kind'] },
+      'knowlab.frozen': { target: 'knowlab', segments: ['studio', ':method'], params: ['frozen'] },
       'knowlab.studio': { target: 'knowlab', segments: ['studio'], params: ['method_kind'] },
       'knowbase.library': { target: 'knowbase', segments: ['library'] },
     })
@@ -32,6 +33,7 @@ describe('where knowledge takes people', () => {
       destinations['knowmart.knowledge'],
       destinations['knowmart.knowbots'],
       destinations['knowlab.studio'],
+      destinations['knowlab.frozen'],
     ]) {
       expect(() =>
         crossAppHref({
@@ -45,6 +47,15 @@ describe('where knowledge takes people', () => {
         }),
       ).toThrow()
     }
+    const method = '10b38a5a-decd-463a-ad29-914b4b81d4aa'
+    expect(
+      crossAppHref({
+        ...entry,
+        links: { app: 'knowbase', targets: { knowlab: { web_base_url: 'https://lab.example' } } },
+        destination: destinations['knowlab.frozen'],
+        values: { method, frozen: '4' },
+      }),
+    ).toBe('https://lab.example/zh-CN/studio/' + method + '?frozen=4&from=knowbase')
     expect(crossAppHref({ ...entry, links: { app: 'knowbase', targets: {} } })).toBeNull()
     expect(() =>
       crossAppHref({ ...entry, values: { return_url: 'https://elsewhere.example' } }),

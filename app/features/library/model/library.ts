@@ -1,4 +1,5 @@
 // 我的数据（knowbase web端，SDD 0044）的状态与算法：不取数、不渲染。
+import { classificationIssue, type Assignment } from '@/contracts/specialty'
 import type {
   Description,
   Entry,
@@ -81,7 +82,6 @@ export type Filters = {
   basis: string
   attributes: { revision: number; values: Record<string, string> } | null
   topic: string
-  classification: SearchGroup[] | null
   dataFormat: string
   subject: string
   docClass: string
@@ -109,7 +109,6 @@ export const EMPTY_FILTERS: Filters = {
   basis: '',
   attributes: null,
   topic: '',
-  classification: null,
   dataFormat: '',
   subject: '',
   docClass: '',
@@ -140,46 +139,23 @@ export function usagePercent(used: number, quota: number) {
 
 // —— 描述表单（接词表各维度，0049 第六节）：表单里一律是字符串 ——
 
-export type Assignment = {
-  industry: string
-  classification_revision: number | null
-  service_industries: string[]
-  specialties: string[]
-}
 export type SearchGroup = Assignment & { descendants: boolean; unclassified: boolean }
 
-export function classificationQuery(groups: SearchGroup[] | null) {
+export function classificationQuery(input: SearchGroup[] | null, methods = false) {
+  const groups = methods
+    ? input?.filter((g) => g.unclassified || g.service_industries.length || g.specialties.length)
+    : input
   if (!groups?.length) return null
   return JSON.stringify({
     revision: groups[0].classification_revision,
     choices: groups.map((group) => ({
-      industry: group.industry || null,
+      industry: methods ? null : group.industry || null,
       services: group.service_industries,
       specialties: group.specialties,
       descendants: group.descendants,
       unclassified: group.unclassified,
     })),
   })
-}
-
-export function classificationIssue(value: Assignment, v: Vocabulary, editing: boolean) {
-  if (
-    value.classification_revision !== null &&
-    value.classification_revision !== v.classification_revision
-  )
-    return 'newer'
-  if (
-    [value.industry, ...value.service_industries].some(
-      (code) => code && !v.industries.some((n) => n.code === code && n.active),
-    )
-  )
-    return 'retired'
-  for (const code of value.specialties) {
-    const node = v.specialties.find((n) => n.code === code && n.active)
-    if (!node) return 'retired'
-    if (editing && !value.service_industries.includes(node.industry)) return 'missingService'
-  }
-  return null
 }
 
 export type Draft = Assignment & {

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ClassificationFilters, filterNames } from './classification-fields'
 import type { Vocabulary } from '@/contracts/library'
 import {
   DISPLAY_APPS,
@@ -38,6 +37,7 @@ export function ShelfFilters({
 }) {
   const t = useTranslations('library.shelf')
   const form = useTranslations('library.form')
+  const specialty = useTranslations('specialty')
   const tc = useTranslations('library.categories')
   const classes = Object.entries(v?.doc_classes ?? {})
   const types = Object.entries(v?.doc_types ?? {}).filter(([, type]) => type.class === f.docClass)
@@ -138,7 +138,6 @@ export function ShelfFilters({
   const advanced = [
     f.basis && basis(f.basis),
     v?.topics[f.topic] ?? f.topic,
-    f.classification ? filterNames(f.classification, v) || form('unclassified') : '',
     ...Object.entries(f.attributes?.values ?? {}).map(([key, value]) => {
       const item = v?.attributes.find((r) => r.code === key)?.choices.find((c) => c.code === value)
       return form('priorValue', { field: label(key), value: item?.label ?? value })
@@ -153,7 +152,7 @@ export function ShelfFilters({
     .filter(Boolean)
     .join(' · ')
   function select(
-    field: keyof Omit<Filters, 'unconfirmed' | 'classification' | 'attributes'>,
+    field: keyof Omit<Filters, 'unconfirmed' | 'attributes'>,
     label: string,
     options: Options,
   ) {
@@ -263,7 +262,7 @@ export function ShelfFilters({
         })}
         {f.attributes && v && f.attributes.revision !== v.classification_revision && (
           <div role="alert">
-            {form('newer', { old: f.attributes.revision, current: v.classification_revision })}
+            {specialty('newer', { old: f.attributes.revision, current: v.classification_revision })}
             <Button type="button" variant="outline" onClick={() => set({ attributes: null })}>
               {t('clearAttributes')}
             </Button>
@@ -301,13 +300,6 @@ export function ShelfFilters({
         </summary>
         <div className="flex flex-wrap gap-2 pt-2">
           {select('topic', form('topics'), v?.topics ?? {})}
-          {v && (
-            <ClassificationFilters
-              vocabulary={v}
-              groups={f.classification}
-              set={(classification) => set({ classification })}
-            />
-          )}
           {select('dataFormat', t('format'), v?.formats ?? {})}
           {select(
             'basis',

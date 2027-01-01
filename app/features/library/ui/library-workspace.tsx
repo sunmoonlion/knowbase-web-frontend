@@ -37,6 +37,7 @@ import {
   usagePercent,
   type Filters,
   type ShelfView,
+  type SearchGroup,
 } from '../model/library'
 import { ShelfFilters } from './shelf-filters'
 import { ShelfResults, rowKey, targetOf } from './shelf-results'
@@ -44,6 +45,7 @@ import { ReadingOffers } from './reading-reference'
 import { MarkActions } from './reading-marks'
 import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
+import { AssetFilters } from './asset-filters'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf } from './method-shelf'
@@ -64,6 +66,13 @@ export function useLibraryWorkspace(csrfToken: string) {
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [grouped, setGrouped] = useState(false)
+  const [groups, setGroups] = useState<SearchGroup[] | null>(null)
+  const knowledge = classificationQuery(groups)
+  const methods = classificationQuery(groups, true)
+  function resetFilters() {
+    setGroups(null)
+    clearHere()
+  }
   const view = useRef<ShelfView>(null)
   const [origin, setOrigin] = useState<{ href: string; view: ShelfView | null }>()
   const [resume, setResume] = useState<ShelfView | null>(null)
@@ -92,11 +101,11 @@ export function useLibraryWorkspace(csrfToken: string) {
       onSubmit={(event) => {
         event.preventDefault()
         const text = draft.trim()
-        if (!text) {
+        if (!text && !groups) {
           clear()
           return
         }
-        if (!query) {
+        if (!query && text) {
           setOrigin({ href: '/library' + (search.size ? '?' + search : ''), view: view.current })
           setResume(null)
         }
@@ -134,12 +143,27 @@ export function useLibraryWorkspace(csrfToken: string) {
     },
     content: (
       <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
+        {!search.has('correction') && (
+          <AssetFilters
+            groups={groups}
+            set={(next) => {
+              setGroups(next)
+              setResume(null)
+              setGrouped(!!next || !!query)
+            }}
+          />
+        )}
         <h1 className="text-xl font-semibold tracking-tight">{page('title')}</h1>
         <p className="text-muted-foreground mt-1 mb-4 text-sm">{page('lead')}</p>
         <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
           <MarkActions csrfToken={csrfToken} initial={location?.markOperation ?? null}>
             {grouped ? (
-              <AssetSearch query={query} open={() => setGrouped(false)} />
+              <AssetSearch
+                knowledgeFilter={knowledge}
+                methodFilter={methods}
+                query={query}
+                open={() => setGrouped(false)}
+              />
             ) : search.has('correction') ? (
               <CorrectionPanel
                 key={location?.correction}
@@ -148,7 +172,8 @@ export function useLibraryWorkspace(csrfToken: string) {
               />
             ) : kind ? (
               <MethodShelf
-                clearSearch={clearHere}
+                classification={methods}
+                clearSearch={resetFilters}
                 key={kind + (query ? '-search' : '')}
                 view={view}
                 resume={resume}
@@ -163,7 +188,8 @@ export function useLibraryWorkspace(csrfToken: string) {
                 key={query ? 'search' : 'browse'}
                 view={view}
                 resume={resume}
-                clearSearch={clearHere}
+                classification={knowledge}
+                clearSearch={resetFilters}
                 csrfToken={csrfToken}
                 query={query}
               />
@@ -212,8 +238,10 @@ function KnowledgeShelf({
   resume,
   csrfToken,
   query,
+  classification,
   clearSearch,
 }: {
+  classification: string | null
   csrfToken: string
   query: string
   clearSearch: () => void
@@ -247,7 +275,13 @@ function KnowledgeShelf({
   const filters = conditions[mode]
   const [selectedIds, setChecked] = useState<string[]>([])
 
-  const filtered = !!(category || activeFolder || query || Object.values(filters).some(Boolean))
+  const filtered = !!(
+    category ||
+    activeFolder ||
+    query ||
+    classification ||
+    Object.values(filters).some(Boolean)
+  )
   const [order, setOrder] = useState(initial?.order ?? 'recent')
   const entries = useEntries(
     {
@@ -258,7 +292,7 @@ function KnowledgeShelf({
       subject: filters.subject.trim(),
       basis: filters.basis,
       topic: filters.topic,
-      classification: classificationQuery(filters.classification),
+      classification,
       data_format: filters.dataFormat,
       attributes: filters.attributes ? JSON.stringify(filters.attributes) : null,
       doc_class: filters.docClass,
@@ -557,7 +591,7 @@ function KnowledgeShelf({
                     variant="outline"
                     onClick={() => {
                       set(EMPTY_FILTERS)
-                      if (query) clearSearch()
+                      if (query || classification) clearSearch()
                       if (category || activeFolder) router.replace(paths.library())
                     }}
                   >

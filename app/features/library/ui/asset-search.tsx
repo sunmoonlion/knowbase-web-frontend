@@ -11,11 +11,22 @@ import { methodLink } from '@/lib/library-location'
 type Group = MethodKind | 'knowledge'
 type Result = { key: string; name: string; href?: string }
 
-export function AssetSearch({ query, open }: { query: string; open: () => void }) {
-  const knowledge = useEntries({ q: query, limit: '3' })
-  const tool = useMethods('tool', { query, limit: 3 })
-  const expert = useMethods('expert', { query, limit: 3 })
+export function AssetSearch({
+  query,
+  open,
+  knowledgeFilter,
+  methodFilter,
+}: {
+  query: string
+  open: () => void
+  knowledgeFilter: string | null
+  methodFilter: string | null
+}) {
+  const knowledge = useEntries({ q: query, limit: '3', classification: knowledgeFilter })
+  const tool = useMethods('tool', { query, limit: 3, classification: methodFilter })
+  const expert = useMethods('expert', { query, limit: 3, classification: methodFilter })
   const t = useTranslations('library.methods')
+  const shelf = useTranslations('library.shelf')
   function group(kind: Group, result: typeof knowledge | typeof tool, items: Result[]) {
     const total = result.data?.total
     return (
@@ -27,6 +38,16 @@ export function AssetSearch({ query, open }: { query: string; open: () => void }
           {t(kind)}
           {total !== undefined ? ' · ' + total : ''}
         </h2>
+        {!!result.data?.classification_pending && !result.isError && (
+          <p role="status">
+            {kind === 'knowledge'
+              ? shelf('incomplete', {
+                  count: total ?? 0,
+                  pending: result.data.classification_pending,
+                })
+              : t('pendingTags', { count: result.data.classification_pending })}
+          </p>
+        )}
         {result.isError ? (
           <div role="alert">
             {t('failedGroup')}{' '}
@@ -37,7 +58,7 @@ export function AssetSearch({ query, open }: { query: string; open: () => void }
         ) : result.isPending ? (
           <p role="status">{t('loading')}</p>
         ) : !total ? (
-          <p>{t('none')}</p>
+          !result.data?.classification_pending && <p>{t('none')}</p>
         ) : (
           <>
             <ul>

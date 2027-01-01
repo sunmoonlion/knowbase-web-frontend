@@ -1,4 +1,5 @@
 'use client'
+import { selectedPaths } from '@/contracts/specialty'
 import { useTranslations } from 'next-intl'
 import type { RefObject } from 'react'
 import type { Entry, Vocabulary } from '@/contracts/library'
@@ -153,12 +154,7 @@ export function ShelfResults({
                     (research ? form('disclosedOn') : t('disclosure')) + ' ' + d.disclosed_on,
                   period && t('reportPeriod') + ' ' + period,
                   vocabulary?.industries.find((n) => n.code === d.industry)?.label,
-                  ...d.service_industries.map(
-                    (code) => vocabulary?.industries.find((n) => n.code === code)?.label,
-                  ),
-                  ...d.specialties.map(
-                    (code) => vocabulary?.specialties.find((n) => n.code === code)?.label,
-                  ),
+                  ...(vocabulary ? selectedPaths(d, vocabulary) : []),
                   research?.institution,
                   Array.isArray(research?.analysts) ? research.analysts.join('、') : null,
                   research?.rating,

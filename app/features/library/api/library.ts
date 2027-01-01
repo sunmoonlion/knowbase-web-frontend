@@ -62,6 +62,7 @@ import {
   versionSchema,
   sourcePageSchema,
   vocabularySchema,
+  branchesSchema,
 } from '@/contracts/library'
 import { ApiClientError, requestJson } from '@/lib/common/api-client'
 
@@ -133,8 +134,19 @@ export const keys = {
 
 // —— 读 ——
 
-export function useVocabulary() {
+export function useBranches(enabled: boolean) {
   return useQuery({
+    queryKey: [...keys.all, 'classification-branches'],
+    enabled,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: () => get(branchesSchema, BASE + '/classification-branches'),
+  })
+}
+export function useVocabulary(enabled = true) {
+  return useQuery({
+    enabled,
     queryKey: [...keys.all, 'vocabulary'],
     queryFn: () => get(vocabularySchema, `${BASE}/vocabulary`),
     staleTime: 0,
@@ -968,6 +980,7 @@ export function useMethods(
     order = 'recent',
     limit = 30,
     methodId,
+    classification,
     version,
     resume,
   }: {
@@ -976,6 +989,7 @@ export function useMethods(
     order?: string
     limit?: number
     methodId?: string
+    classification?: string | null
     version?: number
     resume?: AssetPageState
   },
@@ -983,6 +997,7 @@ export function useMethods(
   const params = new URLSearchParams({ kind, order, limit: String(limit) })
   if (query) params.set('q', query)
   if (source) params.set('source', source)
+  if (classification) params.set('classification', classification)
   if (methodId) params.set('method_id', methodId)
   if (version !== undefined) params.set('version', String(version))
   return useAssetPage(

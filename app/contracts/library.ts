@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { specialtyVocabulary, methodAssignmentSchema } from './specialty'
 
 // knowbase web端自家的资料库接口（后端 /api/web/v1/library，SDD 0044）。
 // 样子照后端 app/interfaces/schemas/user_library.py、web_library.py；答复一律过 zod。
@@ -173,22 +174,17 @@ export const usageSchema = z.object({
   accepted: z.array(z.string()),
 })
 
-const classificationNode = z.object({
-  code: z.string().min(1),
-  label: z.string().min(1),
-  parent: z.string().nullable(),
-  active: z.boolean(),
+export const branchesSchema = z.strictObject({
+  revision: z.int().positive(),
+  services: z.record(z.string(), z.array(z.string())),
 })
 
-export const vocabularySchema = z.object({
+export const vocabularySchema = specialtyVocabulary.extend({
   version: z.number().int(),
   doc_classes: z.record(z.string(), z.object({ name: z.string(), publisher: z.string() })),
   doc_types: z.record(z.string(), z.object({ name: z.string(), class: z.string() })),
   editions: z.record(z.string(), z.string()),
   topics: z.record(z.string(), z.string()),
-  classification_revision: z.number().int().positive(),
-  industries: z.array(classificationNode),
-  specialties: z.array(classificationNode.extend({ industry: z.string().min(1) })),
   languages: z.record(z.string(), z.string()),
   attributes: z.array(
     z.object({
@@ -857,6 +853,7 @@ export type PlatformConsent = z.infer<typeof platformConsentSchema>
 export type Subscription = z.infer<typeof subscriptionSchema>
 
 const methodSummary = z.object({
+  classification: methodAssignmentSchema.nullable(),
   id: z.string().uuid(),
   method_id: z.string().uuid(),
   version: z.number().int().positive(),
@@ -875,6 +872,7 @@ export const heldMethodSchema = methodSummary.extend({
   conditions: z.array(z.string()),
 })
 export const methodPageSchema = z.object({
+  classification_pending: count,
   items: z.array(methodSummary),
   total: z.number().int().nonnegative(),
   next_cursor: z.string().min(1).nullable(),

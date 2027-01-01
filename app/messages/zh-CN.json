@@ -173,22 +173,12 @@
       "disclosedOn": "发布日期",
       "edition": "版本形态",
       "industry": "研究对象行业",
-      "findNode": "按名称或路径找行业和专业",
-      "addService": "添加服务行业",
-      "addTopic": "添加专业",
-      "removeService": "移除服务行业 {name}",
-      "removeTopic": "移除专业 {name}",
-      "newer": "分类已由第 {old} 版更新至第 {current} 版。请核对原选择。",
-      "adopt": "已核对，使用当前分类",
-      "retired": "部分原选择已停用，请重新选择或移除。",
-      "missingService": "专业需要对应的服务行业。请恢复该行业或移除专业。",
       "unclassified": "未分类",
       "descendants": "含下级",
       "another": "或添加一组",
       "dropGroup": "移除这组",
       "group": "分类条件 {number}",
       "inactive": "已停用",
-      "services": "服务行业和专业",
       "resetClassification": "清空归属筛选",
       "groupCount": "已选 {number} 组",
       "language": "语言",
@@ -210,9 +200,7 @@
       "market": "市场",
       "depth": "深度",
       "frequency": "更新频率",
-      "forecast": "盈利预测",
-      "markEmpty": "暂不指定服务归属",
-      "emptyOnSave": "保存后记为没有服务归属。"
+      "forecast": "盈利预测"
     },
     "upload": {
       "directTitle": "从 {app} 来到这里上传资料",
@@ -670,7 +658,13 @@
       "create": "去孵化",
       "findMethod": "到市场找",
       "studioMissing": "暂时无法打开工坊。",
-      "marketMissing": "暂时无法打开方法市场。"
+      "marketMissing": "暂时无法打开方法市场。",
+      "checkTags": "分类待核",
+      "noTags": "未分类",
+      "pendingTags": "另有 {count} 个方法版本的分类待核。",
+      "editTags": "回工坊维护本版分类",
+      "noStudio": "工坊入口暂不可用，已保留原版本。",
+      "original": "保存时的路径 · 第 {revision} 版"
     },
     "shelf": {
       "space": "空间",
@@ -1304,6 +1298,20 @@
         "excerpt_invalid": "请选择有正文的行，或缩短范围。",
         "not_found": "原资料或许可已失效。"
       }
+    },
+    "directory": {
+      "open": "按行业浏览",
+      "tree": "我的行业",
+      "filter": "筛选行业和专业",
+      "hint": "研究对象行业只筛选知识。专业条件同时用于知识、工具和专家。",
+      "expand": "展开 {path}",
+      "collapse": "收起 {path}",
+      "scope": "选择路径时包含下级。",
+      "empty": "还没有可浏览的行业。",
+      "unavailable": "暂时无法核对行业或目录已变更，已选条件仍保留。",
+      "refresh": "重新核对",
+      "loading": "正在核对目录",
+      "any": "或"
     }
   },
   "supply": {
@@ -1372,5 +1380,24 @@
     "failed": "获取失败",
     "unsatisfiable": "无法满足需求",
     "timeout": "已超时"
+  },
+  "specialty": {
+    "findNode": "按名称或路径找行业和专业",
+    "addService": "添加服务行业",
+    "addTopic": "添加专业",
+    "removeService": "移除服务行业 {name}",
+    "removeTopic": "移除专业 {name}",
+    "adopt": "已核对，使用当前分类",
+    "retired": "部分原选择已停用，请重新选择或移除。",
+    "missingService": "专业需要对应的服务行业。请恢复该行业或移除专业。",
+    "services": "服务行业和专业",
+    "markEmpty": "暂不指定服务归属",
+    "emptyOnSave": "保存后记为没有服务归属。",
+    "newer": "分类已由第 {old} 版更新至第 {current} 版。请核对原选择。",
+    "choose": "选择专业分类",
+    "apply": "确定",
+    "cancel": "取消",
+    "selected": "已选 {count} 项",
+    "check": "请核对原分类，再决定是否调整。"
   }
 }
