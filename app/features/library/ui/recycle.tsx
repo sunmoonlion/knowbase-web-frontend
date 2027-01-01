@@ -1,7 +1,8 @@
 'use client'
 
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useFormatter, useTranslations } from 'next-intl'
+import { DisposalSteps, Moment } from '@/components/common/disposal-steps'
+import { useTranslations } from 'next-intl'
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -110,13 +111,14 @@ export function RecycleSession({
 }
 
 function Versions({ versions }: { versions: Preview['versions'] }) {
+  const evidence = useTranslations('disposalEvidence')
   const t = useTranslations('library.recycle')
   return (
     <ul className="space-y-1">
       {versions.map((v) => (
         <li key={v.version}>
-          {t('version', { version: v.version })} · {formatBytes(v.size)} ·{' '}
-          {v.effects.map((key) => t('effect.' + key)).join(' / ') || t('none')}
+          {evidence('version', { version: v.version })} · {formatBytes(v.size)} ·{' '}
+          {v.effects.map((key) => evidence('effect.' + key)).join(' / ') || t('none')}
         </li>
       ))}
     </ul>
@@ -194,19 +196,6 @@ export function Removal({
   )
 }
 
-function Moment({ value }: { value: string }) {
-  const format = useFormatter()
-  return (
-    <time dateTime={value}>
-      {format.dateTime(new Date(value), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Shanghai',
-      })}
-    </time>
-  )
-}
-
 function Row({ item }: { item: BinItem }) {
   const t = useTranslations('library.recycle')
   return (
@@ -216,15 +205,16 @@ function Row({ item }: { item: BinItem }) {
         {t('folders')} {item.folders.join(' / ') || t('unfiled')}
       </p>
       <p>
-        {t('removed')} <Moment value={item.started} />
+        {t(item.kind === 'special' ? 'managed' : 'removed')} <Moment value={item.started} />
       </p>
-      {item.due ? (
-        <p>
-          {t('due')} <Moment value={item.due} />
-        </p>
-      ) : (
-        <p>{t('undated')}</p>
-      )}
+      {item.kind === 'recycle' &&
+        (item.due ? (
+          <p>
+            {t('due')} <Moment value={item.due} />
+          </p>
+        ) : (
+          <p>{t('undated')}</p>
+        ))}
     </>
   )
 }
@@ -242,6 +232,7 @@ function Proof({ receipt }: { receipt: Receipt }) {
 }
 
 function Clearance({ view, waiting }: { view: Detail; waiting: boolean }) {
+  const evidence = useTranslations('disposalEvidence')
   const t = useTranslations('library.recycle')
   const [confirm, ask] = useState(false)
   const session = useContext(Session)!
@@ -249,31 +240,7 @@ function Clearance({ view, waiting }: { view: Detail; waiting: boolean }) {
   const plan = view.clearance
   return (
     <>
-      {view.steps.length > 0 && (
-        <section className="space-y-2" aria-label={t('progress')}>
-          <h3 className="font-semibold">{t('progress')}</h3>
-          <ol className="divide-y">
-            {view.steps.map((step) => (
-              <li key={step.operation} className="py-1">
-                {t('version', { version: step.version })} · {t('part.' + step.part)} ·{' '}
-                {t('status.' + step.state)}
-                {step.part === 'supply' && step.state === 'waiting' && <p>{t('copyPending')}</p>}
-                {step.keep_until && (
-                  <p>
-                    {t('sourceTerm')} <Moment value={step.keep_until} />
-                  </p>
-                )}
-                {step.reasons.length > 0 && (
-                  <p>{step.reasons.map((r) => t('effect.' + r)).join(' / ')}</p>
-                )}
-                <p className="text-muted-foreground text-xs">
-                  <Moment value={step.updated} />
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <DisposalSteps steps={view.steps} />
       {view.review_at && (
         <p>
           {t('nextReview')} <Moment value={view.review_at} />
@@ -306,9 +273,9 @@ function Clearance({ view, waiting }: { view: Detail; waiting: boolean }) {
             <ul className="space-y-1">
               {plan.versions.map((v) => (
                 <li key={v.version}>
-                  {t('version', { version: v.version })} · {t('scope.' + v.effect)}
+                  {evidence('version', { version: v.version })} · {evidence('scope.' + v.effect)}
                   {v.reasons.length > 0 && (
-                    <p>{v.reasons.map((r) => t('effect.' + r)).join(' / ')}</p>
+                    <p>{v.reasons.map((r) => evidence('effect.' + r)).join(' / ')}</p>
                   )}
                 </li>
               ))}

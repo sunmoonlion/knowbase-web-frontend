@@ -27,6 +27,7 @@ const removed = (operation: string) => ({
   at,
 })
 const row = (record: string) => ({
+  kind: 'recycle',
   record,
   material,
   name,
@@ -325,4 +326,42 @@ it('原号查回被拒时明示当前账号无法查看，保留查回入口且�
   expect(screen.getByRole('button', { name: '删除本人原稿' })).toBeDisabled()
   expect(screen.getByRole('button', { name: '按原号查回' })).toBeEnabled()
   expect(history).toEqual(['GET ' + op])
+})
+
+it('特殊处置按执行号查看本人关系和逐版进度，不能恢复或代撤', async () => {
+  const id = crypto.randomUUID()
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+    if (url.endsWith('/search')) return reply({ records: [], after: null })
+    calls.push(options.method!)
+    return reply({
+      ...detail(id),
+      kind: 'special',
+      revision: 3,
+      history: [],
+      recoverable: false,
+      state: 'clearing',
+      steps: [
+        {
+          operation: crypto.randomUUID(),
+          version: 1,
+          part: 'original',
+          state: 'waiting',
+          updated: at,
+          keep_until: null,
+          reasons: [],
+        },
+      ],
+    })
+  })
+  page()
+  await click('回收站')
+  fireEvent.change(await screen.findByLabelText('删除记录号'), { target: { value: id } })
+  await click('按记录号查进度')
+  expect(await screen.findByText(/特殊处置生效/)).toBeVisible()
+  expect(screen.getByText(/原件 · 未开始/)).toBeVisible()
+  expect(screen.queryByText(/保留期限待核/)).toBeNull()
+  expect(screen.queryByRole('button', { name: '恢复本人原稿' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '撤回未开始的清除' })).toBeNull()
+  expect(calls.every((m) => !m || m === 'GET')).toBe(true)
 })

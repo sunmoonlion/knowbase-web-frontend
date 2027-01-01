@@ -1309,31 +1309,7 @@
       "explain": "将 {count} 份原稿的下列版本移入回收站，移除本人目录归属，停止本人展示和相关加工。已生效的独立许可和冻结交付仍按原依据履行。",
       "days": "保留 {days} 天，到期重新核查能否清除。",
       "undated": "保留期限待核，暂不按期清除。",
-      "version": "第 {version} 版",
       "none": "未查到其他依赖",
-      "effect": {
-        "display": "应用展示",
-        "expert": "专家绑定",
-        "frozen": "冻结交付",
-        "market": "市场商品",
-        "holding": "独立持有",
-        "purchase": "交易许可",
-        "use": "使用关系",
-        "grant": "运行授权",
-        "subscription": "订阅",
-        "processing": "加工任务",
-        "organization": "智能整理",
-        "knowledge": "图谱关系",
-        "index": "检索索引",
-        "reference": "关联处置",
-        "evidence": "取证保全",
-        "sharing": "分享许可",
-        "supply": "供给来件",
-        "restriction": "使用限制",
-        "method": "方法引用",
-        "trial": "试跑证据",
-        "unconfirmed": "有待核回执"
-      },
       "checking": "正在核对…",
       "uncertain": "操作号 {operation} 的结果待核，请按原号查询。",
       "recall": "按原号查回",
@@ -1382,39 +1358,10 @@
       "withdraw": "撤回未开始的清除",
       "warning": "清除后无法恢复。已开始的项目无法撤回，处理结果可按删除记录号查询。",
       "nextReview": "下一次复查",
-      "progress": "逐版处置进度",
       "byId": "删除记录号",
       "trace": "按记录号查进度",
       "invalid": "请填写完整的删除记录号。",
-      "scope": {
-        "erase": "清除原件及派生内容",
-        "release": "仅解除本人关系，独立权利继续有效",
-        "review": "暂停清除，交经办人核对"
-      },
-      "part": {
-        "relations": "本人关系和标注",
-        "original": "原件",
-        "text": "正文",
-        "pages": "按页文字",
-        "facts": "表格事实",
-        "derivatives": "派生记录",
-        "cache": "缓存和上传分片",
-        "supply": "供给侧副本",
-        "web_index": "网页全文索引",
-        "evidence_index": "取证检索索引"
-      },
-      "status": {
-        "waiting": "未开始",
-        "executing": "执行中",
-        "unknown": "结果待核，正在查原对象",
-        "released": "已解除",
-        "cleared": "已清除",
-        "retained": "保留",
-        "failed": "处理失败，平台续办",
-        "stopped": "已撤回"
-      },
-      "copyPending": "正在向供给方核对副本，暂停清除这一版原件。",
-      "sourceTerm": "供给方按独立留存期保留至"
+      "managed": "特殊处置生效"
     }
   },
   "supply": {
@@ -1509,5 +1456,62 @@
     "descendants": "含下级",
     "dropGroup": "移除这组",
     "another": "或添加一组"
+  },
+  "disposalEvidence": {
+    "part": {
+      "relations": "本人关系和标注",
+      "original": "原件",
+      "text": "正文",
+      "pages": "按页文字",
+      "facts": "表格事实",
+      "derivatives": "派生记录",
+      "cache": "缓存和上传分片",
+      "supply": "供给侧副本",
+      "web_index": "网页全文索引",
+      "evidence_index": "取证检索索引"
+    },
+    "status": {
+      "waiting": "未开始",
+      "executing": "执行中",
+      "unknown": "结果待核，正在查原对象",
+      "released": "已解除",
+      "cleared": "已清除",
+      "retained": "保留",
+      "failed": "处理失败，平台续办",
+      "stopped": "已撤回"
+    },
+    "sourceTerm": "供给方按独立留存期保留至",
+    "copyPending": "正在向供给方核对副本，暂停清除这一版原件。",
+    "progress": "逐版处置进度",
+    "effect": {
+      "display": "应用展示",
+      "expert": "专家绑定",
+      "frozen": "冻结交付",
+      "market": "市场商品",
+      "holding": "独立持有",
+      "purchase": "交易许可",
+      "use": "使用关系",
+      "grant": "运行授权",
+      "subscription": "订阅",
+      "processing": "加工任务",
+      "organization": "智能整理",
+      "knowledge": "图谱关系",
+      "index": "检索索引",
+      "reference": "关联处置",
+      "evidence": "取证保全",
+      "sharing": "分享许可",
+      "supply": "供给来件",
+      "restriction": "使用限制",
+      "method": "方法引用",
+      "trial": "试跑证据",
+      "unconfirmed": "有待核回执",
+      "processing_permission": "本版加工许可"
+    },
+    "version": "第 {version} 版",
+    "scope": {
+      "erase": "清除原件及派生内容",
+      "release": "仅解除本人关系，独立权利继续有效",
+      "review": "暂停清除，交经办人核对"
+    }
   }
 }

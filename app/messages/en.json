@@ -1309,31 +1309,7 @@
       "explain": "Move the listed versions of {count} original(s) to the recycle bin. This removes your folder links and stops your display and processing. Independent rights and frozen deliveries stay in effect.",
       "days": "Kept for {days} days. Clearance is reviewed at expiry.",
       "undated": "The retention period is pending review. No automatic clearance is scheduled.",
-      "version": "Version {version}",
       "none": "No other dependencies found",
-      "effect": {
-        "display": "App visibility",
-        "expert": "Expert binding",
-        "frozen": "Frozen delivery",
-        "market": "Market listing",
-        "holding": "Independent holding",
-        "purchase": "Purchase rights",
-        "use": "Use",
-        "grant": "Run authorization",
-        "subscription": "Subscription",
-        "processing": "Processing",
-        "organization": "Organization",
-        "knowledge": "Graph links",
-        "index": "Search index",
-        "reference": "Related case",
-        "evidence": "Evidence hold",
-        "sharing": "Sharing",
-        "supply": "Supply copy",
-        "restriction": "Restriction",
-        "method": "Method reference",
-        "trial": "Trial evidence",
-        "unconfirmed": "Unconfirmed receipt"
-      },
       "checking": "Checking…",
       "uncertain": "The outcome for {operation} is unknown. Look up this operation.",
       "recall": "Look up receipt",
@@ -1382,39 +1358,10 @@
       "withdraw": "Stop pending erasures",
       "warning": "Erasure is irreversible. Only unstarted versions can be stopped. Use the removal ID to check progress.",
       "nextReview": "Next review",
-      "progress": "Progress by version",
       "byId": "Removal ID",
       "trace": "Look up progress",
       "invalid": "Enter a full removal ID.",
-      "scope": {
-        "erase": "Erase the original and derived data",
-        "release": "Remove only my relation. Independent rights remain valid.",
-        "review": "Hold erasure for review"
-      },
-      "part": {
-        "relations": "My relation and annotations",
-        "original": "Original",
-        "text": "Text",
-        "pages": "Page text",
-        "facts": "Table facts",
-        "derivatives": "Derived records",
-        "cache": "Cache and upload parts",
-        "supply": "Supply copy",
-        "web_index": "Web full-text index",
-        "evidence_index": "Evidence search index"
-      },
-      "status": {
-        "waiting": "Not started",
-        "executing": "In progress",
-        "unknown": "Unconfirmed, checking the original object",
-        "released": "Removed",
-        "cleared": "Erased",
-        "retained": "Retained",
-        "failed": "Failed, pending platform follow-up",
-        "stopped": "Stopped"
-      },
-      "copyPending": "Waiting for the supplier to verify its copy before clearing this version.",
-      "sourceTerm": "Supplier’s independent retention period ends on"
+      "managed": "Approved disposal took effect"
     }
   },
   "supply": {
@@ -1509,5 +1456,62 @@
     "descendants": "Include descendants",
     "dropGroup": "Remove this group",
     "another": "Add an alternative"
+  },
+  "disposalEvidence": {
+    "part": {
+      "relations": "My relation and annotations",
+      "original": "Original",
+      "text": "Text",
+      "pages": "Page text",
+      "facts": "Table facts",
+      "derivatives": "Derived records",
+      "cache": "Cache and upload parts",
+      "supply": "Supply copy",
+      "web_index": "Web full-text index",
+      "evidence_index": "Evidence search index"
+    },
+    "status": {
+      "waiting": "Not started",
+      "executing": "In progress",
+      "unknown": "Unconfirmed, checking the original object",
+      "released": "Removed",
+      "cleared": "Erased",
+      "retained": "Retained",
+      "failed": "Failed, pending platform follow-up",
+      "stopped": "Stopped"
+    },
+    "sourceTerm": "Supplier’s independent retention period ends on",
+    "copyPending": "Waiting for the supplier to verify its copy before clearing this version.",
+    "progress": "Progress by version",
+    "effect": {
+      "display": "App visibility",
+      "expert": "Expert binding",
+      "frozen": "Frozen delivery",
+      "market": "Market listing",
+      "holding": "Independent holding",
+      "purchase": "Purchase rights",
+      "use": "Use",
+      "grant": "Run authorization",
+      "subscription": "Subscription",
+      "processing": "Processing",
+      "organization": "Organization",
+      "knowledge": "Graph links",
+      "index": "Search index",
+      "reference": "Related case",
+      "evidence": "Evidence hold",
+      "sharing": "Sharing",
+      "supply": "Supply copy",
+      "restriction": "Restriction",
+      "method": "Method reference",
+      "trial": "Trial evidence",
+      "unconfirmed": "Unconfirmed receipt",
+      "processing_permission": "Processing permission for this edition"
+    },
+    "version": "Version {version}",
+    "scope": {
+      "erase": "Erase the original and derived data",
+      "release": "Remove only my relation. Independent rights remain valid.",
+      "review": "Hold erasure for review"
+    }
   }
 }

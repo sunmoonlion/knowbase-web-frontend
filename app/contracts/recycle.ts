@@ -1,52 +1,8 @@
 import { z } from 'zod'
+import { state, versions, plan, steps } from './disposal-evidence'
 
 const time = z.iso.datetime({ offset: true })
 const count = z.int().positive()
-const state = z.enum([
-  'recycled',
-  'restored',
-  'held',
-  'clearing',
-  'retained',
-  'cleared',
-  'stopped',
-  'reconcile',
-  'restricted',
-  'review',
-  'returned',
-  'approved',
-])
-const reason = z.enum([
-  'display',
-  'expert',
-  'frozen',
-  'market',
-  'holding',
-  'purchase',
-  'use',
-  'grant',
-  'subscription',
-  'processing',
-  'organization',
-  'knowledge',
-  'index',
-  'reference',
-  'evidence',
-  'sharing',
-  'supply',
-  'restriction',
-  'method',
-  'trial',
-  'unconfirmed',
-])
-const versions = z.array(
-  z.object({
-    version: count,
-    created: time,
-    size: z.int().nonnegative(),
-    effects: z.array(reason),
-  }),
-)
 export const removalPreview = z.object({
   material: z.uuid(),
   preview: z.string().regex(/^[a-f0-9]{64}$/),
@@ -64,6 +20,7 @@ export const ownerReceipt = z.object({
   revision: count,
 })
 const item = z.object({
+  kind: z.enum(['recycle', 'special']),
   record: z.uuid(),
   material: z.uuid(),
   name: z.string().nullable(),
@@ -83,48 +40,10 @@ export const recycled = item.extend({
   clearance: z
     .strictObject({
       preview: z.string().regex(/^[a-f0-9]{64}$/),
-      versions: z
-        .array(
-          z.strictObject({
-            version: count,
-            effect: z.enum(['erase', 'release', 'review']),
-            reasons: z.array(reason),
-          }),
-        )
-        .min(1),
+      versions: z.array(plan).min(1),
     })
     .nullable(),
-  steps: z.array(
-    z.strictObject({
-      operation: z.uuid(),
-      version: count,
-      part: z.enum([
-        'relations',
-        'original',
-        'text',
-        'pages',
-        'facts',
-        'derivatives',
-        'cache',
-        'web_index',
-        'evidence_index',
-        'supply',
-      ]),
-      state: z.enum([
-        'waiting',
-        'executing',
-        'unknown',
-        'released',
-        'cleared',
-        'retained',
-        'failed',
-        'stopped',
-      ]),
-      updated: time,
-      keep_until: time.nullable(),
-      reasons: z.array(reason),
-    }),
-  ),
+  steps,
 })
 export type Preview = z.infer<typeof removalPreview>
 export type Receipt = z.infer<typeof ownerReceipt>
