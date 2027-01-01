@@ -430,6 +430,7 @@ export function remember(
     | 'markOperation'
     | 'favoriteOperation'
     | 'readingOperation'
+    | 'descriptionOperation'
     | 'organizationOperation',
   operation: string | null,
 ) {

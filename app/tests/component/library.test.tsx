@@ -122,6 +122,7 @@ function entry(id: string, category: string, name: string) {
       provenance: null,
     },
     holding_id: crypto.randomUUID(),
+    description_revision: category === 'purchased' ? null : 0,
     visible_version_count: 1,
     ready_readings: id === 'm-up' ? ['text' as const, 'pages' as const] : [],
     holding: {
@@ -164,6 +165,40 @@ function json(body: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+function comparison(material_id: string, identity = false) {
+  return {
+    material_id,
+    version: 1,
+    revision: 0,
+    digest: '1'.repeat(64),
+    uses: 2,
+    facts: 0,
+    rule: null,
+    blocked: null,
+    differences: identity
+      ? [{ field: 'doc_type', before: 'research_company', after: 'annual_report' }]
+      : [],
+  }
+}
+function descriptionWrites(id: string, writes: unknown[], identity = false) {
+  const result = comparison(id, identity)
+  return (url: string, init?: RequestInit) => {
+    if (url.endsWith('/description/preview')) return json(result)
+    if (url.endsWith('/description/changes')) {
+      const { description, operation, reason } = JSON.parse(String(init?.body))
+      writes.push(description)
+      return json({
+        ...result,
+        revision: 1,
+        operation,
+        reason,
+        confirmed: description.confirm,
+        decided_at: '2026-12-30T12:00:00Z',
+      })
+    }
+  }
 }
 
 function shelf(
@@ -1733,9 +1768,9 @@ describe('LibraryWorkspace', () => {
     expect(panel.queryByLabelText(/评级/)).toBeNull()
     const market = await panel.findByLabelText('市场')
     fireEvent.change(market, { target: { value: 'cn' } })
-    const submit = panel.getByRole('button', { name: '保存并确认' })
+    const submit = panel.getByRole('button', { name: '核对并确认描述' })
     expect(submit).toBeDisabled()
-    expect(panel.getByRole('button', { name: '只保存' })).toBeEnabled()
+    expect(panel.getByRole('button', { name: '核对草稿' })).toBeEnabled()
     fireEvent.change(panel.getByLabelText(/评级/), { target: { value: '增持' } })
     expect(submit).toBeEnabled()
     fireEvent.change(market, { target: { value: '' } })
@@ -1752,21 +1787,19 @@ describe('LibraryWorkspace', () => {
       specialties: ['spc_0001'],
     })
     const writes: unknown[] = []
+    const write = descriptionWrites('industry', writes, false)
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
         if (url.includes('/library/materials?')) return json(shelf([item]))
         if (url.endsWith('/materials/industry?version_no=1')) return json(item)
         if (url.endsWith('/versions')) return json([item.version])
-        if (url.endsWith('/description')) {
-          writes.push(JSON.parse(String(init?.body)))
-          return json(item)
-        }
+        return write(url, init)
       }),
     )
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
     const panel = within(await screen.findByRole('article', { name: item.material.name }))
-    const save = panel.getByRole('button', { name: '保存并确认' })
+    const save = panel.getByRole('button', { name: '核对并确认描述' })
     expect(save).toBeDisabled()
     fireEvent.click(panel.getByRole('button', { name: '已核对，使用当前分类' }))
     expect(save).toBeEnabled()
@@ -1777,6 +1810,9 @@ describe('LibraryWorkspace', () => {
     fireEvent.change(panel.getByLabelText('添加服务行业'), { target: { value: 'ind_0022' } })
     fireEvent.change(panel.getByLabelText('添加专业'), { target: { value: 'spc_0002' } })
     fireEvent.click(save)
+    const accept = await panel.findByRole('button', { name: '保存并确认' })
+    expect(writes).toHaveLength(0)
+    fireEvent.click(accept)
     await waitFor(() =>
       expect(writes).toEqual([
         expect.objectContaining({
@@ -1799,25 +1835,23 @@ describe('LibraryWorkspace', () => {
       attributes: { analysts: ['林冬'] },
     })
     const writes: unknown[] = []
+    const write = descriptionWrites('disc', writes, true)
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
         if (url.includes('/library/materials?')) return json(shelf([item]))
         if (url.endsWith('/materials/disc?version_no=1')) return json(item)
         if (url.endsWith('/versions')) return json([item.version])
-        if (url.endsWith('/description')) {
-          writes.push(JSON.parse(String(init?.body)))
-          return json(item)
-        }
+        return write(url, init)
       }),
     )
     page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
     const section = within(await screen.findByRole('article', { name: item.material.name }))
     const kind = section.getByDisplayValue('公司研究')
     fireEvent.change(kind, { target: { value: 'annual_report' } })
-    const save = section.getByRole('button', { name: '保存并确认' })
+    const save = section.getByRole('button', { name: '核对并确认描述' })
     expect(save).toBeDisabled()
-    expect(section.getByRole('button', { name: '只保存' })).toBeDisabled()
+    expect(section.getByRole('button', { name: '核对草稿' })).toBeDisabled()
     expect(section.getByText(/研究员.*林冬/)).toBeVisible()
     expect(section.getByDisplayValue('银行')).toBeVisible()
     fireEvent.change(kind, { target: { value: 'research_company' } })
@@ -1826,6 +1860,13 @@ describe('LibraryWorkspace', () => {
     fireEvent.change(kind, { target: { value: 'annual_report' } })
     fireEvent.click(section.getByRole('button', { name: '移除研究员' }))
     fireEvent.click(save)
+    const accept = await section.findByRole('button', { name: '保存并确认' })
+    expect(writes).toHaveLength(0)
+    expect(accept).toBeDisabled()
+    fireEvent.change(section.getByLabelText('改动身份字段的原因'), {
+      target: { value: '核对封面标题' },
+    })
+    fireEvent.click(accept)
     await waitFor(() =>
       expect(writes).toEqual([
         expect.objectContaining({
@@ -1838,6 +1879,91 @@ describe('LibraryWorkspace', () => {
       ]),
     )
   })
+  it.each(['lost', 'other', 'origin', 'history', 'revoked'])(
+    '描述复核只查原号，原出处与异号回执不得误认 %s',
+    async (mode) => {
+      const item = entry('rev', 'uploaded', '核对原归属.csv')
+      search = new URLSearchParams('material=rev&version_no=1')
+      const preview = comparison('rev')
+      const history = ['history', 'revoked'].includes(mode)
+      let operation = history ? crypto.randomUUID() : ''
+      let writes = 0
+      let reads = 0
+      let down = false
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          if (url.endsWith('/materials/rev?version_no=1'))
+            return down ? json({}, mode === 'revoked' ? 403 : 503) : json(item)
+          if (url.endsWith('/materials/rev/history')) {
+            const past = { at: '2026-12-30T12:00:00Z', what: 'description', before: {}, after: {} }
+            return json([
+              { ...past, operation: null },
+              { ...past, operation },
+            ])
+          }
+          if (url.endsWith('/description/preview'))
+            return json(
+              mode === 'origin' ? { ...comparison('rev', true), blocked: 'origin' } : preview,
+            )
+          if (url.endsWith('/description/changes')) {
+            writes++
+            operation = JSON.parse(String(init?.body)).operation
+            throw new TypeError()
+          }
+          if (operation && url.endsWith('/description/changes/' + operation)) {
+            reads++
+            if (reads === 1 && mode === 'lost') return json({}, 503)
+            down = true
+            return json({
+              ...preview,
+              operation: mode === 'other' ? crypto.randomUUID() : operation,
+              confirmed: true,
+              reason: null,
+              revision: 1,
+              decided_at: '2026-12-30T12:00:00Z',
+            })
+          }
+        }),
+      )
+      page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
+      const section = within(await screen.findByRole('article', { name: item.material.name }))
+      if (history) {
+        fireEvent.click(section.getByRole('button', { name: /改动留痕/ }))
+        fireEvent.click(await section.findByRole('button', { name: /查回描述回执/ }))
+        await waitFor(() =>
+          expect(screen.queryByRole('article', { name: item.material.name })).toBeNull(),
+        )
+        if (mode === 'revoked') expect(screen.queryByText(/已确认第 1 版描述/)).toBeNull()
+        else expect(screen.getByText('描述操作号 ' + operation)).toBeVisible()
+        expect(writes).toBe(0)
+        expect(reads).toBe(1)
+        return
+      }
+      fireEvent.click(section.getByRole('button', { name: '核对并确认描述' }))
+      if (mode === 'origin') {
+        expect(await section.findByText(/这份资料已有原始出处/)).toBeVisible()
+        expect(section.queryByRole('button', { name: '保存并确认' })).toBeNull()
+        expect(writes).toBe(0)
+        return
+      }
+      fireEvent.click(await section.findByRole('button', { name: '保存并确认' }))
+      const retry = await screen.findByRole('button', { name: '按原号查询描述' })
+      expect(section.getByRole('button', { name: '核对并确认描述' })).toBeDisabled()
+      expect(new URL(window.location.href).searchParams.get('descriptionOperation')).toBe(operation)
+      expect(screen.queryByText(/已确认第 1 版描述/)).toBeNull()
+      if (mode === 'lost') {
+        fireEvent.click(retry)
+        await waitFor(() =>
+          expect(screen.queryByRole('article', { name: item.material.name })).toBeNull(),
+        )
+        expect(screen.getByText(/已确认第 1 版描述/)).toBeVisible()
+        expect(screen.getByText('描述操作号 ' + operation)).toBeVisible()
+      }
+      expect(writes).toBe(1)
+      expect(reads).toBe(mode === 'other' ? 1 : 2)
+    },
+  )
   it('待核归属不计入查全数量，保留清除入口', async () => {
     vi.stubGlobal(
       'fetch',

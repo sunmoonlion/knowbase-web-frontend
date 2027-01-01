@@ -22,6 +22,7 @@ export function libraryLocation(search: Search) {
   const markOperation = search.get('markOperation')
   const favoriteOperation = search.get('favoriteOperation')
   const readingOperation = search.get('readingOperation')
+  const descriptionOperation = search.get('descriptionOperation')
   const organizationOperation = search.get('organizationOperation')
   const organizationWork = search.get('organization_work')
   const correction = search.get('correction')
@@ -59,6 +60,7 @@ export function libraryLocation(search: Search) {
     (material !== null && search.getAll('from').includes('knowmart') && !holding) ||
     (folder !== null && folder !== 'unfiled' && !uuidPattern.test(folder)) ||
     (favoriteOperation !== null && !uuidPattern.test(favoriteOperation)) ||
+    (descriptionOperation !== null && (!material || !uuidPattern.test(descriptionOperation))) ||
     (organizationOperation !== null && !uuidPattern.test(organizationOperation)) ||
     (readingOperation !== null && !uuidPattern.test(readingOperation)) ||
     (markOperation !== null && !uuidPattern.test(markOperation)) ||
@@ -76,6 +78,7 @@ export function libraryLocation(search: Search) {
     markOperation,
     favoriteOperation,
     readingOperation,
+    descriptionOperation,
     organizationOperation,
     organizationWork,
     material,

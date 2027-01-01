@@ -36,18 +36,14 @@ import {
   canChangeLicense,
   canConvert,
   canHandToMarket,
-  descriptionBody,
-  reviewDescription,
-  draftOf,
   formatBytes,
   isLowering,
   isShownTo,
   needsAttest,
   parseUse,
   paths,
-  type Draft,
 } from '../model/library'
-import { DescriptionForm } from './description-form'
+import { DescriptionRecall, DescriptionSection } from './description-review'
 import { FailureReason, ProcessingPanel } from './processing-panel'
 import { ErrorNote } from './error-note'
 
@@ -196,12 +192,10 @@ export function MaterialDetail({
             entry={entry}
           />
         )}
-        {/* 换了一份、或后端回来的描述变了，表单从新的起（key 变了就重来） */}
         <DescriptionSection
-          key={`${id}:${JSON.stringify(entry.material.description)}`}
+          key={entry.description_revision}
           entry={entry}
           vocabulary={vocabulary}
-          actions={actions}
         />
         <VersionsSection key={entry.material.material_id} entry={entry} csrfToken={csrfToken} />
         <DisplaySection entry={entry} actions={actions} />
@@ -218,98 +212,6 @@ export function MaterialDetail({
 }
 
 type Actions = ReturnType<typeof useLibraryActions>
-
-function DescriptionSection({
-  entry,
-  vocabulary,
-  actions,
-}: {
-  entry: Entry
-  vocabulary: Vocabulary
-  actions: Actions
-}) {
-  const t = useTranslations('library.detail')
-  const ts = useTranslations('library.status')
-  const d = entry.material.description
-  const [draft, setDraft] = useState<Draft>(() => draftOf(d))
-  const editable = entry.material.mine
-  const review = reviewDescription(draft, vocabulary)
-  const save = (confirm: boolean) => {
-    if (
-      review.blocked ||
-      (confirm && review.missing.length > 0) ||
-      actions.describe.isPending ||
-      !editable
-    )
-      return
-    actions.describe.mutate({
-      id: entry.material.material_id,
-      body: descriptionBody(draft, confirm),
-    })
-  }
-  // 没确认的栏都当待确认：识别出来的、迁移来的，本人点确认后才参与解析
-  const pending = new Set(
-    d.status === 'unconfirmed'
-      ? [
-          'doc_type',
-          'subject',
-          'period',
-          'disclosed_on',
-          'edition',
-          'topics',
-          'industry',
-          'language',
-          ...Object.keys(d.attributes).map((k) => `attributes.${k}`),
-        ]
-      : [],
-  )
-  return (
-    <section className={sectionClass}>
-      <div className="flex items-center justify-between">
-        <h3 className="font-medium">{t('description')}</h3>
-        <span className="text-xs">
-          {ts.has(d.status) ? ts(d.status) : d.status}
-          {!d.resolvable && d.status !== 'unconfirmed' ? ` · ${t('oldVocabulary')}` : null}
-        </span>
-      </div>
-      {d.status === 'unconfirmed' ? (
-        <p className="text-muted-foreground text-xs">{t('unconfirmedHint')}</p>
-      ) : null}
-      <DescriptionForm
-        review={review}
-        draft={draft}
-        onChange={setDraft}
-        vocabulary={vocabulary}
-        recognized={pending}
-        disabled={!editable || actions.describe.isPending}
-      />
-      {editable ? (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={review.blocked || review.missing.length > 0 || actions.describe.isPending}
-            onClick={() => save(true)}
-          >
-            {t('saveConfirm')}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={review.blocked || actions.describe.isPending}
-            onClick={() => save(false)}
-          >
-            {t('saveOnly')}
-          </Button>
-        </div>
-      ) : (
-        <p className="text-muted-foreground text-xs">{t('notOwner')}</p>
-      )}
-      <ErrorNote error={actions.describe.error} />
-    </section>
-  )
-}
 
 function VersionsSection({ entry, csrfToken }: { entry: Entry; csrfToken: string }) {
   const t = useTranslations('library.detail')
@@ -836,6 +738,7 @@ function HistorySection({ id }: { id: string }) {
                 : h.what === 'recognized'
                   ? t('recognized', { version: String(h.after.rules_version ?? '?') })
                   : t('description')}
+              {h.operation && <DescriptionRecall operation={h.operation} />}
             </li>
           ))}
         </ul>

@@ -76,7 +76,43 @@ export const conversionSchema = z.object({
   available: z.array(z.string().uuid()),
 })
 
+export const comparisonSchema = z.object({
+  material_id: z.string().min(1),
+  version: z.number().int().positive(),
+  revision: z.number().int().nonnegative(),
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  differences: z.array(
+    z.object({
+      field: z.enum([
+        'doc_type',
+        'subject',
+        'period_start',
+        'period_end',
+        'edition',
+        'disclosed_on',
+      ]),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+    }),
+  ),
+  uses: z.number().int().nonnegative(),
+  facts: z.number().int().nonnegative(),
+  rule: z.string().nullable(),
+  blocked: z.enum(['origin', 'facts']).nullable(),
+})
+export type Comparison = z.infer<typeof comparisonSchema>
+
+export const descriptionReceiptSchema = comparisonSchema.extend({
+  operation: z.uuid(),
+  revision: z.number().int().positive(),
+  reason: z.string().nullable(),
+  confirmed: z.boolean(),
+  blocked: z.null(),
+  decided_at: z.iso.datetime({ offset: true }),
+})
+
 export const entrySchema = z.object({
+  description_revision: z.number().int().nonnegative().nullable(),
   holding_id: z.string().uuid(),
   visible_version_count: z.number().int().positive(),
   ready_readings: z.array(z.enum(['text', 'pages', 'table'])),
@@ -207,6 +243,7 @@ export const useSchema = z.object({
 })
 
 export const historyEntrySchema = z.object({
+  operation: z.uuid().nullable(),
   at: isoDateTime,
   what: z.string(),
   before: z.record(z.string(), z.unknown()),

@@ -58,6 +58,7 @@ function entry(id: string, patch: Partial<Entry['material']> = {}, category = 'u
       ...patch,
     },
     holding_id: crypto.randomUUID(),
+    description_revision: 0,
     visible_version_count: 1,
     ready_readings: [],
     holding: { basis: 'upload', license: 'self', version_no: null },

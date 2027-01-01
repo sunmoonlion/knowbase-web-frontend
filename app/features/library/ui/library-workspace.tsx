@@ -47,6 +47,7 @@ import { LibraryFolders, type FolderDrag } from './library-folders'
 import { AssetSearch } from './asset-search'
 import { AssetPages } from './asset-pages'
 import { MethodShelf } from './method-shelf'
+import { DescriptionSession } from './description-review'
 import { OrganizationDesk } from './organization'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
@@ -596,21 +597,31 @@ function KnowledgeShelf({
             />
           ) : null}
         </section>
-        {current && vocabulary.data ? (
-          <aside
-            ref={reader}
-            tabIndex={-1}
-            className="min-w-0 scroll-mt-44 group-has-[[data-reader-open]]/asset:border-0 group-has-[[data-reader-open]]/asset:pl-0 lg:scroll-mt-24 lg:border-l lg:pl-6"
+        {selected && (
+          <DescriptionSession
+            material={selected}
+            key={selected}
+            initial={location?.descriptionOperation ?? null}
+            accessError={pinned.error ?? vocabulary.error}
+            csrfToken={csrfToken}
           >
-            <MaterialDetail
-              key={rowKey(current)}
-              entry={current}
-              vocabulary={vocabulary.data}
-              csrfToken={csrfToken}
-              onClose={() => go(category, null)}
-            />
-          </aside>
-        ) : null}
+            {current && vocabulary.data ? (
+              <aside
+                ref={reader}
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-44 group-has-[[data-reader-open]]/asset:border-0 group-has-[[data-reader-open]]/asset:pl-0 lg:scroll-mt-24 lg:border-l lg:pl-6"
+              >
+                <MaterialDetail
+                  key={rowKey(current)}
+                  entry={current}
+                  vocabulary={vocabulary.data}
+                  csrfToken={csrfToken}
+                  onClose={() => go(category, null)}
+                />
+              </aside>
+            ) : null}
+          </DescriptionSession>
+        )}
         {ambiguous && selected ? (
           <VersionChoices id={selected} category={category} />
         ) : !location || (selected && pinned.isError) ? (

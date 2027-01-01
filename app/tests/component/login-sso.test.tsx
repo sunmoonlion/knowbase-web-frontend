@@ -147,6 +147,12 @@ it.each([
     '/zh-CN/library?organization_work=4bdb21a3-b4df-448e-a782-926310765030&material=A',
     '/zh-CN/library',
   ],
+  ['/zh-CN/library?descriptionOperation=4bdb21a3-b4df-448e-a782-926310765030', '/zh-CN/library'],
+  ['/zh-CN/library?material=m&descriptionOperation=bad', '/zh-CN/library'],
+  [
+    '/zh-CN/library?material=m&descriptionOperation=4bdb21a3-b4df-448e-a782-926310765030',
+    '/zh-CN/library?material=m&descriptionOperation=4bdb21a3-b4df-448e-a782-926310765030',
+  ],
   ['/zh-CN/library?organizationOperation=x', '/zh-CN/library'],
   [
     '/zh-CN/library?organizationOperation=4bdb21a3-b4df-448e-a782-926310765030',

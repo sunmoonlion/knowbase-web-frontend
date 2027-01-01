@@ -888,11 +888,6 @@ export function useLibraryActions(csrfToken: string) {
     const answer = await requestJson<unknown>(path, { method, body, csrfToken })
     return schema ? parse(schema, answer) : (answer as T)
   }
-  const describe = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: unknown }) =>
-      send(entrySchema, `${material(id)}/description`, 'PUT', body),
-    onSuccess: refresh,
-  })
   const setLicense = useMutation({
     mutationFn: ({ id, license, attest }: { id: string; license: string; attest: boolean }) =>
       send(entrySchema, `${material(id)}/license`, 'PUT', { license, attest }),
@@ -931,7 +926,6 @@ export function useLibraryActions(csrfToken: string) {
     onSuccess: refresh,
   })
   return {
-    describe,
     setLicense,
     show,
     hide,
