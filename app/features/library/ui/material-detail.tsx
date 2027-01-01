@@ -210,7 +210,12 @@ export function MaterialDetail({
         <DisplaySection entry={entry} actions={actions} />
         <LicenseSection key={`${id}:${entry.material.license}`} entry={entry} actions={actions} />
         {canConvert(entry) ? <ConvertSection entry={entry} actions={actions} /> : null}
-        <ReadReceipts owner={entry.material.mine} id={id} />
+        <ReadReceipts
+          key={entry.version.version_no}
+          owner={entry.material.mine}
+          id={id}
+          version={String(entry.version.version_no)}
+        />
         {entry.material.mine ? <HistorySection id={id} /> : null}
         {entry.material.mine ? (
           <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />

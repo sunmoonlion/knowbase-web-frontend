@@ -265,7 +265,8 @@ afterEach(() => {
 })
 
 describe('ConsentsPanel', () => {
-  it.each(['lost', 'changed', 'confirmed'])('预览、取消和撤回后只查原操作 %s', async (mode) => {
+  const outcomes = ['lost', 'changed', 'confirmed', 'blocked']
+  it.each(outcomes)('预览、取消和撤回后只查原操作 %s', async (mode) => {
     const t = messages.library.consents
     const id = crypto.randomUUID()
     const iso = '2026-12-16T03:00:00Z'
@@ -306,6 +307,8 @@ describe('ConsentsPanel', () => {
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
+        if (url.includes('/authorizations?') && mode === 'lost' && lookups.length)
+          return json({}, 503)
         if (url.includes('/authorizations?'))
           return json({
             items:
@@ -357,6 +360,7 @@ describe('ConsentsPanel', () => {
         }
         if (url.includes('/platform-withdrawals?')) {
           lookups.push(url)
+          if (mode === 'blocked') return json({}, lookups.length === 1 ? 503 : 403)
           return json([{ ...receipt(), synced_at: iso }])
         }
       }),
@@ -386,12 +390,32 @@ describe('ConsentsPanel', () => {
       expect(screen.getByText(/new-dependency/)).toBeDefined()
       expect(screen.getByText(/review-1/)).toBeDefined()
       expect(writes).toHaveLength(1)
+    } else if (mode === 'blocked') {
+      expect(await screen.findByText(t.pendingSync)).toBeVisible()
+      const check = () => fireEvent.click(screen.getByRole('button', { name: t.check }))
+      check()
+      await screen.findByRole('alert')
+      expect(screen.getByText(/case-a/)).toBeVisible()
+      expect(screen.getByText(new RegExp(writes[0].operation_id))).toBeVisible()
+      check()
+      await waitFor(() => expect(screen.queryByText(/case-a/)).toBeNull())
+      expect(screen.queryByText(t.pendingSync)).toBeNull()
+      expect(new URL(window.location.href).searchParams.get('withdrawal')).toBe(
+        writes[0].operation_id,
+      )
+      expect(lookups).toEqual(Array(2).fill(expect.stringContaining(writes[0].operation_id)))
+      expect(writes).toHaveLength(1)
     } else {
       if (mode === 'confirmed') {
         expect(await screen.findByText(t.pendingSync)).toBeDefined()
         fireEvent.click(screen.getByRole('button', { name: t.check }))
       }
       expect(await screen.findByText(t.synced)).toBeDefined()
+      if (mode === 'lost') {
+        expect(await screen.findByText(messages.library.authorizations.offline)).toBeVisible()
+        expect(screen.queryByRole('button', { name: t.preview })).toBeNull()
+        expect(screen.getByText(new RegExp(writes[0].operation_id))).toBeVisible()
+      }
       expect(lookups).toHaveLength(1)
       expect(lookups[0]).toContain('operation_id=' + writes[0].operation_id)
       expect(writes).toHaveLength(1)
@@ -469,6 +493,28 @@ describe('授权清单', () => {
     expect(await screen.findByText(t.offline)).toBeVisible()
     expect(within(screen.getByRole('list')).getAllByText(t.states.unverified)).toHaveLength(2)
     expect(screen.queryByText(t.material)).toBeNull()
+  })
+  it.each([401, 403, 404])('重查返回 %i 时隐藏原资料和依据', async (status) => {
+    search = new URLSearchParams({ view: 'received' })
+    let calls = 0
+    vi.stubGlobal(
+      'fetch',
+      routes((_url, init) => {
+        expect(init?.method ?? 'GET').toBe('GET')
+        return ++calls === 1
+          ? json({ items: [row], checked_at: at, next_after: 'version1' })
+          : json({}, status)
+      }),
+    )
+    page(<ConsentsPanel csrfToken="test" />)
+    expect(await screen.findByText(/演示账表/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: t.more }))
+    await screen.findByRole('alert')
+    expect(screen.getByRole('button', { name: messages.library.consents.checkScope })).toBeVisible()
+    expect(screen.queryByText(/演示账表/)).toBeNull()
+    expect(screen.queryByText(/order-1/)).toBeNull()
+    expect(screen.queryByText(t.more)).toBeNull()
+    expect(calls).toBe(2)
   })
   it('清空筛选仍钉住授权号和资料版本，读法按该项回执展开', async () => {
     search = new URLSearchParams({
@@ -593,6 +639,14 @@ describe('授权清单', () => {
       '/api/web/v1/library/subscription-orders/' + id + '?revision=2',
       expect.objectContaining({ method: 'GET' }),
     )
+  })
+  it('指定资料却省略版本时不自动改查全部读取', () => {
+    const network = vi.fn()
+    vi.stubGlobal('fetch', network)
+    search = new URLSearchParams({ view: 'reads', material_id: id })
+    page(<ConsentsPanel csrfToken="test" />)
+    expect(screen.getByRole('alert')).toHaveTextContent(t.invalid)
+    expect(network).not.toHaveBeenCalled()
   })
   it('资料链接指定本版读取，错误链接不放宽范围', async () => {
     const urls: string[] = []
@@ -2718,7 +2772,10 @@ describe('LibraryWorkspace', () => {
       const id = crypto.randomUUID()
       const item = entry(id, category, '资料.pdf')
       const owner = category === 'uploaded'
-      const path = owner ? `/library/materials/${id}/reads` : `/library/my-reads?material_id=${id}`
+      const base = owner
+        ? `/library/materials/${id}/reads?`
+        : `/library/my-reads?material_id=${id}&`
+      const path = base + 'version_no=1'
       const first = crypto.randomUUID()
       const second = crypto.randomUUID()
       const receipt = {
@@ -2732,10 +2789,10 @@ describe('LibraryWorkspace', () => {
             },
         material_id: id,
         at: '2026-12-16T12:00:00Z',
-        version_no: 2,
+        version_no: 1,
         operation: 'content',
         app: 'knowbench',
-        sha256: 'a'.repeat(64),
+        sha256: item.version.sha256,
         mine: !owner,
         reader_role: 'app',
         grant_id: null,
@@ -2755,8 +2812,20 @@ describe('LibraryWorkspace', () => {
           if (url.includes('/library/materials?')) return json(shelf([item]))
           if (url.includes('reads')) {
             urls.push(url)
+            if (urls.length === 1)
+              return json({
+                items: [owner ? { ...receipt, version_no: 2 } : { ...receipt, mine: false }],
+                next_before: null,
+              })
             if (url.endsWith(path)) return json({ items: [receipt], next_before: first })
-            if (url.endsWith(path + (owner ? '?' : '&') + 'before=' + first))
+            if (url.endsWith(base + 'version_no=all'))
+              return json({
+                items: [{ ...receipt, receipt_id: second, version_no: 2 }, receipt],
+                next_before: null,
+              })
+            if (urls.length === 3 && url.endsWith(path + '&before=' + first))
+              return json({}, owner ? 403 : 503)
+            if (url.endsWith(path + '&before=' + first))
               return json({
                 items: [{ ...receipt, receipt_id: second, version_no: 1 }],
                 next_before: null,
@@ -2769,16 +2838,28 @@ describe('LibraryWorkspace', () => {
       const open = await screen.findByRole('button', { name: new RegExp(owner ? t.title : t.mine) })
       expect(urls).toHaveLength(0)
       fireEvent.click(open)
+      expect(await screen.findByText(messages.library.errors.contract_invalid)).toBeVisible()
+      expect(screen.queryByText('回执 ' + first)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: t.reload }))
       expect(await screen.findByText('回执 ' + first)).toBeVisible()
       fireEvent.click(screen.getByText('回执 ' + first))
       if (owner) expect(screen.queryByText(/仅交回片段/)).toBeNull()
       else expect(screen.getByText(/仅交回片段 · 第 17 页第 11 至 16 字/)).toBeVisible()
       expect(screen.getByText((owner ? t.role.other : t.role.self) + ' · knowbench')).toBeVisible()
       fireEvent.click(screen.getByRole('button', { name: t.older }))
+      const reload = await screen.findByRole('button', { name: t.reload })
+      expect(screen.queryByText('回执 ' + first)).toBeNull()
+      expect(screen.queryByRole('button', { name: t.older })).toBeNull()
+      fireEvent.click(reload)
+      fireEvent.click(await screen.findByRole('button', { name: t.older }))
       expect(await screen.findByText('回执 ' + second)).toBeVisible()
       expect(screen.getAllByText('回执 ' + first)).toHaveLength(1)
       expect(screen.queryByRole('button', { name: t.older })).toBeNull()
-      expect(urls).toHaveLength(2)
+      expect(urls).toHaveLength(5)
+      fireEvent.click(screen.getByRole('checkbox', { name: '显示这份资料所有版本的记录' }))
+      await waitFor(() => expect(urls.at(-1)).toContain(base + 'version_no=all'))
+      expect(await screen.findByText(/第 2 版 · 读原件/)).toBeVisible()
+      expect(screen.getAllByText('回执 ' + first)).toHaveLength(1)
     },
   )
   it.each(['off', 'lost', 'stale'])('展示偏好按两种来源确认，换版或失联不重发 %s', async (mode) => {

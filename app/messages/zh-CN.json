@@ -562,7 +562,7 @@
         "owner-download": "下载原件",
         "content": "读原件",
         "format": "只看格式",
-        "check": "核对",
+        "purchase-copy": "取得成交副本",
         "rendition": "读读法",
         "process": "加工"
       },
@@ -576,6 +576,7 @@
         "executor": "执行者"
       },
       "mine": "我的使用记录",
+      "allVersions": "显示这份资料所有版本的记录",
       "ownerScope": "只列已记录的访问。其他使用者的身份和任务详情不公开。",
       "userScope": "只列与你有关的读取回执。历史回执不代表现在仍可访问。",
       "loading": "正在查找读取回执…",
@@ -776,7 +777,7 @@
       "since": "{date} 起",
       "until": "到 {date}",
       "untilProcess": "到过程结束",
-      "operatorReads": "平台人员读过 {count} 次",
+      "operatorReads": "本版有 {count} 条平台人员查阅内容的回执",
       "subscriptionTitle": "原订阅授权",
       "subscriptionHint": "这里显示本人对该次订阅确认的范围。暂停、续订和取消由原订阅办理。",
       "subscriptionNone": "未查到此订阅修订的有效依据，请回原订阅核实。",
@@ -801,6 +802,7 @@
       "check": "查回原操作",
       "effect": "{at} 生效，已停止 {count} 条运行授权。",
       "operation": "操作号 {operation}",
+      "denied": "当前账号无法再查看这些记录。请核对账号后重查。",
       "lookupFailed": "尚未查到本人的回执。请保留操作号，返回列表不会重发撤回。",
       "backToList": "返回授权列表",
       "changed": "上次预览后有变化。以下是当时的记录，请与下方现状对照。",

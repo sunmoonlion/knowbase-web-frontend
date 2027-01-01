@@ -25,10 +25,16 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
   }
   const view = search.has('withdrawal') ? 'issued' : (search.get('view') ?? 'issued')
   const nav = ['issued', 'received', 'reads']
-  const href = (tab: string) =>
-    paths.consents + '?' + new URLSearchParams({ ...Object.fromEntries(pinned), view: tab })
   const id = search.get('material_id')
   const version = search.get('version_no')
+  const all = useTranslations('library.reads')('allVersions')
+  const href = (tab: string) => {
+    const target = new URLSearchParams(pinned)
+    if (tab === 'reads' && id && !version) target.set('version_no', 'all')
+    if (tab !== 'reads' && version === 'all') target.delete('version_no')
+    target.set('view', tab)
+    return paths.consents + '?' + target
+  }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
   const keys = ['authorization_id', 'kind', 'days', 'state', 'search']
   const invalid =
@@ -47,7 +53,9 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
     (search.has('state') && !authorizationStates.some((s) => s === search.get('state'))) ||
     (search.has('days') && !['7', '30', '90'].includes(search.get('days') ?? '')) ||
     (search.get('search')?.length ?? 0) > 200 ||
-    (version !== null && (!id || !/^[1-9][0-9]{0,8}$/.test(version)))
+    (view === 'reads' && id && !version) ||
+    (version !== null &&
+      (!id || (!(view === 'reads' && version === 'all') && !/^[1-9][0-9]{0,8}$/.test(version))))
   if (invalid)
     return (
       <p role="alert">
@@ -78,12 +86,14 @@ export function ConsentsPanel({ csrfToken }: { csrfToken: string }) {
             }
           >
             {t(k)}
+            {k === 'reads' && id && (!version || version === 'all') ? ' · ' + all : ''}
           </Link>
         ))}
       </nav>
       {(id || initial.has('authorization_id')) && (
         <p className="text-sm">
-          {t('limited')} {initial.get('authorization_id')} {id} {version ? ' v' + version : null}{' '}
+          {t('limited')} {initial.get('authorization_id')} {id}{' '}
+          {version === 'all' ? ' · ' + all : version ? ' v' + version : null}{' '}
           <Link className="underline" href={paths.consents + '?view=' + view}>
             {t('clear')}
           </Link>
@@ -157,6 +167,26 @@ function Register({ csrfToken, initial }: { csrfToken: string; initial: URLSearc
       },
     )
   }
+  // A temporary lookup failure keeps the last confirmed receipt. An access
+  // denial invalidates the whole view, including pages and decisions in memory.
+  if (
+    [consents, pending, preview, withdraw, lookup].some(
+      ({ error }) => error instanceof ApiClientError && [401, 403, 404].includes(error.status),
+    )
+  )
+    return (
+      <div className="space-y-2">
+        <p role="alert">{t('denied')}</p>
+        <Button type="button" onClick={() => window.location.reload()}>
+          {t('checkScope')}
+        </Button>
+        {unverified && (
+          <a className="block underline" href={paths.consents}>
+            {t('backToList')}
+          </a>
+        )}
+      </div>
+    )
   const nameOf = (id: string | null) =>
     consents.data?.pages.flatMap((page) => page.items).find((r) => r.material_id === id)?.name ??
     id ??

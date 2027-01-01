@@ -450,19 +450,32 @@ export function useHistory(id: string, enabled: boolean) {
 }
 
 export type ReceiptView =
-  | { owner: true; id: string }
+  | { owner: true; id: string; version: string }
   | { owner: false; id?: string; version?: string }
 export function useReads(view: ReceiptView, enabled: boolean) {
   return useInfiniteQuery({
-    queryKey: [...keys.all, 'reads', view.owner, view.id, view.owner ? null : view.version],
+    ...currentHolding,
+    queryKey: [...keys.all, 'reads', view.owner, view.id, view.version],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
+    queryFn: async ({ pageParam }) => {
       const url = view.owner ? `${material(view.id)}/reads` : `${BASE}/my-reads`
       const params = new URLSearchParams()
       if (!view.owner && view.id) params.set('material_id', view.id)
-      if (!view.owner && view.version) params.set('version_no', view.version)
+      if (view.version) params.set('version_no', view.version)
       if (pageParam) params.set('before', pageParam)
-      return get(readPageSchema, params.size ? `${url}?${params}` : url)
+      const page = await get(readPageSchema, params.size ? `${url}?${params}` : url)
+      if (
+        page.items.some(
+          (r) =>
+            (view.id && r.material_id !== view.id) ||
+            (!view.owner && !r.mine) ||
+            (view.version && view.version !== 'all' && String(r.version_no) !== view.version),
+        ) ||
+        (page.next_before !== null &&
+          (page.items.at(-1)?.receipt_id !== page.next_before || page.next_before === pageParam))
+      )
+        throw new LibraryContractError()
+      return page
     },
     getNextPageParam: (page) => page.next_before,
     enabled,

@@ -12,7 +12,8 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
   const names = useTranslations('library.readings')
   const format = useFormatter()
   const [open, setOpen] = useState(view.expanded ?? false)
-  const reads = useReads(view, open)
+  const [all, setAll] = useState(false)
+  const reads = useReads(all ? { ...view, version: 'all' } : view, open)
   const items = reads.data?.pages.flatMap((page) => page.items)
   return (
     <section className="space-y-3 rounded-lg border p-4">
@@ -29,9 +30,19 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
           <p className="text-muted-foreground text-xs">
             {t(view.owner ? 'ownerScope' : 'userScope')}
           </p>
+          {!view.expanded && view.version && (
+            <label className="flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={all}
+                onChange={(event) => setAll(event.currentTarget.checked)}
+              />
+              {t('allVersions')}
+            </label>
+          )}
           {reads.isPending && <p role="status">{t('loading')}</p>}
           {!reads.isError && items?.length === 0 && <p className="text-sm">{t('none')}</p>}
-          {(!reads.isError || reads.isFetchNextPageError) && (
+          {!reads.isError && (
             <ul className="divide-y">
               {items?.map((r) => (
                 <li key={r.receipt_id} className="space-y-1 py-2 text-sm break-words">
@@ -107,7 +118,7 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
             </ul>
           )}
           <ErrorNote error={reads.error} />
-          {reads.hasNextPage && (
+          {!reads.isError && reads.hasNextPage && (
             <Button
               size="sm"
               variant="outline"
@@ -118,7 +129,7 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }) {
               {t('older')}
             </Button>
           )}
-          {reads.isError && !reads.isFetchNextPageError && (
+          {reads.isError && (
             <Button type="button" variant="outline" onClick={() => void reads.refetch()}>
               {t('reload')}
             </Button>

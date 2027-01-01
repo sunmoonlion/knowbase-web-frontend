@@ -562,7 +562,7 @@
         "owner-download": "Download original",
         "content": "Read the original",
         "format": "Format only",
-        "check": "Check",
+        "purchase-copy": "Purchase copy",
         "rendition": "Read a reading",
         "process": "Processing"
       },
@@ -576,6 +576,7 @@
         "executor": "Executor"
       },
       "mine": "My use history",
+      "allVersions": "Show records for all versions of this material",
       "ownerScope": "Only recorded accesses are shown. Other users’ identities and task details are private.",
       "userScope": "Only your own read receipts appear here. A past read does not grant current access.",
       "loading": "Looking up receipts…",
@@ -776,7 +777,7 @@
       "since": "since {date}",
       "until": "until {date}",
       "untilProcess": "until the process ends",
-      "operatorReads": "read {count} times by platform staff",
+      "operatorReads": "Staff content access receipts for this version: {count}",
       "subscriptionTitle": "Original subscription permission",
       "subscriptionHint": "This is the scope you confirmed. Pause, renew or cancel in the original subscription.",
       "subscriptionNone": "No active permission found for this revision. Check the original subscription.",
@@ -801,6 +802,7 @@
       "check": "Check original operation",
       "effect": "Effective {at}. Run grants stopped: {count}.",
       "operation": "Operation {operation}",
+      "denied": "This account can no longer view these records. Check the account and try again.",
       "lookupFailed": "No receipt verified. Keep the operation ID. Returning will not resubmit the withdrawal.",
       "backToList": "Back to consents",
       "changed": "The impact changed. Compare the previous records here with the current scope below.",
