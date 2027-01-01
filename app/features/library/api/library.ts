@@ -775,6 +775,9 @@ export function useReadingPage(
         (page.members &&
           page.members !== 'pending' &&
           (page.members.total !== page.scanned ||
+            page.members.value_column >= width ||
+            page.members.unit_column >= width ||
+            page.members.unit_column === page.members.value_column ||
             page.members.empty > page.members.total ||
             new Set(page.rows.map((r) => r.member?.fact)).size !== page.rows.length ||
             new Set(page.rows.map((r) => r.member?.id)).size !== page.rows.length)) ||

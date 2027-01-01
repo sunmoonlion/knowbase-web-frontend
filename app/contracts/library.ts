@@ -408,6 +408,8 @@ const member = z.object({
 export const readingPageSchema = source.extend({
   members: z
     .object({
+      value_column: position,
+      unit_column: position,
       kind: z.string().min(1),
       label: z.string().min(1),
       policy: z.string().min(1),

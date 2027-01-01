@@ -1692,7 +1692,7 @@ describe('LibraryWorkspace', () => {
       const at = '2026-11-18T02:00:00Z'
       const pins = [2, 7].map((number, i) => ({
         number,
-        values: [i ? '梨' : '苹果', '5.00'],
+        values: [i ? '梨' : '苹果', '5.00', '元'],
         member:
           mode === 'pending' || (mode === 'partial' && i)
             ? undefined
@@ -1716,7 +1716,7 @@ describe('LibraryWorkspace', () => {
             return json({
               version_no: 1,
               sha256: item.version.sha256,
-              columns: ['品种', '价格'],
+              columns: ['品种', '价格', '货币'],
               sheet: 0,
               sheets: [''],
               read_id: crypto.randomUUID(),
@@ -1731,6 +1731,8 @@ describe('LibraryWorkspace', () => {
                   : {
                       total: 2,
                       label: '单次报价',
+                      value_column: 1,
+                      unit_column: 2,
                       kind: 'quotation',
                       policy: '1',
                       digest: 'd'.repeat(64),
@@ -1750,7 +1752,21 @@ describe('LibraryWorkspace', () => {
         return
       }
       fireEvent.click(await screen.findByRole('button', { name: '梨' }))
-      fireEvent.click(await screen.findByText(messages.library.readingOffer.title))
+      if (mode === 'reviewed') {
+        const origin = screen.getByRole('button', { name: '查看出处 · 第 7 行' })
+        fireEvent.click(origin)
+        const details = screen.getByRole('region', { name: '本条出处' })
+        expect(details).toHaveTextContent('价格')
+        expect(details).toHaveTextContent('5.00 元')
+        fireEvent.click(within(details).getByText('返回原行'))
+        expect(origin).toHaveFocus()
+        fireEvent.click(origin)
+      }
+      fireEvent.click(
+        await screen.findByText(
+          mode === 'reviewed' ? '引用这条' : messages.library.readingOffer.title,
+        ),
+      )
       expect(screen.getByText(/表 1 · 第 [27] 行/)).toHaveTextContent('表 1 · 第 7 行')
       if (mode === 'pending') expect(screen.getByText(/表内事实待核/)).toBeVisible()
       else {

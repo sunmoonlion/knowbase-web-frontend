@@ -6,15 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ReadingContents } from './reading-contents'
 import { TableReader } from './table-reader'
-import { numeric, ValueBar } from './value-bar'
-import type {
-  Entry,
-  TablePin,
-  ReadingMark,
-  ReadingPage,
-  ReadingPin,
-  ReadWindow,
-} from '@/contracts/library'
+import { OriginalTable } from './original-table'
+import type { Entry, TablePin, ReadingMark, ReadingPin, ReadWindow } from '@/contracts/library'
 import { errorCode, useMarks, useReadingPage, useRenditions } from '../api/library'
 import { Controls, MarkEditor, MarkList, sameReading, useNote } from './reading-marks'
 import { ErrorNote } from './error-note'
@@ -295,6 +288,17 @@ function Reader({
         row.sha256 === page.sha256 &&
         sameReading(row, pin),
     ) ?? []
+  const actions = marks && (
+    <MarkEditor
+      key={JSON.stringify(query)}
+      page={page}
+      marks={marks}
+      number={active ?? page.rows[0]?.number}
+      setNumber={setLocated}
+      editor={editor}
+      container={container}
+    />
+  )
   const body = (
     <div className="min-w-0 space-y-3 rounded-lg border p-3 text-sm break-words">
       <form
@@ -411,58 +415,52 @@ function Reader({
           {query.field === null ? t('all') : labels[query.field]} · {query.term}
         </p>
       )}
-      <div ref={container}>
-        {page.kind !== 'table' ? (
-          <ol>
-            {page.rows.map((row) => (
-              <li
-                key={row.number}
-                value={row.number}
-                tabIndex={-1}
-                data-original={row.number}
-                aria-current={active === row.number || undefined}
-                ref={(el) => {
-                  if (el && query.seek === row.number && !located)
-                    el.scrollIntoView?.({ block: 'nearest' })
-                }}
-                className={
-                  page.kind === 'pages'
-                    ? 'aria-current:bg-muted border-b py-3 whitespace-pre-wrap'
-                    : 'aria-current:bg-muted list-inside list-decimal whitespace-pre-wrap'
-                }
-              >
-                {page.kind === 'pages' ? t('page', { page: row.number }) : null}
-                {row.values[0] ? (
-                  <span data-reading-number={row.number}>
-                    {markedText(row.values[0], row.number, ranges)}
-                  </span>
-                ) : page.kind === 'pages' ? (
-                  t('blankPage')
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <Grid
-            key={JSON.stringify([query, chart])}
-            page={page}
-            labels={labels}
-            chart={chart}
-            seek={active}
-            locate={setLocated}
-          />
-        )}
-      </div>
-      {marks && (
-        <MarkEditor
-          key={JSON.stringify(query)}
+      {page.kind !== 'table' ? (
+        <>
+          <div ref={container}>
+            <ol>
+              {page.rows.map((row) => (
+                <li
+                  key={row.number}
+                  value={row.number}
+                  tabIndex={-1}
+                  data-original={row.number}
+                  aria-current={active === row.number || undefined}
+                  ref={(el) => {
+                    if (el && query.seek === row.number && !located)
+                      el.scrollIntoView?.({ block: 'nearest' })
+                  }}
+                  className={
+                    page.kind === 'pages'
+                      ? 'aria-current:bg-muted border-b py-3 whitespace-pre-wrap'
+                      : 'aria-current:bg-muted list-inside list-decimal whitespace-pre-wrap'
+                  }
+                >
+                  {page.kind === 'pages' ? t('page', { page: row.number }) : null}
+                  {row.values[0] ? (
+                    <span data-reading-number={row.number}>
+                      {markedText(row.values[0], row.number, ranges)}
+                    </span>
+                  ) : page.kind === 'pages' ? (
+                    t('blankPage')
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </div>
+          {actions}
+        </>
+      ) : (
+        <OriginalTable
+          key={JSON.stringify([query, chart])}
           page={page}
-          marks={marks}
-          number={active ?? page.rows[0]?.number}
-          setNumber={setLocated}
-          editor={editor}
-          container={container}
-        />
+          labels={labels}
+          chart={chart}
+          seek={active}
+          locate={setLocated}
+        >
+          {actions}
+        </OriginalTable>
       )}
       <div className="flex flex-wrap gap-2">
         <Button
@@ -516,152 +514,4 @@ function markedText(value: string, number: number, ranges: ReadingMark[]) {
     pos = m.end!
   }
   return [...parts, text.slice(pos).join('')]
-}
-
-function Grid({
-  page,
-  labels,
-  chart,
-  seek,
-  locate,
-}: {
-  locate: (number: number) => void
-  seek?: number
-  page: ReadingPage
-  labels: string[]
-  chart: number | null
-}) {
-  const t = useTranslations('library.reader')
-  const [field, setField] = useState<{ number: number; column: number }>()
-  const row = page.rows.find((r) => r.number === seek)
-  const selected =
-    field && row && field.number === row.number
-      ? { number: row.number, field: field.column, value: row.values[field.column] }
-      : null
-  const name = (v: string | null) => (v === null ? t('uncomputed') : v.trim() ? v : t('empty'))
-  const bars = page.rows.map((row) => numeric(chart === null ? null : row.values[chart]))
-  const max = Math.max(...bars.map((n) => Math.abs(n ?? 0)))
-  const cell = (row: ReadingPage['rows'][number], i: number) => (
-    <button
-      type="button"
-      className="min-h-10 min-w-10 px-1 underline underline-offset-4"
-      onClick={() => {
-        locate(row.number)
-        setField({ number: row.number, column: i })
-      }}
-    >
-      {name(row.values[i])}
-    </button>
-  )
-  return (
-    <>
-      {page.members === 'pending' && (
-        <p className="text-muted-foreground text-sm">{t('pendingMembers')}</p>
-      )}
-      {page.members && page.members !== 'pending' && (
-        <details className="space-y-1 text-sm wrap-anywhere">
-          <summary className="min-h-10 cursor-pointer py-2">
-            {t('members', {
-              kind: page.members.label,
-              total: page.members.total,
-              empty: page.members.empty,
-              omitted: page.members.omitted,
-            })}
-          </summary>
-          <p>{t('observedRange', { first: page.members.first, last: page.members.last })}</p>
-          <p>
-            {t('identityRule', { rule: page.members.kind, policy: page.members.policy })} · SHA-256{' '}
-            {page.members.digest}
-          </p>
-        </details>
-      )}
-      {row?.member && (
-        <section className="space-y-1 rounded-md border p-3 text-sm wrap-anywhere">
-          <p>{t('fact', { n: row.number, id: row.member.fact })}</p>
-          <p>{t('evidence', { at: row.member.observed_at, id: row.member.id })}</p>
-          {row.member.corrected && <p>{t('corrected')}</p>}
-          {row.member.empty && <p>{t('emptyObservation')}</p>}
-        </section>
-      )}
-      {selected && (
-        <div role="status" className="bg-muted space-y-1 rounded-md p-3 break-all">
-          <p>
-            {t('source', {
-              version: page.version_no,
-              sheet: page.sheets[page.sheet] || 'CSV',
-              row: selected.number,
-              column: labels[selected.field],
-            })}
-          </p>
-          <p className="whitespace-pre-wrap">{t('raw', { value: name(selected.value) })}</p>
-        </div>
-      )}
-      {chart === null ? (
-        <div className="max-w-full overflow-x-auto" tabIndex={0}>
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                <th scope="col">{t('number')}</th>
-                {labels.map((name, i) => (
-                  <th className="min-w-24 break-all" key={i} scope="col">
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {page.rows.map((row) => (
-                <tr
-                  tabIndex={-1}
-                  data-original={row.number}
-                  aria-current={row.number === seek || undefined}
-                  ref={(el) => {
-                    if (el && row.number === seek) el.scrollIntoView?.({ block: 'nearest' })
-                  }}
-                  className="aria-current:bg-muted border-t"
-                  key={row.number}
-                >
-                  <th scope="row">
-                    <button
-                      type="button"
-                      className="min-h-10 min-w-10 underline"
-                      aria-label={t('chooseRow', { n: row.number })}
-                      onClick={() => {
-                        setField(undefined)
-                        locate(row.number)
-                      }}
-                    >
-                      {row.number}
-                    </button>
-                  </th>
-                  {row.values.map((_, i) => (
-                    <td className="max-w-64 break-all whitespace-pre-wrap" key={i}>
-                      {cell(row, i)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <figure>
-          <figcaption className="break-all">{t('units', { label: labels[chart] })}</figcaption>
-          {page.rows.map((row, i) => {
-            const n = bars[i]
-            return (
-              <div
-                key={row.number}
-                className="grid grid-cols-[3rem_1fr_30%] items-center gap-1 border-t break-all"
-              >
-                <span>{row.number}</span>
-                {n === null ? <span>{t('skip')}</span> : <ValueBar n={n} max={max} />}
-                {cell(row, chart)}
-              </div>
-            )
-          })}
-        </figure>
-      )}
-    </>
-  )
 }

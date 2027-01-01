@@ -163,7 +163,7 @@ export function ReadingSelection({
           .join('')
   return (
     <details className="space-y-2 text-sm [overflow-wrap:anywhere]">
-      <summary className="cursor-pointer py-2">{t('title')}</summary>
+      <summary className="cursor-pointer py-2">{t(row.member ? 'citeMember' : 'title')}</summary>
       <p>
         {t('preview')} · v{page.version_no} ·{' '}
         {page.rendition

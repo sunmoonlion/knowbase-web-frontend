@@ -980,6 +980,7 @@
       "willChange": "将调整归属"
     },
     "readingOffer": {
+      "citeMember": "引用这条",
       "title": "带到工作台",
       "preview": "核对原文范围",
       "row": "整行",
@@ -1073,6 +1074,10 @@
       "evidence": "观测时点 {at} · 本版记载号 {id}",
       "corrected": "本次更正调整了原值，旧引用仍指原版。",
       "emptyObservation": "此笔未列数值，保留空白。",
+      "viewOrigin": "查看出处 · 第 {n} 行",
+      "memberDetail": "本条出处",
+      "backToRow": "返回原行",
+      "viewEvidence": "查看出处",
       "chooseRow": "选择原表第 {n} 行",
       "uncomputed": "公式或未解析值",
       "empty": "空白",

@@ -980,6 +980,7 @@
       "willChange": "Membership will change"
     },
     "readingOffer": {
+      "citeMember": "Cite this record",
       "title": "Take to workbench",
       "preview": "Check the passage",
       "row": "Whole row",
@@ -1073,6 +1074,10 @@
       "evidence": "Observed {at} · record in this version {id}",
       "corrected": "This correction changed the reported value. Existing citations keep their original version.",
       "emptyObservation": "The reported value is blank.",
+      "viewOrigin": "View source for row {n}",
+      "memberDetail": "Record source",
+      "backToRow": "Return to row",
+      "viewEvidence": "Source",
       "chooseRow": "Select original row {n}",
       "uncomputed": "Formula or unreadable value",
       "empty": "Blank",
