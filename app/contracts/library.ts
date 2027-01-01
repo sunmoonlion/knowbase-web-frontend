@@ -60,6 +60,15 @@ export const sourcePageSchema = z.object({
     z.object({
       channel: z.string().nullable(),
       issuer: z.string().nullable(),
+      policy: z.string().min(1),
+      related: z
+        .strictObject({
+          kind: z.enum(['erratum', 'replaces']),
+          publication: z.string().min(1),
+          revision: z.string().min(1),
+          edition: z.string().min(1),
+        })
+        .nullable(),
       publication: z.string().nullable(),
       revision: z.string().nullable(),
       received: isoDateTime,

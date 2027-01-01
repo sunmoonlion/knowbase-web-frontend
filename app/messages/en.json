@@ -422,6 +422,9 @@
         "forward": "Forwarded copy",
         "legacy": "Earlier delivery, original publication unverified",
         "revision": "Source revision {revision}",
+        "identityRule": "Identity rule revision {revision}",
+        "erratum": "Separate erratum for {publication}",
+        "replaces": "Issued separately to replace {publication}",
         "previous": "Previous",
         "next": "Next"
       },

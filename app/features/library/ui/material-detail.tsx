@@ -58,7 +58,7 @@ const deliverySource = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 })
 
-function VersionSources({ entry }: { entry: Entry }) {
+function VersionSources({ entry, vocabulary }: { entry: Entry; vocabulary: Vocabulary }) {
   const t = useTranslations('library.detail.sources')
   const format = useFormatter()
   const [page, setPage] = useState(0)
@@ -77,6 +77,13 @@ function VersionSources({ entry }: { entry: Entry }) {
         {data?.sources.map((row, i) => (
           <li key={i} className="py-2">
             <strong>{t(row.decision)}</strong>
+            {row.related && (
+              <p>
+                {t(row.related.kind, { publication: row.related.publication })} ·{' '}
+                {vocabulary.editions[row.related.edition] ?? row.related.edition} ·{' '}
+                {t('revision', { revision: row.related.revision })}
+              </p>
+            )}
             <p>
               {[
                 row.issuer,
@@ -88,6 +95,7 @@ function VersionSources({ entry }: { entry: Entry }) {
             </p>
             <p className="text-muted-foreground">
               {[
+                row.decision !== 'legacy' && t('identityRule', { revision: row.policy }),
                 row.channel,
                 format.dateTime(new Date(row.received), {
                   dateStyle: 'medium',
@@ -188,6 +196,7 @@ export function MaterialDetail({
         <DeliverySource entry={entry} />
         {['disclosure', 'collected'].includes(entry.material.content_origin) && (
           <VersionSources
+            vocabulary={vocabulary}
             key={[id, entry.version.version_no, entry.holding_id].join('/')}
             entry={entry}
           />

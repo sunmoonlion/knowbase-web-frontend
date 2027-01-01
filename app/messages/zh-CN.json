@@ -422,6 +422,9 @@
         "forward": "同版转发",
         "legacy": "历史送达，原发布待核",
         "revision": "源版本 {revision}",
+        "identityRule": "身份规则 · 修订 {revision}",
+        "erratum": "为{publication}另发的勘误",
+        "replaces": "另行发布，替代{publication}",
         "previous": "上一页",
         "next": "下一页"
       },

@@ -2204,7 +2204,14 @@ describe('LibraryWorkspace', () => {
         if (url.endsWith('/versions/1/sources?holding_id=' + item.holding_id + '&page=0')) {
           const source = {
             issuer: '机构甲',
-            publication: '定期报告',
+            publication: '独立编号乙',
+            policy: '2',
+            related: {
+              kind: 'replaces',
+              publication: '独立编号甲',
+              revision: '三',
+              edition: 'full',
+            },
             revision: '甲',
             received: '2026-12-29T06:30:00Z',
           }
@@ -2224,6 +2231,10 @@ describe('LibraryWorkspace', () => {
     expect(await within(section).findByText(/来源已更正/)).toBeInTheDocument()
     expect(section).toHaveTextContent('同版转发')
     expect(section).toHaveTextContent('relay')
+    expect(section).toHaveTextContent('身份规则 · 修订 2')
+    expect(section).toHaveTextContent('另行发布，替代独立编号甲')
+    expect(section).toHaveTextContent('源版本 三')
+    expect(within(section).queryByRole('link')).toBeNull()
     expect(section).not.toHaveTextContent('第 2 版')
   })
 
