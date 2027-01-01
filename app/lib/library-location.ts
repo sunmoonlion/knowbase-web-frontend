@@ -20,6 +20,7 @@ export function libraryLocation(search: Search) {
   const folder = search.get('folder')
   const folderOperation = search.get('folderOperation')
   const markOperation = search.get('markOperation')
+  const recycleOperation = search.get('recycleOperation')
   const favoriteOperation = search.get('favoriteOperation')
   const readingOperation = search.get('readingOperation')
   const descriptionOperation = search.get('descriptionOperation')
@@ -49,6 +50,7 @@ export function libraryLocation(search: Search) {
         folder,
         folderOperation,
         markOperation,
+        recycleOperation,
         favoriteOperation,
         readingOperation,
         organizationOperation,
@@ -59,6 +61,7 @@ export function libraryLocation(search: Search) {
     (holding !== null && (!version || !uuidPattern.test(holding))) ||
     (material !== null && search.getAll('from').includes('knowmart') && !holding) ||
     (folder !== null && folder !== 'unfiled' && !uuidPattern.test(folder)) ||
+    (recycleOperation !== null && !uuidPattern.test(recycleOperation)) ||
     (favoriteOperation !== null && !uuidPattern.test(favoriteOperation)) ||
     (descriptionOperation !== null && (!material || !uuidPattern.test(descriptionOperation))) ||
     (organizationOperation !== null && !uuidPattern.test(organizationOperation)) ||
@@ -76,6 +79,7 @@ export function libraryLocation(search: Search) {
     folder,
     folderOperation,
     markOperation,
+    recycleOperation,
     favoriteOperation,
     readingOperation,
     descriptionOperation,

@@ -83,6 +83,11 @@ export function UploadReview({
             ]
               .filter(Boolean)
               .join(' · ')
+            const option = c.same_content
+              ? t('reuse', { name: c.name, version: c.version_no })
+              : c.next_version === null
+                ? null
+                : t('asNewVersion', { name: c.name, version: c.next_version })
             return (
               <div key={c.material_id + c.version_no} className="space-y-1 border-t pt-2 break-all">
                 <Link
@@ -106,7 +111,7 @@ export function UploadReview({
                   )}{' '}
                   {hint}
                 </p>
-                {(c.same_content || c.append) && (
+                {option && (
                   <label className="flex items-center gap-2">
                     <input
                       type="radio"
@@ -114,9 +119,7 @@ export function UploadReview({
                       checked={choice === c}
                       onChange={() => update({ choice: c, process: false, selected: false })}
                     />
-                    {c.same_content
-                      ? t('reuse', { name: c.name, version: c.version_no })
-                      : t('asNewVersion', { name: c.name, version: c.version_no + 1 })}
+                    {option}
                   </label>
                 )}
               </div>

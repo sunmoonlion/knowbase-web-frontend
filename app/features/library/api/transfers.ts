@@ -1,5 +1,6 @@
 // One browser selection can outlive a tab. Only server receipts certify a save.
 import { z } from 'zod'
+import type { Row } from '../model/upload'
 import {
   uuid,
   supplement,
@@ -63,7 +64,11 @@ export async function withdraw(r: Pin, csrfToken: string) {
   if (result.state !== 'removed') throw new LibraryContractError()
   return result
 }
-export async function save(r: Pin, body: Record<string, unknown>, csrfToken: string) {
+export async function save(
+  r: Pick<Row, 'batch' | 'item' | 'choice'>,
+  body: Record<string, unknown>,
+  csrfToken: string,
+) {
   const result = parse(
     saved,
     await requestJson(address(r) + '/save', { method: 'POST', csrfToken, body }),
@@ -75,7 +80,8 @@ export async function save(r: Pin, body: Record<string, unknown>, csrfToken: str
     (result.action === 'new'
       ? result.version_no !== 1
       : result.material_id !== body.material_id ||
-        result.version_no !== Number(body.expected_version) + (result.action === 'append' ? 1 : 0))
+        result.version_no !==
+          (result.action === 'append' ? r.choice?.next_version : body.expected_version))
   )
     throw new LibraryContractError()
   return result

@@ -65,21 +65,27 @@ export const comparison = z.object({
   recognition: recognitionSchema,
   more: z.boolean(),
   candidates: z.array(
-    z.object({
-      material_id: uuid,
-      version_no: number.positive(),
-      same_name: z.boolean(),
-      same_content: z.boolean(),
-      public: z.boolean(),
-      append: z.boolean(),
-      name: z.string(),
-      subject: z.string().nullable(),
-      doc_type: z.string().nullable(),
-      edition: z.string(),
-      period_start: z.string().nullable(),
-      period_end: z.string().nullable(),
-      disclosed_on: z.string().nullable(),
-    }),
+    z
+      .strictObject({
+        material_id: uuid,
+        version_no: number.positive(),
+        same_name: z.boolean(),
+        same_content: z.boolean(),
+        public: z.boolean(),
+        next_version: number.positive().nullable(),
+        name: z.string(),
+        subject: z.string().nullable(),
+        doc_type: z.string().nullable(),
+        edition: z.string(),
+        period_start: z.string().nullable(),
+        period_end: z.string().nullable(),
+        disclosed_on: z.string().nullable(),
+      })
+      .refine(
+        (c) =>
+          c.next_version === null ||
+          (!c.same_content && !c.public && c.next_version > c.version_no),
+      ),
   ),
 })
 export type Transfer = z.infer<typeof row>

@@ -362,6 +362,7 @@ export function remember(
     | 'displayOperation'
     | 'folderOperation'
     | 'markOperation'
+    | 'recycleOperation'
     | 'favoriteOperation'
     | 'readingOperation'
     | 'descriptionOperation'

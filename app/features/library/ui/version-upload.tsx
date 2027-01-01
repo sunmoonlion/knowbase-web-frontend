@@ -84,22 +84,20 @@ export function VersionUpload({
       <p className="text-muted-foreground">{t('compareHint')}</p>
       {selection && (
         <p className="break-all">
-          {selection.file.name} · v{selection.expected} → v{selection.expected + 1}
+          {selection.file.name} · {t('compareAgainst', { version: selection.expected })}
         </p>
       )}
       {tooLarge && <p role="alert">{upload('tooLarge', { size: formatBytes(limit) })}</p>}
       {selection && changed && !locked && (
         <div className="space-y-2">
           <p role="alert">{t('reviewBase', { previous: selection.expected, latest })}</p>
-          {latest > selection.expected && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => select({ ...selection, expected: latest })}
-            >
-              {t('adoptBase', { latest })}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => select({ ...selection, expected: latest })}
+          >
+            {t('adoptBase', { latest })}
+          </Button>
         </div>
       )}
       <Button

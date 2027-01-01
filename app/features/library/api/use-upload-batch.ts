@@ -273,7 +273,7 @@ export function useUploadBatch(
             ...(changed
               ? {
                   comparison: undefined,
-                  previous: row.choice?.append
+                  previous: row.choice?.next_version
                     ? { material_id: row.choice.material_id, version_no: row.choice.version_no }
                     : undefined,
                   choice: undefined,

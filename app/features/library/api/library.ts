@@ -482,15 +482,12 @@ export function useReads(view: ReceiptView, enabled: boolean) {
   })
 }
 
-export function impactQuery(id: string) {
-  return {
+export function useImpact(id: string, enabled: boolean) {
+  return useQuery({
     queryKey: [...keys.entry(id), 'impact'],
     queryFn: () => get(impactSchema, `${material(id)}/impact`),
-  }
-}
-
-export function useImpact(id: string, enabled: boolean) {
-  return useQuery({ ...impactQuery(id), enabled })
+    enabled,
+  })
 }
 
 const prefUrl = BASE + '/display-preference'
@@ -873,10 +870,6 @@ export function useLibraryActions(csrfToken: string) {
       send(null, `${material(id)}/uses?${new URLSearchParams({ use })}`, 'DELETE'),
     onSuccess: refresh,
   })
-  const remove = useMutation({
-    mutationFn: ({ id }: { id: string }) => send(null, material(id), 'DELETE'),
-    onSuccess: refresh,
-  })
   const convert = useMutation({
     mutationFn: ({
       id,
@@ -899,7 +892,6 @@ export function useLibraryActions(csrfToken: string) {
     setLicense,
     show,
     hide,
-    remove,
     convert,
   }
 }

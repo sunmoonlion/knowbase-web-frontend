@@ -32,7 +32,15 @@ export const descriptionSchema = z.object({
 export const processingSchema = z.object({
   kind: z.enum(['text', 'pages', 'table']),
   rule: z.string().min(1),
-  status: z.enum(['available', 'queued', 'unconfirmed', 'ready', 'failed', 'withdrawn']),
+  status: z.enum([
+    'available',
+    'queued',
+    'unconfirmed',
+    'ready',
+    'failed',
+    'withdrawn',
+    'restricted',
+  ]),
   operation: z.uuid().nullable(),
   updated_at: isoDateTime.nullable(),
   rendition_no: z.number().int().positive().nullable(),

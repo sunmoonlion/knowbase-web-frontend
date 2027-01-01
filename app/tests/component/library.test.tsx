@@ -2917,27 +2917,44 @@ describe('LibraryWorkspace', () => {
     })
     expect((changes[0].headers as Record<string, string>)['X-CSRF-Token']).toBe('c'.repeat(32))
   })
-  it('批量删除显示逐份影响，第二份失败后只重试剩下的资料', async () => {
-    const rows = [entry('m-a', 'uploaded', 'a.txt'), entry('m-b', 'uploaded', 'b.txt')]
+  it('批量删除逐份预览并确认，第二份依赖有变时只重查剩下的资料', async () => {
+    const ids = [crypto.randomUUID(), crypto.randomUUID()]
+    const rows = ids.map((id, i) => entry(id, 'uploaded', i ? 'b.txt' : 'a.txt'))
     rows[1].material.description.subject = '000858.SZ'
     const deleted: string[] = []
+    const at = '2027-01-01T16:00:00Z'
+    const operations = new Set<string>()
     vi.stubGlobal(
       'fetch',
       routes((url, init) => {
         if (url.includes('/library/materials?')) return json(shelf(rows))
-        if (url.endsWith('/impact'))
-          return json({
-            market: false,
-            bound_experts: [],
-            frozen_experts: [],
-            other_holders: 1,
-            active_grants: 0,
-          })
-        if (init?.method === 'DELETE') {
-          deleted.push(url)
+        if (url.endsWith('/removal')) {
+          const material = url.split('/').at(-2)!
+          const i = ids.findIndex((id) => id === material)
+          const preview = (i ? (deleted.length >= 2 ? 'c' : 'b') : 'a').repeat(64)
+          if (init?.method !== 'POST')
+            return json({
+              material,
+              name: rows[i].material.name,
+              preview,
+              versions: [{ version: 1, size: 5, created: at, effects: ['purchase'] }],
+              folders: [],
+              policy_days: 30,
+            })
+          const body = JSON.parse(String(init.body))
+          if (body.preview !== preview || operations.has(body.operation)) return json({}, 422)
+          operations.add(body.operation)
+          deleted.push(material)
           return deleted.length === 2
-            ? json({ code: 'retry' }, 503)
-            : new Response(null, { status: 204 })
+            ? json({ code: 'dependency_changed' }, 409)
+            : json({
+                operation: body.operation,
+                record: body.operation,
+                revision: 1,
+                state: 'recycled',
+                action: 'remove',
+                at,
+              })
         }
         return undefined
       }),
@@ -2966,9 +2983,7 @@ describe('LibraryWorkspace', () => {
     expect(screen.getByLabelText('a.txt')).not.toBeChecked()
     expect(screen.getByLabelText('b.txt')).toBeChecked()
     await run()
-    await waitFor(() =>
-      expect(deleted.map((url) => url.split('/').pop())).toEqual(['m-a', 'm-b', 'm-b']),
-    )
+    await waitFor(() => expect(deleted).toEqual([ids[0], ids[1], ids[1]]))
   })
   it('opens the column and the material that a knowmart link points at', async () => {
     search = new URLSearchParams('category=purchased&material=m-buy')
@@ -3126,7 +3141,7 @@ describe('UploadPanel', () => {
             edition: 'full',
             same_name: true,
             same_content: false,
-            append: true,
+            next_version: mode === 'append-changed' && sent.length ? 3 : 2,
             public: false,
           }
           const second = url.endsWith('page=1')
@@ -3143,6 +3158,7 @@ describe('UploadPanel', () => {
                       same_name: false,
                       material_id: (entry.base as { material_id: string }).material_id,
                       version_no: 2,
+                      next_version: 4,
                     },
                   ]
                 : mode === 'append' || mode === 'append-changed'
@@ -3151,7 +3167,7 @@ describe('UploadPanel', () => {
                     ? [
                         second
                           ? same
-                          : { ...same, same_content: true, append: false, name: '历史版.pdf' },
+                          : { ...same, same_content: true, next_version: null, name: '历史版.pdf' },
                       ]
                     : [],
           })
@@ -3164,7 +3180,8 @@ describe('UploadPanel', () => {
           const receipt = {
             action: body.action,
             material_id: body.material_id ?? key,
-            version_no: body.action === 'append' ? body.expected_version + 1 : 1,
+            version_no:
+              mode === 'append-lost' ? 4 : body.action === 'append' ? body.expected_version + 1 : 1,
             folder: body.folder,
             process: body.process,
           }
@@ -3391,7 +3408,7 @@ describe('UploadPanel', () => {
       }
       expect(screen.getByText(/从第 1 版发起，当前可比对的是第 2 版/)).toBeVisible()
       expect(screen.getByText(/名称与内容均不同/)).toBeVisible()
-      const append = screen.getByRole('radio', { name: /旧名称.pdf.*第 3 版/ })
+      const append = screen.getByRole('radio', { name: /旧名称.pdf.*第 4 版/ })
       expect(append).not.toBeChecked()
       fireEvent.click(append)
       fireEvent.click(screen.getByLabelText(/免费提取正文/))
@@ -3411,7 +3428,7 @@ describe('UploadPanel', () => {
       expect(screen.queryByRole('button', { name: '上传' })).toBeNull()
       expect(push).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: t.check }))
-      const saved = /查看已保存的第 3 版/
+      const saved = /查看已保存的第 4 版/
       const link = await screen.findByRole('link', { name: saved })
       expect(link.getAttribute('href')).toContain(material_id)
       failures.push(503, 403)
@@ -3566,7 +3583,7 @@ describe('UploadPanel', () => {
       expect(submit).toBeDisabled()
       expect(writes).toEqual([])
       fireEvent.click(accept)
-      expect(panel.getByText('新版.pdf · v2 → v3')).toBeVisible()
+      expect(panel.getByText('新版.pdf · 与第 2 版比对')).toBeVisible()
       expect(writes).toEqual([])
       fireEvent.click(submit)
       await waitFor(() => expect(pins).toHaveLength(1))
@@ -3921,6 +3938,27 @@ describe('ProcessingPanel', () => {
     rendition_no: null,
   }
   const panel = <ProcessingPanel id="item" version={2} csrfToken="test" />
+  it('正文受限时只保留仍可办的表格读法', async () => {
+    const calls = vi.fn(async () =>
+      json([
+        {
+          ...offer,
+          kind: 'text',
+          rule: 'pdf-text-1',
+          status: 'restricted',
+          quote: null,
+          fee_minor: null,
+        },
+        offer,
+      ]),
+    )
+    vi.stubGlobal('fetch', calls)
+    page(panel)
+    expect(await screen.findByText(/正文 · 按处置决定暂停使用/)).toBeVisible()
+    expect(screen.getByRole('button', { name: '确认免费提取表格' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /正文/ })).toBeNull()
+    expect(calls).toHaveBeenCalledTimes(1)
+  })
   it('确认丢回包后按号查，刷新失败保留回执，重开可撤回', async () => {
     let op = ''
     let writes = 0

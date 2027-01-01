@@ -1,7 +1,7 @@
 'use client'
 import { classificationCriteria, type SearchGroup } from '@/contracts/specialty'
 
-import { useQueries } from '@tanstack/react-query'
+import { Removal, RecycleSession } from './recycle'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import {
@@ -21,11 +21,9 @@ import { Input } from '@/components/ui/input'
 import { Link, useRouter } from '@/i18n/navigation'
 
 import {
-  impactQuery,
   usePreference,
   useEntries,
   useEntry,
-  useLibraryActions,
   useUsage,
   useVersions,
   useVocabulary,
@@ -53,7 +51,7 @@ import { OrganizationDesk } from './organization'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
 import { CorrectionPanel } from './correction-panel'
-import { ImpactList, MaterialDetail } from './material-detail'
+import { MaterialDetail } from './material-detail'
 
 const selectClass = 'h-8 rounded-lg border border-input bg-transparent px-2 text-sm'
 
@@ -281,7 +279,6 @@ function KnowledgeShelf({
   const vocabulary = useVocabulary()
   const usage = useUsage()
   const visibility = usePreference()
-  const actions = useLibraryActions(csrfToken)
   const [conditions, setConditions] = useState(
     initial?.conditions ?? {
       directory: EMPTY_FILTERS,
@@ -327,17 +324,10 @@ function KnowledgeShelf({
   const selectedRows = shown.filter((e) => pickedIds.has(rowKey(e)))
   const checked = [...new Set(selectedRows.map((e) => e.material.material_id))]
   const targets = selectedRows.map(targetOf)
-  const [reviewIds, setReviewIds] = useState<string[]>([])
   if (scope !== classification) {
     setScope(classification)
     resetSelection()
   }
-  const reviewing =
-    reviewIds.length > 0 &&
-    reviewIds.length === checked.length &&
-    reviewIds.every((id) => checked.includes(id))
-  const impacts = useQueries({ queries: reviewing ? reviewIds.map(impactQuery) : [] })
-  const [deleting, setDeleting] = useState(false)
   const ambiguous = !version && pinned.isSuccess && pinned.data.visible_version_count > 1
   const current = pinned.isSuccess && !ambiguous ? pinned.data : null
   const narrow = useSyncExternalStore(
@@ -374,7 +364,6 @@ function KnowledgeShelf({
   const unconfirmed = entries.data?.unconfirmed ?? 0
   function resetSelection() {
     setChecked([])
-    setReviewIds([])
   }
   const go = (
     nextCategory: string | null,
@@ -390,22 +379,6 @@ function KnowledgeShelf({
   const set = (patch: Partial<Filters>) => {
     resetSelection()
     setConditions({ ...conditions, [mode]: { ...filters, ...patch } })
-  }
-
-  async function removeChecked() {
-    if (deleting || !reviewing || !impacts.every((q) => q.isSuccess && !q.isFetching)) return
-    setDeleting(true)
-    setReviewIds([])
-    try {
-      for (const id of checked) {
-        await actions.remove.mutateAsync({ id })
-        setChecked((ids) => ids.filter((other) => !other.startsWith(id + ':')))
-      }
-    } catch {
-      // The mutation supplies the error for ErrorNote and successful items are already unchecked.
-    } finally {
-      setDeleting(false)
-    }
   }
 
   const shelf = (
@@ -468,7 +441,6 @@ function KnowledgeShelf({
           router.replace(paths.library(category, null, null, value))
         }}
         onResult={(items) => {
-          setReviewIds([])
           setChecked(
             items
               .filter((row) => row.status === 'missing_source' || row.status === 'unavailable')
@@ -535,44 +507,15 @@ function KnowledgeShelf({
         >
           <DisplayChange
             rows={targets}
-            key={selectedRows.map(rowKey).join(',')}
+            key={'display:' + selectedRows.map(rowKey).join(',')}
             csrfToken={csrfToken}
           />
-          <Button
-            type="button"
-            size="xs"
-            variant="destructive"
-            disabled={deleting || reviewing}
-            onClick={() => setReviewIds(checked)}
-          >
-            {t('bulkDelete')}
-          </Button>
-          {reviewing && (
-            <div className="w-full space-y-2">
-              <p>{t('bulkDeleteConfirm', { count: reviewIds.length })}</p>
-              {impacts.map((q, i) => (
-                <div key={reviewIds[i]}>
-                  <strong>
-                    {shown.find((e) => e.material.material_id === reviewIds[i])?.material.name}
-                  </strong>
-                  {q.data && <ImpactList impact={q.data} />}
-                  <ErrorNote error={q.error} />
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={!impacts.every((q) => q.isSuccess && !q.isFetching)}
-                onClick={removeChecked}
-              >
-                {t('confirmDelete')}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setReviewIds([])}>
-                {t('cancelDelete')}
-              </Button>
-            </div>
-          )}
-          <ErrorNote error={actions.remove.error} />
+          <Removal
+            bulk
+            key={selectedRows.map(rowKey).join(',')}
+            ids={checked}
+            done={(id) => setChecked((ids) => ids.filter((key) => !key.startsWith(id + ':')))}
+          />
         </section>
       ) : null}
 
@@ -638,10 +581,7 @@ function KnowledgeShelf({
               vocabulary={vocabulary.data}
               dragged={byType ? null : dragged}
               selectedIds={selectedIds}
-              setChecked={(ids) => {
-                setReviewIds([])
-                setChecked(ids)
-              }}
+              setChecked={setChecked}
               onOpen={(entry, trigger) => {
                 anchor.current = { trigger, top: window.scrollY }
                 go(category, entry.material.material_id, entry.version.version_no, entry.holding_id)
@@ -710,13 +650,7 @@ function KnowledgeShelf({
           >
             {t('batch')}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11"
-            disabled={deleting}
-            onClick={resetSelection}
-          >
+          <Button type="button" variant="ghost" className="min-h-11" onClick={resetSelection}>
             {t('deselect')}
           </Button>
         </div>
@@ -742,7 +676,9 @@ function KnowledgeShelf({
           : null
       }
     >
-      {shelf}
+      <RecycleSession csrfToken={csrfToken} initial={location?.recycleOperation}>
+        {shelf}
+      </RecycleSession>
     </OrganizationDesk>
   )
 }

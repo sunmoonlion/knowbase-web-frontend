@@ -1,4 +1,5 @@
 'use client'
+import { Removal } from './recycle'
 
 import { z } from 'zod'
 import { CrossAppLink } from '@/components/common/cross-app-link'
@@ -217,9 +218,7 @@ export function MaterialDetail({
           version={String(entry.version.version_no)}
         />
         {entry.material.mine ? <HistorySection id={id} /> : null}
-        {entry.material.mine ? (
-          <DeleteSection entry={entry} actions={actions} onDeleted={onClose} />
-        ) : null}
+        {entry.material.mine ? <Removal ids={[id]} done={onClose} /> : null}
       </VersionReader>
     </article>
   )
@@ -497,7 +496,7 @@ function LicenseSection({ entry, actions }: { entry: Entry; actions: Actions }) 
               <span>{t('attest', { license: t(target) })}</span>
             </label>
           ) : null}
-          {lowering && impact.data ? <ImpactList impact={impact.data} lowering /> : null}
+          {lowering && impact.data ? <ImpactList impact={impact.data} /> : null}
           <Button
             type="button"
             size="sm"
@@ -521,16 +520,10 @@ function LicenseSection({ entry, actions }: { entry: Entry; actions: Actions }) 
   )
 }
 
-export function ImpactList({
-  impact,
-  lowering = false,
-}: {
-  impact: NonNullable<ReturnType<typeof useImpact>['data']>
-  lowering?: boolean
-}) {
+function ImpactList({ impact }: { impact: NonNullable<ReturnType<typeof useImpact>['data']> }) {
   const t = useTranslations('library.impact')
   const lines = [
-    impact.market ? t(lowering ? 'marketLowering' : 'market') : null,
+    impact.market ? t('marketLowering') : null,
     impact.bound_experts.length ? t('bound', { list: impact.bound_experts.join('、') }) : null,
     impact.frozen_experts.length ? t('frozen', { list: impact.frozen_experts.join('、') }) : null,
     impact.other_holders ? t('holders', { count: impact.other_holders }) : null,
@@ -680,51 +673,6 @@ function HistorySection({ id }: { id: string }) {
           ))}
         </ul>
       ) : null}
-    </section>
-  )
-}
-
-function DeleteSection({
-  entry,
-  actions,
-  onDeleted,
-}: {
-  entry: Entry
-  actions: Actions
-  onDeleted: () => void
-}) {
-  const t = useTranslations('library.delete')
-  const [asking, setAsking] = useState(false)
-  const impact = useImpact(entry.material.material_id, asking)
-  return (
-    <section className={sectionClass}>
-      {!asking ? (
-        <Button type="button" variant="destructive" size="sm" onClick={() => setAsking(true)}>
-          {t('start')}
-        </Button>
-      ) : (
-        <div className="space-y-2 text-sm">
-          <p>{t('explain')}</p>
-          {impact.data ? <ImpactList impact={impact.data} /> : null}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={!impact.data || actions.remove.isPending}
-              onClick={() =>
-                actions.remove.mutate({ id: entry.material.material_id }, { onSuccess: onDeleted })
-              }
-            >
-              {t('confirm')}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => setAsking(false)}>
-              {t('cancel')}
-            </Button>
-          </div>
-        </div>
-      )}
-      <ErrorNote error={actions.remove.error ?? impact.error} />
     </section>
   )
 }
