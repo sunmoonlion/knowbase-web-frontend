@@ -15,6 +15,7 @@ import {
   SettingsPanel,
   UploadPanel,
 } from '@/features/library'
+import { MenuOwner } from '@/components/platform/owner-boundary'
 import { LibraryWorkspace } from '@/app/[locale]/(dashboard)/library/workspace'
 import { FavoritePanel } from '@/features/library/ui/favorite-panel'
 import { ProcessingPanel } from '@/features/library/ui/processing-panel'
@@ -4522,4 +4523,26 @@ describe('查询本人核验依据', () => {
     await screen.findByText('核验地址不完整或有冲突，请从原需求或资料版本重新打开。')
     expect(calls).toEqual([])
   })
+})
+
+it('从我的知识按本人权限打开图谱，空状态不请求来源', async () => {
+  const requests: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    routes((url) => {
+      if (url.includes('/library/objects')) {
+        requests.push(url)
+        return json([])
+      }
+    }),
+  )
+  page(
+    <MenuOwner.Provider value={crypto.randomUUID()}>
+      <LibraryWorkspace csrfToken="csrf" />
+    </MenuOwner.Provider>,
+  )
+  expect(requests).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: '图谱' }))
+  expect(await screen.findByText('暂无可查看的对象。')).toBeVisible()
+  expect(requests).toEqual(['/api/web/v1/library/objects'])
 })

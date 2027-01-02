@@ -87,7 +87,7 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data
 }
 
-async function get<T>(schema: z.ZodType<T>, path: string): Promise<T> {
+export async function get<T>(schema: z.ZodType<T>, path: string): Promise<T> {
   return parse(schema, await requestJson<unknown>(path))
 }
 

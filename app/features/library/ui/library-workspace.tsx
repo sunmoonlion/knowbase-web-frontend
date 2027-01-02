@@ -40,6 +40,7 @@ import { ShelfFilters } from './shelf-filters'
 import { ShelfResults, rowKey, targetOf } from './shelf-results'
 import { ReadingOffers } from './reading-reference'
 import { MarkActions } from './reading-marks'
+import { GraphPanel } from './object-browser'
 import { FavoritePanel } from './favorite-panel'
 import { LibraryFolders, type FolderDrag } from './library-folders'
 import { useAssetFilters, type ResearchFilter } from './asset-filters'
@@ -389,6 +390,7 @@ function KnowledgeShelf({
 
   const shelf = (
     <DisplaySession csrfToken={csrfToken} rows={shown.map(targetOf)} setChecked={setChecked}>
+      <GraphPanel csrfToken={csrfToken} />
       <FavoritePanel csrfToken={csrfToken} initial={location?.favoriteOperation ?? null} />
       {usage.data ? (
         <section aria-label={t('space')} className="space-y-1">
