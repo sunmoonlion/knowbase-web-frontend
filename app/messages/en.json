@@ -117,7 +117,8 @@
       "upload": "Upload",
       "consents": "Permissions",
       "subscriptions": "My subscriptions",
-      "settings": "Settings"
+      "settings": "Settings",
+      "contributions": "My contributions"
     }
   },
   "pages": {
@@ -136,6 +137,10 @@
     "settings": {
       "title": "Settings",
       "lead": "Account-level options."
+    },
+    "contributions": {
+      "title": "My contributions",
+      "lead": "Review the exact copy you want to offer for free. Your original remains private."
     }
   },
   "library": {
@@ -1458,6 +1463,79 @@
         "currency": "Currency",
         "period": "Period end"
       }
+    },
+    "contributions": {
+      "start": "Apply to publish version {version}",
+      "draftHelp": "Select only what readers may see for free. Your private title, folders and notes stay private. Explain your rights below. A draft can be saved with only a title.",
+      "version": "Version {version}",
+      "original": "Check original in a new tab",
+      "switch": "You changed from version {prior} to version {version}. Confirm the file and permission again.",
+      "file": "Include the entire original file for version {version}. Reviewers and readers can save a copy, including any embedded information.",
+      "sign": "Show a byline",
+      "proof": "Rights or permission reference · visible to reviewers only",
+      "save": "Save draft and preview",
+      "closeEdit": "Close editor",
+      "refresh": "Check again",
+      "loading": "Checking the current record…",
+      "impact": "What changes if you cancel",
+      "independent": "Other approved sources for this version · {count}",
+      "last": "No other approved contribution covers this version.",
+      "kept": "Still permitted by another source",
+      "removed": "No longer covered by this contribution",
+      "private": "The private version and your access stay unchanged.",
+      "current": "Current application",
+      "revision": "Revision {revision}",
+      "application": "Application {id}",
+      "event": "Catalogue event {event}",
+      "awaiting": "Approved. Waiting for the catalogue receipt. No need to resubmit.",
+      "updating": "Your permission has ended. Catalogue update pending. Other independent permissions still apply.",
+      "wait": "Review in progress. You can withdraw while awaiting a decision.",
+      "refused": "Review ended. Your private material is unchanged.",
+      "confirm": {
+        "submit": "Confirm this copy",
+        "withdraw": "Confirm withdrawal",
+        "cancel": "End this permission"
+      },
+      "check": {
+        "submit": "Confirm that the reader copy above, including any selected file, may be published for free.",
+        "withdraw": "End this application without changing the private material?",
+        "cancel": "Cancel this contribution only? Saved copies and past receipts cannot be recalled."
+      },
+      "back": "Go back",
+      "submit": "Submit this version",
+      "edit": "Edit draft",
+      "correct": "Make corrections",
+      "withdraw": "Withdraw application",
+      "cancel": "Cancel public access",
+      "versionLink": "Open original · version {version}",
+      "failed": "We could not verify this record. Check your account and try again.",
+      "list": "Recent applications",
+      "related": "Applications for this material",
+      "empty": "No applications here. Open a version in My knowledge to start.",
+      "all": "My contributions",
+      "next": "Next page",
+      "library": "My knowledge",
+      "error": {
+        "invalid": "Check the fields or reopen the original application.",
+        "changed": "This record changed. Check the latest version before continuing.",
+        "storage": "This tab cannot save a lookup number. Check browser storage.",
+        "denied": "Your account cannot continue this action."
+      },
+      "saving": "Saving…",
+      "receipt": "Operation receipt",
+      "operation": "Operation {id}",
+      "lookup": "Looking up this operation…",
+      "unknown": "No confirmed result yet. Check this number again without resubmitting.",
+      "checkId": "Check original number",
+      "recorded": "Recorded at revision {revision} · {state}",
+      "state": {
+        "draft": "Draft",
+        "pending": "Awaiting review",
+        "correction": "Changes requested",
+        "rejected": "Not approved",
+        "approved": "Approved · awaiting display",
+        "withdrawn": "Withdrawn"
+      }
     }
   },
   "supply": {
@@ -1601,6 +1679,8 @@
       "method": "Method reference",
       "trial": "Trial evidence",
       "unconfirmed": "Unconfirmed receipt",
+      "contribution": "Approved public contribution",
+      "contribution_review": "Contribution under review",
       "processing_permission": "Processing permission for this edition"
     },
     "version": "Version {version}",
@@ -1608,6 +1688,49 @@
       "erase": "Erase the original and derived data",
       "release": "Remove only my relation. Independent rights remain valid.",
       "review": "Hold erasure for review"
+    }
+  },
+  "contributionCopy": {
+    "copy": "Reader copy",
+    "by": "By {name}",
+    "file": "Attachment · {media} · {bytes} bytes",
+    "from": "Source · {source}",
+    "action": {
+      "approve": "Approved",
+      "return": "Changes requested",
+      "reject": "Not approved"
+    },
+    "field": {
+      "title": "Title",
+      "body": "Text",
+      "source": "Source",
+      "permission": "Permission",
+      "signature": "Byline",
+      "attachment": "Attachment",
+      "version": "Material version"
+    },
+    "change": "Please correct",
+    "allowed": "Accepted materials",
+    "review": "Review information · hidden from readers",
+    "permission": {
+      "unknown": "Permission to publish is unverified",
+      "creator": "I created this content and may publish it",
+      "license": "I have permission to publish this content"
+    },
+    "anonymous": "No byline",
+    "noFile": "No attachment",
+    "edition": "Original · version {version}",
+    "fingerprint": "Reader copy · SHA-256",
+    "reviewed": "Version {version} · submission {revision}",
+    "current": "Reader copy · version {version}",
+    "previous": "Previous submission · version {version}",
+    "missing": {
+      "permission": "Confirm the right to publish.",
+      "evidence": "Explain the permission or provide a reference.",
+      "body": "Include public text or an attachment.",
+      "source": "Provide the original source for readers.",
+      "unavailable": "This version is unavailable. Check the current rights.",
+      "changed": "Rights have changed. Check this version and save a new draft."
     }
   }
 }

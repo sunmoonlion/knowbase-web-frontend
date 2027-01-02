@@ -34,6 +34,8 @@ export const reason = z.enum([
   'reference',
   'evidence',
   'sharing',
+  'contribution',
+  'contribution_review',
   'supply',
   'restriction',
   'method',

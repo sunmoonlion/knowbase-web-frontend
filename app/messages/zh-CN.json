@@ -117,7 +117,8 @@
       "upload": "上传",
       "consents": "我的授权",
       "subscriptions": "我的订阅",
-      "settings": "设置"
+      "settings": "设置",
+      "contributions": "我的贡献"
     }
   },
   "pages": {
@@ -136,6 +137,10 @@
     "settings": {
       "title": "设置",
       "lead": "账号级的选项。"
+    },
+    "contributions": {
+      "title": "我的贡献",
+      "lead": "逐版核对免费公开的内容、送审结果和公开范围。私人原稿仍由本人管理。"
     }
   },
   "library": {
@@ -1458,6 +1463,79 @@
         "currency": "币种",
         "period": "期末"
       }
+    },
+    "contributions": {
+      "start": "申请公开第 {version} 版",
+      "draftHelp": "只填写允许免费公开的内容。私人标题、目录和批注不会自动带入。只填标题也可以保存草稿。",
+      "version": "第 {version} 版",
+      "original": "新页核对原稿",
+      "switch": "已从第 {prior} 版改选第 {version} 版，请重新核对附件和公开许可。",
+      "file": "附上第 {version} 版的完整原文件。经办人和获准的读者可以保存附件，文件内的隐藏信息也会一并交付。",
+      "sign": "公开署名",
+      "proof": "权利说明或许可凭据，仅用于审核",
+      "save": "保存草稿并预览",
+      "closeEdit": "退出编辑",
+      "refresh": "重新核对",
+      "loading": "正在核对当前记录…",
+      "impact": "取消公开的影响",
+      "independent": "本版另有 {count} 份已批准的公开依据。",
+      "last": "本版没有其他已批准的贡献依据。",
+      "kept": "仍有独立依据允许公开",
+      "removed": "本项撤回后不再允许公开",
+      "private": "私人原稿和本人使用范围保持不变。",
+      "current": "当前申请",
+      "revision": "修订 {revision}",
+      "application": "申请号 {id}",
+      "event": "目录事件号 {event}",
+      "awaiting": "已通过，待展示。平台正在核对目录回执，无需再次送审。",
+      "updating": "本项公开依据已停用，目录更新中。其他独立依据仍分别有效。",
+      "wait": "审核中。经办人作出决定前，可以撤回本申请。",
+      "refused": "本次审核已结束，私人原稿保持不变。",
+      "confirm": {
+        "submit": "确认送审本版",
+        "withdraw": "确认撤回申请",
+        "cancel": "确认取消本项公开"
+      },
+      "check": {
+        "submit": "请确认上方副本和已选择的附件都有权免费公开。",
+        "withdraw": "撤回后本次申请结束，私人原稿不变。",
+        "cancel": "仅停用这份公开依据。已保存的副本和历史回执仍会保留。"
+      },
+      "back": "返回核对",
+      "submit": "提交本版",
+      "edit": "修改草稿",
+      "correct": "按意见补正",
+      "withdraw": "撤回申请",
+      "cancel": "取消公开",
+      "versionLink": "查看私人原稿第 {version} 版",
+      "failed": "暂时无法核对当前记录，请确认登录账号后重查。",
+      "list": "最近变更的申请",
+      "related": "这份资料的申请",
+      "empty": "这里还没有申请。可从「我的知识」的版本详情申请公开。",
+      "all": "我的贡献",
+      "next": "下一页",
+      "library": "我的知识",
+      "error": {
+        "invalid": "请检查填写内容，或从原申请重新打开。",
+        "changed": "申请或许可已变，请重新核对当前修订。",
+        "storage": "当前标签页无法保存查回号，请检查浏览器存储。",
+        "denied": "当前身份不能继续办理，请重新核对。"
+      },
+      "saving": "正在保存…",
+      "receipt": "办理回执",
+      "operation": "操作号 {id}",
+      "lookup": "正在按原号查回…",
+      "unknown": "暂未查到确定结果。请继续按原号核对，无需再次提交。",
+      "checkId": "按原号查回",
+      "recorded": "办理时为修订 {revision} · {state}",
+      "state": {
+        "draft": "草稿",
+        "pending": "待审核",
+        "correction": "待补正",
+        "rejected": "未通过",
+        "approved": "已通过，待展示",
+        "withdrawn": "已撤回"
+      }
     }
   },
   "supply": {
@@ -1601,6 +1679,8 @@
       "method": "方法引用",
       "trial": "试跑证据",
       "unconfirmed": "有待核回执",
+      "contribution": "已批准的公开依据",
+      "contribution_review": "贡献正在审核",
       "processing_permission": "本版加工许可"
     },
     "version": "第 {version} 版",
@@ -1608,6 +1688,49 @@
       "erase": "清除原件及派生内容",
       "release": "仅解除本人关系，独立权利继续有效",
       "review": "暂停清除，交经办人核对"
+    }
+  },
+  "contributionCopy": {
+    "copy": "读者可见副本",
+    "by": "署名　{name}",
+    "file": "附件 · {media} · {bytes} 字节",
+    "from": "出处　{source}",
+    "action": {
+      "approve": "已通过",
+      "return": "退回补正",
+      "reject": "未通过"
+    },
+    "field": {
+      "title": "标题",
+      "body": "正文",
+      "source": "出处",
+      "permission": "公开许可",
+      "signature": "署名",
+      "attachment": "附件",
+      "version": "资料版本"
+    },
+    "change": "请补正",
+    "allowed": "可补材料",
+    "review": "审核信息，仅本人和经办人可见",
+    "permission": {
+      "unknown": "尚未确认公开许可",
+      "creator": "本人创作且有权公开",
+      "license": "已获许可公开所选内容"
+    },
+    "anonymous": "不署名",
+    "noFile": "不带附件",
+    "edition": "原稿第 {version} 版",
+    "fingerprint": "披露摘要 · SHA-256",
+    "reviewed": "资料第 {version} 版 · 送审修订 {revision}",
+    "current": "读者可见副本 · 第 {version} 版",
+    "previous": "上次送审副本 · 第 {version} 版",
+    "missing": {
+      "permission": "请确认有权免费公开。",
+      "evidence": "请填写权利说明或许可凭据。",
+      "body": "请填写可公开正文，或附上获准公开的附件。",
+      "source": "请填写读者可见的原始出处。",
+      "unavailable": "本版已不可用，请核对当前持有和许可。",
+      "changed": "许可已变，请重新核对资料版本并保存草稿。"
     }
   }
 }

@@ -18,6 +18,13 @@
     "method_kind",
     "method_holding"
   ],
+  "contributions": [
+    "material",
+    "version",
+    "application",
+    "operation",
+    "after"
+  ],
   "consents": [
     "material_id",
     "version_no",

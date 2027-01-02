@@ -400,6 +400,7 @@ export const paths = {
     if (folder && folder !== 'unfiled') query.set('folder', folder)
     return query.size ? '/upload?' + query : '/upload'
   },
+  contributions: '/contributions',
   consents: '/consents',
   settings: '/settings',
 }

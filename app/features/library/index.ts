@@ -1,6 +1,7 @@
 export { SupplyResult } from './ui/supply-result'
 export { SubscriptionOrders } from './ui/subscription-orders'
 export { SubscriptionScope } from './ui/subscription-scope'
+export { Contributions } from './ui/contributions'
 export { ConsentsPanel } from './ui/consents-panel'
 export { useLibraryWorkspace } from './ui/library-workspace'
 export { SettingsPanel } from './ui/settings-panel'

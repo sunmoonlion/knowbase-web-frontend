@@ -9,6 +9,37 @@ export function methodLink(kind: MethodKind, id?: string) {
 
 export const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 
+type ContributionLocation =
+  | { material: string; version: number }
+  | { application: string }
+  | { operation: string }
+  | { after: string | null }
+
+export function contributionLocation(
+  search: Pick<URLSearchParams, 'get' | 'size'>,
+): ContributionLocation | null {
+  if (!search.size) return { after: null }
+  if (search.size === 1) {
+    const application = search.get('application')
+    const operation = search.get('operation')
+    const after = search.get('after')
+    if (application && uuidPattern.test(application)) return { application }
+    if (operation && uuidPattern.test(operation)) return { operation }
+    if (after && uuidPattern.test(after)) return { after }
+  }
+  const material = search.get('material')
+  const version = search.get('version')
+  if (
+    search.size === 2 &&
+    material &&
+    uuidPattern.test(material) &&
+    version &&
+    /^[1-9][0-9]{0,8}$/.test(version)
+  )
+    return { material, version: Number(version) }
+  return null
+}
+
 type Search = Pick<URLSearchParams, 'get' | 'getAll'>
 
 // 登录回程和已登录页面共用。冲突或残缺的版本定位不能退到最新一版。

@@ -12,6 +12,7 @@ import type { MethodKind } from '@/contracts/library'
 
 const NAV = [
   { href: '/subscriptions', key: 'subscriptions' },
+  { href: '/contributions', key: 'contributions' },
   { href: '/consents', key: 'consents' },
   { href: '/settings', key: 'settings' },
 ] as const

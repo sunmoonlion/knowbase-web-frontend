@@ -1,5 +1,5 @@
 import { uploadRef } from '@/contracts/cross-app'
-import { libraryLocation, uuidPattern } from '../library-location'
+import { contributionLocation, libraryLocation, uuidPattern } from '../library-location'
 import fields from './return-fields.json'
 
 type Query = Record<string, string | string[] | undefined>
@@ -39,6 +39,7 @@ function locationPath(locale: string, page: keyof typeof fields, entries: URLSea
       !uuidPattern.test(query.get('shareOperation') ?? ''))
   )
     return path
+  if (page === 'contributions' && !contributionLocation(query)) return path
   if (page === 'library' && !libraryLocation(entries)) return path
   return query.size ? `${path}?${query}` : path
 }

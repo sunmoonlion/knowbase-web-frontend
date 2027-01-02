@@ -170,8 +170,9 @@ export function MaterialDetail({
   vocabulary: Vocabulary
   csrfToken: string
   onClose: () => void
-}) {
+}): React.JSX.Element {
   const t = useTranslations('library.detail')
+  const offer = useTranslations('library.contributions')
   const tc = useTranslations('library.shelf.basisNames')
   const holding = libraryLocation(useSearchParams())?.holding ?? null
   const id = entry.material.material_id
@@ -195,6 +196,14 @@ export function MaterialDetail({
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
         <OrganizationButton />
         <DeliverySource entry={entry} />
+        {entry.material.mine && entry.material.content_origin === 'upload' && (
+          <Link
+            className="text-primary inline-flex min-h-11 items-center underline"
+            href={paths.contributions + '?material=' + id + '&version=' + entry.version.version_no}
+          >
+            {offer('start', { version: entry.version.version_no })}
+          </Link>
+        )}
         {['disclosure', 'collected'].includes(entry.material.content_origin) && (
           <VersionSources
             vocabulary={vocabulary}

@@ -9,6 +9,27 @@ describe('登录之后回到哪', () => {
       '/zh-CN/consents?view=received&days=30',
     )
   })
+  it('贡献按原版进入，查回只带一个原号', () => {
+    const id = '81db5701-8a6a-4204-afaa-051bcc840e83'
+    const path = '/zh-CN/contributions'
+    for (const ref of [
+      'application=' + id,
+      'operation=' + id,
+      'after=' + id,
+      'material=' + id + '&version=4',
+    ]) {
+      expect(nextPath('zh-CN', path + '?' + ref + '&source=private')).toBe(path + '?' + ref)
+    }
+    for (const bad of [
+      'material=' + id,
+      'version=4',
+      'operation=broken',
+      'operation=' + id + '&operation=' + id,
+      'application=' + id + '&operation=' + id,
+    ]) {
+      expect(nextPath('zh-CN', path + '?' + bad)).toBe(path)
+    }
+  })
   it('别的一律回默认页', () => {
     for (const bad of [
       undefined,
