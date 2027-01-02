@@ -8,9 +8,11 @@ import { GraphFailure, Paging } from '@/components/common/object-view'
 import type { Association, Choice, Sheet } from '@/contracts/personal-objects'
 import { suffix } from '@/lib/object-queries'
 import { type Focus, useAssociations, useDecision } from '../api/personal-objects'
+import { ConnectionEditor } from './connection-editor'
 import { AssociationEditor, Name, roles } from './association-editor'
 
 const states = {
+  conflict: ['有效期冲突，待核对', 'Overlapping claims. Review required'],
   automatic: ['标识唯一，自动关联', 'Linked by identifier'],
   linked: ['本人已关联', 'Linked by you'],
   pending: ['待核对', 'For review'],
@@ -19,6 +21,7 @@ const states = {
   excluded: ['已排除这一组合', 'Pair excluded'],
 }
 const actions = {
+  connect: ['已确认个人关系', 'Personal relation confirmed'],
   link: ['已关联', 'Linked'],
   create: ['已新建并关联', 'Created and linked'],
   exclude: ['已排除', 'Excluded'],
@@ -82,6 +85,7 @@ const fields: Record<string, [string, string]> = {
   title: ['资料名称', 'Title'],
   issuer: ['来源主体', 'Issuer'],
   subject: ['资料主体', 'Subject'],
+  relation: ['智能整理关系候选', 'Suggested relation'],
   entity: ['智能整理候选', 'Suggested by AI'],
 }
 function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Element {
@@ -90,6 +94,7 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
   const object = target ?? clue.suggestion
   const span = term ?? clue.term
   const citation = clue.citation
+  const edge = row.connection
   return (
     <>
       <header className="flex flex-wrap items-baseline justify-between gap-1">
@@ -115,7 +120,10 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
             {sheet.title} · {zh ? '第 ' + sheet.version + ' 版' : 'v' + sheet.version}
           </Link>
           <p>
-            {fields[clue.field]?.[n] ?? clue.field} · {clue.value}
+            {fields[clue.field]?.[n] ?? clue.field} ·{' '}
+            {citation?.pair
+              ? [citation.pair.left, clue.value, citation.pair.right].join(' → ')
+              : clue.value}
           </p>
           {(clue.period_start || clue.period_end) && (
             <p>
@@ -167,7 +175,27 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
         </div>
         {object && (
           <div className="min-w-0 space-y-1">
-            <p>{role ? roles[role][n] : zh ? '候选对象' : 'Candidate object'}</p>
+            {edge && (
+              <>
+                <p>{zh ? '起点' : 'From'}</p>
+                <Name item={edge.origin} zh={zh} />
+                <strong>→ {edge.label} →</strong>
+                <p className="text-xs">
+                  {zh ? '规则修订' : 'Rule'} · {edge.domain} · {edge.rule}
+                </p>
+              </>
+            )}
+            <p>
+              {edge
+                ? zh
+                  ? '终点'
+                  : 'To'
+                : role
+                  ? roles[role][n]
+                  : zh
+                    ? '候选对象'
+                    : 'Candidate object'}
+            </p>
             <Name item={object} zh={zh} />
           </div>
         )}
@@ -175,7 +203,7 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
       {span && (
         <p>
           {zh ? '关联时段' : 'Association period'} ·{' '}
-          <PeriodText zh={zh} value={{ ...span, zone: object?.zone ?? 'UTC' }} />
+          <PeriodText zh={zh} value={{ ...span, zone: edge?.zone ?? object?.zone ?? 'UTC' }} />
         </p>
       )}
       {row.reason && (
@@ -263,32 +291,43 @@ function PersonalList({
           {(text) => controls(sheet, row, text)}
         </Explain>
       )
+    const pair = row?.clue.citation?.pair
+    const Editor = pair ? ConnectionEditor : AssociationEditor
     if (draft === key)
       return (
-        <AssociationEditor
+        <Editor
           key={key}
           {...{ zh, actor, row, sheet }}
           send={(choice) => void send(sheet, choice, row, reason)}
           cancel={() => edit('')}
         />
       )
-    const linked = row?.state === 'linked' || row?.state === 'automatic'
+    const linked =
+      row?.state === 'linked' || row?.state === 'automatic' || row?.state === 'conflict'
     const changed = row?.state === 'changed'
     return (
       <div className="flex flex-wrap gap-2">
         {!changed && (
           <button type="button" className={button} onClick={() => edit(key)}>
-            {!row
-              ? zh
-                ? '补充关联'
-                : 'Add link'
-              : linked
+            {pair
+              ? linked
                 ? zh
-                  ? '纠正关联'
-                  : 'Correct link'
+                  ? '纠正关系'
+                  : 'Correct relation'
                 : zh
-                  ? '核对并关联'
-                  : 'Review and link'}
+                  ? '核对关系'
+                  : 'Review relation'
+              : !row
+                ? zh
+                  ? '补充关联'
+                  : 'Add link'
+                : linked
+                  ? zh
+                    ? '纠正关联'
+                    : 'Correct link'
+                  : zh
+                    ? '核对并关联'
+                    : 'Review and link'}
           </button>
         )}
         {(linked || changed) && (
@@ -297,7 +336,7 @@ function PersonalList({
             className={button}
             onClick={() => void send(sheet, { action: 'unlink' }, row, reason)}
           >
-            {zh ? '解除关联' : 'Unlink'}
+            {pair ? (zh ? '解除关系' : 'Remove relation') : zh ? '解除关联' : 'Unlink'}
           </button>
         )}
         {row?.state === 'pending' && (
@@ -427,7 +466,9 @@ function Progress({
     (time, row) => (row.last && row.last.recorded > time ? row.last.recorded : time),
     sheet?.updated ?? '',
   )
-  const status = items.some((row) => row.state === 'pending' || row.state === 'changed')
+  const status = items.some(
+    (row) => row.state === 'pending' || row.state === 'changed' || row.state === 'conflict',
+  )
     ? zh
       ? '待核对'
       : 'Review pending'
@@ -455,21 +496,25 @@ export function PersonalLinks(props: Props): React.JSX.Element | null {
   const zh = useLocale() === 'zh-CN'
   const [open, toggle] = useState(false)
   if (!actor) return null
-  const text = props.proposal
+  const text = props.proposal?.pair
     ? zh
-      ? '核对图谱对象'
-      : 'Review graph object'
-    : props.pin
+      ? '核对图谱关系'
+      : 'Review graph relation'
+    : props.proposal
       ? zh
-        ? '资料关联'
-        : 'Material links'
-      : props.identity
+        ? '核对图谱对象'
+        : 'Review graph object'
+      : props.pin
         ? zh
-          ? '我的相关资料'
-          : 'My related materials'
-        : zh
-          ? '本人待核对'
-          : 'For my review'
+          ? '资料关联'
+          : 'Material links'
+        : props.identity
+          ? zh
+            ? '我的相关资料'
+            : 'My related materials'
+          : zh
+            ? '本人待核对'
+            : 'For my review'
   return (
     <div className="min-w-0">
       <button className={button} type="button" aria-expanded={open} onClick={() => toggle(!open)}>

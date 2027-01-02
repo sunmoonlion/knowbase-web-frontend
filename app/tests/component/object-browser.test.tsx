@@ -578,3 +578,120 @@ it('本人核对只引用已获准的那一行，理由随决定提交，失效�
   ])
   expect(screen.queryByText(citation.text)).toBeNull()
 })
+
+it('关系候选由本人选定方向、双方和生效日期，断线只查同号', async () => {
+  const { path, item, candidate } = pendingAssociation()
+  const citation = {
+    work: id(),
+    reading: id(),
+    edition: 1,
+    position: 3,
+    read: id(),
+    line: 3,
+    text: '材料第三行',
+    pair: { left: '甲', right: '乙' },
+  }
+  const row = { ...item, clue: { ...item.clue, field: 'relation', value: '归属', citation } }
+  const predicate = {
+    domain: 'registry',
+    rule: id(),
+    predicate: 'located',
+    label: '所在地区',
+    source: 'hospital',
+    target: 'area',
+    source_label: '医院',
+    target_label: '地区',
+    zone: 'Asia/Shanghai',
+    since: now,
+    until: null,
+    exclusive: true,
+  }
+  const source = { identity: id(), authority: id(), domain: null }
+  const target = { identity: id(), authority: id(), domain: 'registry' }
+  const sideCalls = new Set<string>()
+  const posts: Record<string, string>[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    if (url === path + '/predicates') return Response.json([predicate])
+    if (url.startsWith(path + '/objects?')) {
+      const params = new URL(url, location.origin).searchParams
+      if (params.get('rule') !== predicate.rule || params.get('predicate') !== 'located')
+        return Response.json({}, { status: 404 })
+      const side = params.get('side') ?? ''
+      sideCalls.add(side)
+      const a = side === 'source'
+      return Response.json({
+        items: [
+          {
+            ...(a ? source : target),
+            entity: a ? '医院' : 'area',
+            label: a ? '北院' : '东区',
+            namespace: null,
+            identifier: null,
+            zone: 'UTC',
+            term: null,
+          },
+        ],
+        next_cursor: null,
+      })
+    }
+    if (url === path && init.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)))
+      throw Error('lost')
+    }
+    if (posts[0] && url === path + '/operations/' + posts[0].operation)
+      return Response.json({
+        operation: posts[0].operation,
+        candidate,
+        action: 'connect',
+        revision: 1,
+        recorded: now,
+      })
+    if (url === path + '?pending=true')
+      return Response.json({ sheet: null, items: posts.length ? [] : [row], next_cursor: null })
+    return Response.json({}, { status: 404 })
+  })
+  mount()
+  await click('图谱')
+  await click('本人待核对')
+  expect(await screen.findByText(/甲 → 归属 → 乙/)).toBeVisible()
+  fireEvent.change(screen.getByLabelText('核对理由'), { target: { value: '在本时段有效' } })
+  await click('核对关系')
+  expect(screen.queryByRole('button', { name: '新建私人对象' })).toBeNull()
+  const select = await screen.findByLabelText('关系类型')
+  const option = screen.getByRole('option', { name: /所在地区/ }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
+  await click(/北院/)
+  expect(screen.getByRole('button', { name: '确认个人关系' })).toBeDisabled()
+  await click(/东区/)
+  expect(sideCalls).toEqual(new Set(['source', 'target']))
+  fireEvent.change(screen.getByLabelText(/生效日期/), { target: { value: '2027-03-01' } })
+  expect(posts).toHaveLength(0)
+  await click('确认个人关系')
+  expect(await screen.findByText(/关联决定结果待核/)).toBeVisible()
+  await click('查回关联决定')
+  expect(await screen.findByText(/已确认个人关系/)).toBeVisible()
+  expect(posts).toEqual([
+    {
+      operation: expect.any(String),
+      material,
+      version: 1,
+      candidate,
+      digest: hash,
+      expected: 0,
+      action: 'connect',
+      domain: predicate.domain,
+      rule: predicate.rule,
+      predicate: 'located',
+      source,
+      target,
+      term: {
+        since: '2027-03-01T00:00:00+08:00',
+        until: null,
+        ending: 'unknown',
+        precision: 'day',
+      },
+      reason: '在本时段有效',
+    },
+  ])
+})

@@ -34,6 +34,7 @@ function Candidate({
   const [draft, change] = useState(item)
   const { revision } = job
   const prior = job.decisions.find((d) => d.position === position)
+  const visible = prior ? prior.adopted : item
   const ref = { work: job.id, position, revision: revision ?? 0 }
   return (
     <li className="space-y-2 rounded-md border p-3">
@@ -121,8 +122,8 @@ function Candidate({
         job.current &&
         job.pin &&
         job.read_id &&
-        item.kind === 'entity' &&
-        (!prior || prior.adopted) && (
+        visible &&
+        (visible.kind === 'entity' || visible.kind === 'relation') && (
           <PersonalLinks
             csrfToken={csrfToken}
             pin={{ material: job.material, version: job.version }}
@@ -134,7 +135,11 @@ function Candidate({
               edition: job.pin.edition,
               line: item.line,
               text: job.evidence[item.line],
-              value: prior?.adopted?.value ?? item.value,
+              value: visible.value,
+              pair:
+                visible.left && visible.right
+                  ? { left: visible.left, right: visible.right }
+                  : undefined,
             }}
           />
         )}

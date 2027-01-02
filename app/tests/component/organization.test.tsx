@@ -160,6 +160,7 @@ it('撤权后不显示缓存的片段或候选', async () => {
       items: [
         { kind: 'topic', line: 1, value: 'market', left: null, right: null },
         { kind: 'entity', line: 1, value: '试验场', left: null, right: null },
+        { kind: 'relation', line: 1, value: '归属', left: '甲', right: '乙' },
       ],
       missing: [],
     },
@@ -196,11 +197,15 @@ it('撤权后不显示缓存的片段或候选', async () => {
     work: op,
     position: '1',
   })
+  await click('核对图谱关系')
+  await waitFor(() => expect(checks).toHaveLength(2))
+  expect(new URL(checks[1], location.origin).searchParams.get('position')).toBe('2')
   allowed = false
   await click(t.refresh)
   await screen.findByText(t.refreshFailed)
   expect(screen.queryByText('market')).toBeNull()
   expect(screen.queryByText('核对图谱对象')).toBeNull()
+  expect(screen.queryByText('核对图谱关系')).toBeNull()
   expect(screen.queryByText(t.noSummary)).toBeNull()
   expect(screen.queryByText('price A', { exact: false })).toBeNull()
   expect(screen.queryByText(t.adopt)).toBeNull()

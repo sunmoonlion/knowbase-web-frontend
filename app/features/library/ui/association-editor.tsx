@@ -1,7 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import type { Association, Identity, Role, Sheet, Choice } from '@/contracts/personal-objects'
+import type {
+  Association,
+  Identity,
+  Role,
+  Sheet,
+  Choice,
+  Direction,
+} from '@/contracts/personal-objects'
 import type { Period } from '@/contracts/object-view'
 import { button, input, PeriodText } from '@/components/common/object-evidence'
 import { GraphFailure, Paging } from '@/components/common/object-view'
@@ -26,15 +33,16 @@ export function Name({ item, zh }: { item: Identity; zh: boolean }): React.JSX.E
 }
 
 type Context = { actor: string; zh: boolean }
-function Picker({
+export function Picker({
+  filter,
   actor,
   zh,
   choose,
-}: Context & { choose: (item: Identity) => void }): React.JSX.Element {
+}: Context & { filter?: Direction; choose: (item: Identity) => void }): React.JSX.Element {
   const [text, type] = useState('')
   const [q, search] = useState('')
   const [pages, page] = useState<string[]>([])
-  const view = useChoices(actor, q, pages.at(-1))
+  const view = useChoices(actor, q, pages.at(-1), filter)
   return (
     <div className="space-y-2">
       <label>
@@ -70,8 +78,12 @@ function Picker({
           {!view.data.items.length ? (
             <p>
               {zh
-                ? '没有可关联的对象。可新建私人对象。'
-                : 'No matches. You can create a private object.'}
+                ? filter
+                  ? '没有匹配对象。可在资料关联中新建相应类型的私人对象。'
+                  : '没有可关联的对象。可新建私人对象。'
+                : filter
+                  ? 'No matches. Create a private object of this type under Material links.'
+                  : 'No matches. You can create a private object.'}
             </p>
           ) : (
             view.data.items.map((item) => (
@@ -94,7 +106,7 @@ function Picker({
   )
 }
 
-// Resolve the offset at the selected civil midnight rather than the browser's current offset.
+// Use the offset at the selected civil midnight.
 function midnight(day: string, zone: string): string {
   const format = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
   const date = day + 'T00:00:00'
@@ -112,7 +124,72 @@ function midnight(day: string, zone: string): string {
   return iso
 }
 
-type Props = Context & {
+export function usePeriod(zh: boolean, zone: string, sheet: Sheet, initial?: Period | null) {
+  const [since, start] = useState(sheet.disclosed ?? '')
+  const [ending, end] = useState<Period['ending']>('unknown')
+  const [until, stop] = useState('')
+
+  const [keep, preserve] = useState(!!initial)
+  const valid = !!(keep || (since && (ending !== 'known' || (until && until > since))))
+  const value: Period =
+    keep && initial
+      ? initial
+      : {
+          since: valid ? midnight(since, zone) : '',
+          until: valid && ending === 'known' ? midnight(until, zone) : null,
+          ending,
+          precision: 'day',
+        }
+  const fields = (
+    <>
+      {initial && (
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={keep} onChange={(e) => preserve(e.target.checked)} />
+          {zh ? '沿用所示时段' : 'Keep shown period'}
+        </label>
+      )}
+      {!keep && (
+        <>
+          <label>
+            {zh ? '生效日期' : 'Effective from'} · {zone}
+            <input
+              className={input}
+              type="date"
+              value={since}
+              onChange={(e) => start(e.target.value)}
+            />
+          </label>
+          <label>
+            {zh ? '结束情况' : 'End'}
+            <select
+              className={input}
+              value={ending}
+              onChange={(e) => end(e.target.value as Period['ending'])}
+            >
+              <option value="unknown">{zh ? '结束时间未知' : 'End unknown'}</option>
+              <option value="ongoing">{zh ? '持续有效' : 'Ongoing'}</option>
+              <option value="known">{zh ? '已知结束日期' : 'End date known'}</option>
+            </select>
+          </label>
+          {ending === 'known' && (
+            <label>
+              {zh ? '结束日期（不含）' : 'Until (exclusive)'}
+              <input
+                className={input}
+                type="date"
+                value={until}
+                onChange={(e) => stop(e.target.value)}
+              />
+            </label>
+          )}
+        </>
+      )}
+    </>
+  )
+  return { value, fields, valid, changeTarget: () => preserve(false) }
+}
+
+export type Props = Context & {
   sheet: Sheet
   row?: Association
   send: (choice: Choice) => void
@@ -132,27 +209,19 @@ export function AssociationEditor({
   const [role, setRole] = useState<Role>(row?.role ?? 'about')
   const [label, name] = useState('')
   const [entity, category] = useState('')
-  const [since, start] = useState(sheet.disclosed ?? '')
-  const [ending, end] = useState<Period['ending']>('unknown')
-  const [until, stop] = useState('')
   const zone = selection && selection !== 'new' ? selection.zone : 'UTC'
   const initial = row?.term ?? row?.clue.term
-  const [keep, preserve] = useState(!!initial)
+  const period = usePeriod(
+    zh,
+    zone,
+    sheet,
+    zone === (row?.target ?? row?.clue.suggestion)?.zone ? initial : null,
+  )
   const valid =
-    !!selection &&
-    (selection !== 'new' || (!!label.trim() && !!entity.trim())) &&
-    (keep || (!!since && (ending !== 'known' || (!!until && until > since))))
+    !!selection && (selection !== 'new' || (!!label.trim() && !!entity.trim())) && period.valid
   function save(): void {
     if (!selection || !valid) return
-    const term: Period =
-      keep && initial
-        ? initial
-        : {
-            since: midnight(since, zone),
-            until: ending === 'known' ? midnight(until, zone) : null,
-            ending,
-            precision: 'day',
-          }
+    const term = period.value
     if (selection === 'new')
       send({ action: 'create', role, term, label: label.trim(), entity: entity.trim() })
     else {
@@ -162,7 +231,7 @@ export function AssociationEditor({
   }
   function select(item: typeof selection): void {
     choose(item)
-    preserve(false)
+    period.changeTarget()
   }
   return (
     <div className="space-y-3 border-l-2 pl-3">
@@ -226,48 +295,7 @@ export function AssociationEditor({
               ))}
             </select>
           </label>
-          {initial && zone === (row?.target ?? row?.clue.suggestion)?.zone && (
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={keep} onChange={(e) => preserve(e.target.checked)} />
-              {zh ? '沿用所示时段' : 'Keep shown period'}
-            </label>
-          )}
-          {!keep && (
-            <>
-              <label>
-                {zh ? '生效日期' : 'Effective from'} · {zone}
-                <input
-                  className={input}
-                  type="date"
-                  value={since}
-                  onChange={(e) => start(e.target.value)}
-                />
-              </label>
-              <label>
-                {zh ? '结束情况' : 'End'}
-                <select
-                  className={input}
-                  value={ending}
-                  onChange={(e) => end(e.target.value as Period['ending'])}
-                >
-                  <option value="unknown">{zh ? '结束时间未知' : 'End unknown'}</option>
-                  <option value="ongoing">{zh ? '持续有效' : 'Ongoing'}</option>
-                  <option value="known">{zh ? '已知结束日期' : 'End date known'}</option>
-                </select>
-              </label>
-              {ending === 'known' && (
-                <label>
-                  {zh ? '结束日期（不含）' : 'Until (exclusive)'}
-                  <input
-                    className={input}
-                    type="date"
-                    value={until}
-                    onChange={(e) => stop(e.target.value)}
-                  />
-                </label>
-              )}
-            </>
-          )}
+          {period.fields}
         </>
       )}
       <div className="flex flex-wrap gap-2">

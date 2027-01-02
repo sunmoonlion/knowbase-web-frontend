@@ -2,6 +2,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   choices,
+  predicates,
+  type Direction,
   personal,
   receipt,
   type Decision,
@@ -47,6 +49,8 @@ export function useAssociations(actor: string, focus: Focus, pending: boolean, c
         if (
           proposal &&
           (!cite ||
+            cite.pair?.left !== proposal.pair?.left ||
+            cite.pair?.right !== proposal.pair?.right ||
             cite.work !== proposal.work ||
             cite.position !== proposal.position ||
             cite.read !== proposal.read ||
@@ -57,18 +61,30 @@ export function useAssociations(actor: string, focus: Focus, pending: boolean, c
             row.clue.value !== proposal.value)
         )
           throw Error('Changed proposal')
-        if ((pin && !same(row.sheet)) || (identity && row.target?.identity !== identity))
+        if (
+          (pin && !same(row.sheet)) ||
+          (identity &&
+            row.target?.identity !== identity &&
+            row.connection?.origin.identity !== identity)
+        )
           throw Error('Different association')
       }
       return result
     },
   })
 }
-export function useChoices(actor: string, q: string, cursor?: string) {
+export function usePredicates(actor: string) {
   return useQuery({
     ...graphOptions,
-    queryKey: ['object', actor, 'choices', q, cursor],
-    queryFn: () => get(choices, path + '/objects' + suffix({ q, cursor })),
+    queryKey: ['object', actor, 'predicates'],
+    queryFn: () => get(predicates, path + '/predicates'),
+  })
+}
+export function useChoices(actor: string, q: string, cursor?: string, filter?: Direction) {
+  return useQuery({
+    ...graphOptions,
+    queryKey: ['object', actor, 'choices', q, cursor, filter],
+    queryFn: () => get(choices, path + '/objects' + suffix({ q, cursor, ...filter })),
   })
 }
 export function useDecision(actor: string, csrfToken: string) {
