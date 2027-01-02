@@ -7,16 +7,22 @@ import { checkLiveDraft } from './live-draft'
 import { requestJson } from '@/lib/common/api-client'
 
 const allowed = [
+  'after',
+  'application',
   'authorization_id',
   'category',
   'days',
+  'holding_id',
   'kind',
+  'line',
   'material',
   'material_id',
+  'operation',
   'revision',
   'shareOperation',
   'state',
   'subscription',
+  'version',
   'version_no',
   'view',
   'withdrawal',

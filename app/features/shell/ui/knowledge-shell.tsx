@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useRef, useState, type ReactNode } from 'react'
 
+import { HallLauncher, type OpenHall } from '@/components/platform/hall-link'
 import { AccountMenu } from '@/components/platform/account-menu'
 import { LogoutButton } from '@/components/auth/logout-button'
 import { Link, usePathname } from '@/i18n/navigation'
@@ -31,7 +32,8 @@ export function KnowledgeShell({
   search?: ReactNode
   activeAsset?: MethodKind | 'knowledge'
   onSwitch?: () => void
-}) {
+}): React.JSX.Element {
+  const hall = useRef<OpenHall>(null)
   const t = useTranslations('shell')
   const assets = useTranslations('library.methods')
   const tAuth = useTranslations('auth')
@@ -125,7 +127,7 @@ export function KnowledgeShell({
               {search}
             </div>
           )}
-          <AccountMenu csrfToken={csrfToken} locale={locale} />
+          <AccountMenu hall={hall} csrfToken={csrfToken} locale={locale} />
           <LogoutButton
             csrfToken={csrfToken}
             locale={locale}
@@ -134,7 +136,9 @@ export function KnowledgeShell({
           />
         </header>
       </div>
-      <main className="min-w-0 flex-1 lg:ms-48">{children}</main>
+      <main className="min-w-0 flex-1 lg:ms-48">
+        <HallLauncher.Provider value={hall}>{children}</HallLauncher.Provider>
+      </main>
     </div>
   )
 }

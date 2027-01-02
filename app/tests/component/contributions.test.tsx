@@ -1,3 +1,4 @@
+import { HallLauncher } from '@/components/platform/hall-link'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -17,6 +18,7 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }))
 
+const open = vi.fn()
 const material = crypto.randomUUID(),
   application = crypto.randomUUID(),
   actor = crypto.randomUUID()
@@ -69,7 +71,7 @@ function openPage(
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>
         <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="UTC">
-          {children}
+          <HallLauncher.Provider value={{ current: open }}>{children}</HallLauncher.Provider>
         </NextIntlClientProvider>
       </QueryClientProvider>
     ),
@@ -78,6 +80,7 @@ function openPage(
 afterEach(() => {
   posts.length = gets.length = 0
   sessionStorage.clear()
+  open.mockClear()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
@@ -94,6 +97,8 @@ it('previews only public words and keeps the original receipt while the applicat
     return unavailable()
   })
   const card = await screen.findByRole('article', { name: '读者可见副本' })
+  fireEvent.click(screen.getByRole('button', { name: messages.helpAtSource.filing }))
+  expect(open).toHaveBeenCalledWith({ page: 'contributions', selectors: { application } })
   expect(card).toHaveTextContent('公开一行')
   expect(card).not.toHaveTextContent(view.evidence)
   fireEvent.click(screen.getByRole('button', { name: '提交本版' }))

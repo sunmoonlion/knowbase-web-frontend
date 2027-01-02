@@ -9,6 +9,15 @@ describe('登录之后回到哪', () => {
       '/zh-CN/consents?view=received&days=30',
     )
   })
+  it('只保留同一交付项，冲突时不能退到整单', () => {
+    const event = crypto.randomUUID()
+    const path = '/zh-CN/supply/' + event
+    const line = crypto.randomUUID()
+    expect(nextPath('zh-CN', path + '?line=' + line + '&body=x')).toBe(path + '?line=' + line)
+    for (const invalid of [event, 'bad', line + '&line=' + line]) {
+      expect(nextPath('zh-CN', path + '?line=' + invalid)).toBe(fallback)
+    }
+  })
   it('贡献按原版进入，查回只带一个原号', () => {
     const id = '81db5701-8a6a-4204-afaa-051bcc840e83'
     const path = '/zh-CN/contributions'

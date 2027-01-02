@@ -1,5 +1,7 @@
 'use client'
 
+import { AskAbout } from '@/components/platform/hall-link'
+
 import { useSearchParams } from 'next/navigation'
 import { useFormatter, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -86,12 +88,15 @@ function Current({ id, edit }: { id: string; edit: Edit }): React.JSX.Element {
   }
   if (current.isError || !current.data) return <Loading error={current.isError} retry={refresh} />
   return (
-    <ContributionDetail
-      key={current.data.preview}
-      row={current.data}
-      edit={edit}
-      refresh={refresh}
-    />
+    <>
+      <AskAbout place={{ page: 'contributions', selectors: { application: id } }} />
+      <ContributionDetail
+        key={current.data.preview}
+        row={current.data}
+        edit={edit}
+        refresh={refresh}
+      />
+    </>
   )
 }
 

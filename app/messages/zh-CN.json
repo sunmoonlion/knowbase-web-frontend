@@ -1603,7 +1603,10 @@
     "partial": "部分就绪",
     "failed": "获取失败",
     "unsatisfiable": "无法满足需求",
-    "timeout": "已超时"
+    "timeout": "已超时",
+    "selected": "当前只看选中的交付项。",
+    "missingLine": "原交付项已不可用，请核对本次交付。",
+    "allLines": "本次全部交付"
   },
   "specialty": {
     "findNode": "按名称或路径找行业和专业",
@@ -1732,5 +1735,10 @@
       "unavailable": "本版已不可用，请核对当前持有和许可。",
       "changed": "许可已变，请重新核对资料版本并保存草稿。"
     }
+  },
+  "helpAtSource": {
+    "edition": "咨询这一版资料",
+    "filing": "咨询这份申请",
+    "line": "咨询这项交付"
   }
 }

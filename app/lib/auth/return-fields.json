@@ -52,5 +52,7 @@
   "settings": [
     "preferenceOperation"
   ],
-  "supply": []
+  "supply": [
+    "line"
+  ]
 }

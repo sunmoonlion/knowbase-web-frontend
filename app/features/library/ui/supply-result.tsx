@@ -1,5 +1,7 @@
 'use client'
 
+import { AskAbout } from '@/components/platform/hall-link'
+
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
@@ -74,7 +76,15 @@ const progress = z.strictObject({
     ),
 })
 const action = 'inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium'
-function Delivery({ item, live }: { item: z.infer<typeof line>; live: boolean }) {
+function Delivery({
+  item,
+  live,
+  event,
+}: {
+  item: z.infer<typeof line>
+  live: boolean
+  event: string
+}): React.JSX.Element {
   const t = useTranslations('supply')
   const labels = useTranslations('library.readings')
   return (
@@ -88,6 +98,7 @@ function Delivery({ item, live }: { item: z.infer<typeof line>; live: boolean })
         })}
       </p>
       {item.issue && <p>{t(`issue.${item.issue}`)}</p>}
+      {live && <AskAbout place={{ page: `supply/${event}`, selectors: { line: item.item } }} />}
       {item.materials.map((part, i) => (
         <div className="bg-muted space-y-1 rounded-lg p-3" key={i}>
           <p>{t('copy', { id: part.material_id, n: part.version_no })}</p>
@@ -120,7 +131,15 @@ function Delivery({ item, live }: { item: z.infer<typeof line>; live: boolean })
     </li>
   )
 }
-export function SupplyResult({ owner, event }: { owner: string; event?: string }) {
+export function SupplyResult({
+  owner,
+  event,
+  selected,
+}: {
+  owner: string
+  event?: string
+  selected?: string
+}): React.JSX.Element {
   const t = useTranslations('supply')
   const locale = useLocale()
   const [offline, disable] = useState(false)
@@ -176,7 +195,8 @@ export function SupplyResult({ owner, event }: { owner: string; event?: string }
   const data = typeof reply === 'object' ? reply : null
   const stale = Boolean(error || isPaused || offline || reply === 'invalid')
   const live = !stale && !isFetching
-  const stamp = (s: string) => new Date(s).toLocaleString(locale)
+  const visible = data?.lines.filter((item) => !selected || item.item === selected) ?? []
+  const stamp = (s: string): string => new Date(s).toLocaleString(locale)
   return (
     <section
       aria-labelledby="supply-title"
@@ -228,9 +248,19 @@ export function SupplyResult({ owner, event }: { owner: string; event?: string }
                 })}
               </p>
               <p className="text-muted-foreground text-sm">{t('historyHint')}</p>
+              {selected && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role={visible.length ? 'status' : 'alert'}>
+                    {t(visible.length ? 'selected' : 'missingLine')}
+                  </p>
+                  <Link className={action} href={`/supply/${data.event}`}>
+                    {t('allLines')}
+                  </Link>
+                </div>
+              )}
               <ul className="space-y-3">
-                {data.lines.map((item) => (
-                  <Delivery item={item} live={live} key={item.item} />
+                {visible.map((item) => (
+                  <Delivery event={data.event} item={item} live={live} key={item.item} />
                 ))}
               </ul>
             </article>

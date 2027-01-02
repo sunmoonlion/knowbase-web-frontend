@@ -1,4 +1,6 @@
 'use client'
+
+import { AskAbout } from '@/components/platform/hall-link'
 import { Removal } from './recycle'
 
 import { z } from 'zod'
@@ -196,6 +198,16 @@ export function MaterialDetail({
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
         <OrganizationButton />
         <DeliverySource entry={entry} />
+        <AskAbout
+          place={{
+            page: 'library',
+            selectors: {
+              material: id,
+              version_no: String(entry.version.version_no),
+              holding_id: entry.holding_id,
+            },
+          }}
+        />
         {entry.material.mine && entry.material.content_origin === 'upload' && (
           <Link
             className="text-primary inline-flex min-h-11 items-center underline"

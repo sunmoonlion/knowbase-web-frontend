@@ -1603,7 +1603,10 @@
     "partial": "Partially ready",
     "failed": "Failed",
     "unsatisfiable": "Unavailable",
-    "timeout": "Timed out"
+    "timeout": "Timed out",
+    "selected": "Showing the selected delivery item.",
+    "missingLine": "This item is no longer available. Check the latest delivery.",
+    "allLines": "All delivery items"
   },
   "specialty": {
     "findNode": "Find service industries or specialties by path",
@@ -1732,5 +1735,10 @@
       "unavailable": "This version is unavailable. Check the current rights.",
       "changed": "Rights have changed. Check this version and save a new draft."
     }
+  },
+  "helpAtSource": {
+    "edition": "Ask about this version",
+    "filing": "Ask about this application",
+    "line": "Ask about this delivery item"
   }
 }

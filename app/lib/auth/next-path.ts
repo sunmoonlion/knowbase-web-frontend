@@ -66,7 +66,13 @@ export function nextPath(locale: string, wanted?: string | null): string {
   const path = target.split('?', 1)[0]
   const query = target.slice(path.length + 1)
   const name = path.slice(locale.length + 2)
-  if (name.startsWith('supply/') && uuidPattern.test(name.slice(7))) return path
+  if (name.startsWith('supply/') && uuidPattern.test(name.slice(7))) {
+    const lines = new URLSearchParams(query).getAll('line')
+    if (!lines.length) return path
+    return lines.length === 1 && uuidPattern.test(lines[0]) && lines[0] !== name.slice(7)
+      ? path + '?line=' + lines[0]
+      : fallback
+  }
   const page = name === 'dashboard' ? 'library' : name
   if (!Object.hasOwn(fields, page) || page === 'supply') return fallback
   return locationPath(locale, page as keyof typeof fields, new URLSearchParams(query))

@@ -1,6 +1,7 @@
 import { webcrypto } from 'node:crypto'
 // 我的数据的页面（features/library）：总栏认 knowmart 带来的地址；上传先识别、高档要勾
 // 「我有权」；直达上传不扩大展示，传完回到原处。
+import { HallLauncher } from '@/components/platform/hall-link'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
@@ -3802,6 +3803,12 @@ describe('供给提醒', () => {
     lines: [line],
     state: 'queued',
   }
+  it('从原事项返回时，失效的交付项不能被同单其他项替代', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ actor_id, result })))
+    page(<SupplyResult owner={actor_id} event={event} selected={crypto.randomUUID()} />)
+    expect(await screen.findByText(messages.supply.missingLine)).toBeVisible()
+    expect(screen.queryByText(/page-rule-1/)).toBeNull()
+  })
   it('逐项保留已交回的版和缺项，查回断线不重交，撤权后收起', async () => {
     const partial = {
       ...result,
@@ -3835,14 +3842,26 @@ describe('供给提醒', () => {
       .mockResolvedValueOnce(json({}, 503))
       .mockResolvedValueOnce(json({}, 403))
     vi.stubGlobal('fetch', network)
-    page(<SupplyResult owner={actor_id} event={event} />)
+    const open = vi.fn()
+    page(
+      <HallLauncher.Provider value={{ current: open }}>
+        <SupplyResult owner={actor_id} event={event} selected={line.item} />
+      </HallLauncher.Provider>,
+    )
     await screen.findByText(/IS.REVENUE/)
+    fireEvent.click(screen.getByRole('button', { name: messages.helpAtSource.line }))
+    expect(open).toHaveBeenCalledWith({
+      page: 'supply/' + event,
+      selectors: { line: line.item },
+    })
+    expect(screen.getByText(messages.supply.allLines)).toHaveAttribute('href', '/supply/' + event)
     expect(screen.getByText(/page-rule-1/)).toBeVisible()
     const link = screen.getByRole('link', { name: '查看资料第 3 版' })
     expect(link).toHaveAttribute('href', '/library?material=' + material_id + '&version_no=3')
     fireEvent.click(screen.getByText(messages.supply.refresh))
     await screen.findByText(messages.supply.unverified)
     expect(screen.getByText(result.demand)).toBeVisible()
+    expect(screen.queryByText(messages.helpAtSource.line)).toBeNull()
     expect(screen.getByText(/IS.REVENUE/)).toBeVisible()
     expect(screen.queryByRole('link', { name: '查看资料第 3 版' })).toBeNull()
     fireEvent.click(screen.getByText(messages.supply.refresh))
