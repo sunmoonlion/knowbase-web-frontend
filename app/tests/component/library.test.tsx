@@ -2836,10 +2836,11 @@ describe('LibraryWorkspace', () => {
     },
   )
 
-  it.each(['single', 'batch', 'review', 'interrupted'])(
+  it.each(['single', 'batch', 'filtered', 'review', 'interrupted'])(
     '只提交预览中列明的版本，丢包按号查回 %s',
     async (mode) => {
       const single = mode === 'single'
+      const filtered = mode === 'filtered'
       const id = crypto.randomUUID(),
         other = crypto.randomUUID()
       const one = entry(id, 'uploaded', '第一份.pdf'),
@@ -2847,13 +2848,14 @@ describe('LibraryWorkspace', () => {
       one.version.version_no = 2
       one.material.current_version = 2
       one.holding.version_no = 2
+      two.material.description.subject = '000858.SZ'
       const scope = {
         app: 'knowbench',
         visible: !single,
         targets: single
           ? [{ material_id: id, version_no: 1 }]
           : [
-              { material_id: id, version_no: 2 },
+              ...(filtered ? [] : [{ material_id: id, version_no: 2 }]),
               { material_id: other, version_no: two.version.version_no },
             ],
       }
@@ -2881,23 +2883,27 @@ describe('LibraryWorkspace', () => {
         operation_id: writes[0].operation_id,
         request: scope,
         accepted_at: date,
-        outcomes: single
-          ? ['changed']
-          : [
-              'changed',
-              mode === 'review'
-                ? 'review'
-                : mode === 'interrupted' && !continues.length
-                  ? 'pending'
-                  : 'changed',
-            ],
+        outcomes:
+          single || filtered
+            ? ['changed']
+            : [
+                'changed',
+                mode === 'review'
+                  ? 'review'
+                  : mode === 'interrupted' && !continues.length
+                    ? 'pending'
+                    : 'changed',
+              ],
       })
       const date = '2026-12-16T00:00:00Z'
       vi.stubGlobal(
         'fetch',
         routes((url, init) => {
           if (url.endsWith('/materials/' + one.material.material_id)) return json(one)
-          if (url.includes('/library/materials?')) return json(shelf([one, two]))
+          if (url.includes('/library/materials?')) {
+            const subject = new URL(url, 'https://base.test').searchParams.get('subject')
+            return json(shelf(subject === '000858' ? [two] : [one, two]))
+          }
           if (url.endsWith('/versions'))
             return json([{ ...one.version, version_no: 1 }, one.version])
           if (url.endsWith('/uses'))
@@ -2931,11 +2937,21 @@ describe('LibraryWorkspace', () => {
         }),
       )
       page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
-      if (!single) {
+      const t = messages.library.display
+      if (filtered) {
+        fireEvent.click(await screen.findByLabelText('第一份.pdf'))
+        fireEvent.change(screen.getByLabelText('主体'), { target: { value: '000858' } })
+        await waitFor(() => expect(screen.queryByLabelText('第一份.pdf')).toBeNull())
+        expect(await screen.findByLabelText('第二份.pdf')).not.toBeChecked()
+        expect(screen.getByLabelText('全选本页')).not.toBeChecked()
+        const name = t.toApp.replace('{app}', 'knowbench')
+        expect(screen.queryByRole('button', { name })).toBeNull()
+        expect(previews).toEqual([])
+        fireEvent.click(screen.getByLabelText('全选本页'))
+      } else if (!single) {
         for (const name of ['第一份.pdf', '第二份.pdf'])
           fireEvent.click(await screen.findByRole('checkbox', { name }))
       }
-      const t = messages.library.display
       const show = async () =>
         fireEvent.click(
           await screen.findByRole('button', {
@@ -2960,7 +2976,7 @@ describe('LibraryWorkspace', () => {
       expect(lookups).toHaveLength(single || mode === 'interrupted' ? 1 : 0)
       if (!single) {
         const selected = (name: string) => screen.getByRole('checkbox', { name })
-        await waitFor(() => expect(selected('第一份.pdf')).not.toBeChecked())
+        if (!filtered) await waitFor(() => expect(selected('第一份.pdf')).not.toBeChecked())
         if (mode === 'interrupted') {
           expect(selected('第二份.pdf')).toBeChecked()
           expect(
