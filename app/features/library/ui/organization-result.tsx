@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslations, useFormatter } from 'next-intl'
-import { CrossAppLink } from '@/components/common/cross-app-link'
+import { OrganizationBill } from './organization-bill'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Proposal, Work } from '@/contracts/organization'
@@ -125,7 +125,7 @@ export function OrganizationResult({
   job: Work
   decide: Decide
   open?: (id: string) => void
-}) {
+}): React.JSX.Element {
   const t = useTranslations('library.organization')
   const format = useFormatter()
   const { pin, result, candidates, reason } = job
@@ -170,25 +170,7 @@ export function OrganizationResult({
                 : t(result.meter === 'not_called' ? 'unused' : 'unmetered')}
             </p>
           )}
-          {result?.meter === 'measured' &&
-            (result.billing_reference ? (
-              <p>
-                <CrossAppLink
-                  className="inline-flex min-h-11 items-center underline"
-                  to="knowservice.usage"
-                  values={{
-                    section: 'account',
-                    currency: result.currency,
-                    usage_ref: result.billing_reference,
-                  }}
-                  fallback={t('bill', { id: result.billing_reference })}
-                >
-                  {t('bill', { id: result.billing_reference })}
-                </CrossAppLink>
-              </p>
-            ) : (
-              <p>{t('billPending')}</p>
-            ))}
+          {result?.meter === 'measured' && <OrganizationBill result={result} />}
           {!job.withdrawn && job.state === 'ready' && !job.current && <p>{t('outdated')}</p>}
           {candidates && (
             <>

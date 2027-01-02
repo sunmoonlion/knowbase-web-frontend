@@ -44,13 +44,16 @@ const proposal = z.object({
   right: z.string().nullable(),
 })
 const ordinal = z.int().nonnegative()
+export const organizationBill = pricing
+  .pick({ currency: true })
+  .extend({ billing_reference: z.uuid() })
 const usage = pricing
   .extend({
     revision: ordinal,
     operation_id: z.uuid(),
     task_id: z.uuid(),
     attempt_id: z.uuid().nullable(),
-    billing_reference: z.uuid().nullable(),
+    billing_reference: organizationBill.shape.billing_reference.nullable(),
     meter: z.enum(['not_called', 'pending', 'measured']),
     estimated: amount.nullable(),
     tokens: z.object({ total: ordinal }).nullable(),

@@ -1,3 +1,4 @@
+import { organizationBill } from './organization'
 import { shareReading, sharedPin } from './sharing'
 import { z } from 'zod'
 import { specialtyVocabulary, methodAssignmentSchema } from './specialty'
@@ -602,6 +603,7 @@ const readReceipt = z.object({
     .or(
       z.object({
         kind: z.literal('organization'),
+        bill: organizationBill.nullable(),
         first: rowIndex,
         last: rowIndex,
         task: z.uuid(),

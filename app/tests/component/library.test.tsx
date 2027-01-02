@@ -703,6 +703,66 @@ describe('授权清单', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(t.invalid)
     expect(network).not.toHaveBeenCalled()
   })
+  it('按本人整理的读取回执查已确认的账单，待核项和他人使用不产生入口', async () => {
+    const id = crypto.randomUUID(),
+      reference = crypto.randomUUID()
+    const entry = (paid: boolean) => ({
+      receipt_id: crypto.randomUUID(),
+      material_id: id,
+      at: '2027-01-01T01:00:00Z',
+      version_no: 1,
+      operation: 'rendition',
+      app: 'knowbench',
+      sha256: '1'.repeat(64),
+      mine: true,
+      reader_role: 'executor',
+      grant_id: null,
+      revision: null,
+      reference: null,
+      purpose: null,
+      process: null,
+      method_call_id: null,
+      function_call_id: null,
+      reading: {
+        kind: 'organization',
+        first: 1,
+        last: 2,
+        task: crypto.randomUUID(),
+        operation: crypto.randomUUID(),
+        rendition: { kind: 'text', rendition_no: 1, sha256: 'a'.repeat(64) },
+        bill: paid ? { currency: 'CNY', billing_reference: reference } : null,
+      },
+    })
+    const items = [entry(true), entry(false)]
+    let calls = 0
+    const network = routes((url) => {
+      if (url.endsWith('/cross-app/links'))
+        return json({
+          app: 'knowbase',
+          targets: { knowservice: { web_base_url: 'https://service.example' } },
+        })
+      if (url.endsWith('/library/my-reads'))
+        return json({ items, next_before: null }, ++calls > 1 ? 403 : 200)
+    })
+    vi.stubGlobal('fetch', network)
+    search = new URLSearchParams({ view: 'reads' })
+    const mounted = page(<ConsentsPanel csrfToken="test" />)
+    for (const item of items) fireEvent.click(await screen.findByText('回执 ' + item.receipt_id))
+    const link = await screen.findByRole('link', { name: '本人账单 · ' + reference })
+    expect(link).toHaveAttribute(
+      'href',
+      'https://service.example/zh-CN/dashboard?section=account&currency=CNY&usage_ref=' +
+        reference +
+        '&from=knowbase',
+    )
+    expect(screen.getByText(messages.library.organization.billPending)).toBeVisible()
+    expect(document.querySelectorAll('a[href*="usage_ref="]')).toHaveLength(1)
+    mounted.unmount()
+    page(<ConsentsPanel csrfToken="test" />)
+    await waitFor(() => expect(calls).toBe(2))
+    expect(screen.queryByText(/本人账单/)).toBeNull()
+    expect(network.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true)
+  })
   it('资料链接指定本版读取，错误链接不放宽范围', async () => {
     const urls: string[] = []
     vi.stubGlobal(

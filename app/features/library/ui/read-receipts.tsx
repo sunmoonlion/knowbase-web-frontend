@@ -3,6 +3,7 @@
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 
+import { OrganizationBill } from './organization-bill'
 import { MaterialUseLink } from './material-use-link'
 import { Link } from '@/i18n/navigation'
 import { paths } from '../model/library'
@@ -131,6 +132,9 @@ export function ReadReceipts(view: ReceiptView & { expanded?: boolean }): React.
                                   positions: r.reading.returned.join(', ') || '—',
                                 })}
                       </p>
+                    )}
+                    {r.mine && r.reading?.kind === 'organization' && (
+                      <OrganizationBill result={r.reading.bill} />
                     )}
                     <p>SHA-256 {r.sha256}</p>
                     {r.reference && <p>{t('reference', { id: r.reference })}</p>}
