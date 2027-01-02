@@ -50,6 +50,7 @@ import { DescriptionSession } from './description-review'
 import { OrganizationDesk } from './organization'
 import { DisplayChange, DisplaySession } from './display-change'
 import { ErrorNote } from './error-note'
+import { VerificationPanel } from './verification'
 import { CorrectionPanel } from './correction-panel'
 import { MaterialDetail } from './material-detail'
 
@@ -163,7 +164,7 @@ export function useLibraryWorkspace(csrfToken: string) {
     },
     content: (
       <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6">
-        {!search.has('correction') && toolbar}
+        {!search.has('correction') && !search.has('verification') && toolbar}
         <h1 className="text-xl font-semibold tracking-tight">{page('title')}</h1>
         <p className="text-muted-foreground mt-1 mb-4 text-sm">{page('lead')}</p>
         <ReadingOffers csrfToken={csrfToken} initial={location?.readingOperation ?? null}>
@@ -174,6 +175,11 @@ export function useLibraryWorkspace(csrfToken: string) {
                 methodFilter={methods}
                 query={query}
                 open={() => setGrouped(false)}
+              />
+            ) : search.has('verification') ? (
+              <VerificationPanel
+                key={location?.verification}
+                reference={location?.verification ?? null}
               />
             ) : search.has('correction') ? (
               <CorrectionPanel

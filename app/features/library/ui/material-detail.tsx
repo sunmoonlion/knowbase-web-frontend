@@ -12,6 +12,7 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
 import { OrganizationButton } from './organization'
+import { VerificationHistory } from './verification'
 import { VersionReader } from './version-reader'
 import { DisplayChange } from './display-change'
 import { VersionUpload } from './version-upload'
@@ -317,6 +318,11 @@ function VersionsSection({
                 {open === v.version_no ? t('hideReadings') : t('showReadings')}
               </button>
             </div>
+            <VerificationHistory
+              material={id}
+              version={v.version_no}
+              holding={location?.version === v.version_no ? location.holding : null}
+            />
             <Link
               className="inline-flex min-h-10 items-center text-sm underline"
               href={`/consents?material_id=${encodeURIComponent(id)}&version_no=${v.version_no}`}

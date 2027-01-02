@@ -4358,3 +4358,168 @@ describe('ProcessingPanel', () => {
     expect(calls).toBe(1)
   })
 })
+
+describe('查询本人核验依据', () => {
+  const reference = '30e7a189-620c-401a-811f-e8e3e5fb85df.4.1'
+  const listed = {
+    reference,
+    name: '专业材料',
+    app: 'knowbench',
+    status: 'unverified',
+    reason: 'coverage_missing',
+    created_at: '2026-12-30T06:00:00+08:00',
+  }
+  const found = {
+    state: 'unverified',
+    mode: 'latest',
+    reason: 'coverage_missing',
+    rule: 3,
+    revision: 'B',
+    publication: 'P',
+    lag_seconds: 0,
+    at: '2026-12-30T10:00:00+08:00',
+    through: '2026-12-30T09:30:00+08:00',
+    expires: '2026-12-30T09:30:00+08:00',
+    cycle: null,
+    observations: [
+      {
+        source: '原始来源乙',
+        record: 'R2',
+        revision: 1,
+        proof: 'history',
+        changes: ['correction'],
+        checked: '2026-12-30T10:00:00+08:00',
+        since: null,
+        through: '2026-12-30T09:30:00+08:00',
+        disclosed: null,
+        discovered: null,
+        obtained: null,
+        effective: null,
+        withdrawn: null,
+        expires: null,
+        initial: false,
+        gap: '缺少末段',
+      },
+    ],
+  }
+  const material_id = '8d308001-5f2f-4494-8bd6-56a1b6168573'
+  const row = {
+    ...listed,
+    task_ref: null,
+    need_key: 'first',
+    reading: 'pages',
+    subject: 'org:trial',
+    start: '2025-01-01',
+    end: '2025-12-31',
+    selection: {
+      mode: 'latest',
+      sources: [],
+      at: found.at,
+      initial_only: false,
+      max_age_seconds: 0,
+      cycle: null,
+      fixed: null,
+    },
+    topics: [],
+    codes: [],
+    industry: null,
+    classification_revision: null,
+    editions: [
+      {
+        material_id,
+        progress: null,
+        in_library: true,
+        name: '校对材料',
+        version_no: 2,
+        sha256: 'b'.repeat(64),
+        disclosed_on: null,
+        rendition_no: null,
+        rendition_sha256: null,
+        finding: found,
+        prior: null,
+      },
+    ],
+  }
+  it.each(['revoked', 'different', 'offline'])('只按原号查回，%s 停止展示旧证据', async (mode) => {
+    search = new URLSearchParams({ verification: reference })
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url, init) => {
+        if (!url.endsWith('/verifications/' + reference)) return
+        calls.push(init?.method ?? 'GET')
+        if (calls.length === 1) return json(row)
+        return mode === 'different'
+          ? json({ ...row, reference: reference + '0' })
+          : json({}, mode === 'revoked' ? 404 : 503)
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'x'.repeat(32)} />)
+    await screen.findByText(/校对材料/)
+    expect(screen.getByText(/已核至/)).toHaveTextContent('09:30:00+08:00')
+    expect(screen.getByText(/本次允许滞后/)).toHaveTextContent('0 秒')
+    expect(screen.getByText(/原始来源乙/)).toBeInTheDocument()
+    expect(screen.getByText(/缺少末段/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '重新查看核验依据' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText(/校对材料/)).toBeNull()
+    expect(calls).toEqual(['GET', 'GET'])
+  })
+  it('缺字段只展示该版加工状态，可回工作台核对原需求', async () => {
+    search = new URLSearchParams({ verification: reference })
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.endsWith('/cross-app/links'))
+          return json({
+            app: 'knowbase',
+            targets: { knowbench: { web_base_url: 'https://work.example' } },
+          })
+        if (url.endsWith('/verifications/' + reference))
+          return json({
+            ...row,
+            task_ref: 'knowbench:run:' + material_id,
+            status: 'awaiting_reading',
+            reason: 'reading_missing',
+            reading: 'table',
+            editions: [
+              {
+                ...row.editions[0],
+                finding: { ...found, state: 'satisfied', reason: 'verified' },
+                progress: {
+                  state: 'review',
+                  reason: 'fields',
+                  rule: 'table-r2',
+                  missing: ['revenue'],
+                },
+              },
+            ],
+          })
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'x'.repeat(32)} />)
+    expect(await screen.findByText(/质检尚未通过.*缺少所需字段.*table-r2.*revenue/)).toBeVisible()
+    const target = await screen.findByRole('link', { name: '回原任务核对这项需求' })
+    const address = new URL(target.getAttribute('href')!)
+    expect(address.origin).toBe('https://work.example')
+    expect(address.pathname).toMatch(/dashboard$/)
+    expect(Object.fromEntries(address.searchParams)).toEqual({
+      from: 'knowbase',
+      verification: reference,
+    })
+  })
+  it('拒绝冲突的核验地址，不请求原件或其他版本', async () => {
+    search = new URLSearchParams({ verification: reference, material: material_id })
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      routes((url) => {
+        if (url.includes('/verifications/') || url.includes('/materials/')) calls.push(url)
+        return undefined
+      }),
+    )
+    page(<LibraryWorkspace csrfToken={'x'.repeat(32)} />)
+    await screen.findByText('核验地址不完整或有冲突，请从原需求或资料版本重新打开。')
+    expect(calls).toEqual([])
+  })
+})

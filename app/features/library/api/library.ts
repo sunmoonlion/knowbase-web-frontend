@@ -129,7 +129,7 @@ export function useUsage() {
   return useQuery({ queryKey: keys.usage(), queryFn: () => get(usageSchema, `${BASE}/usage`) })
 }
 
-const currentHolding = {
+export const currentHolding = {
   gcTime: 0,
   staleTime: 0,
   retry: false,

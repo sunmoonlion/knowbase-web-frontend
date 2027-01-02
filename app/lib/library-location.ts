@@ -1,3 +1,4 @@
+import { verificationReference } from '@/contracts/verification'
 import type { MethodKind } from '@/contracts/library'
 import fields from './auth/return-fields.json'
 
@@ -57,6 +58,7 @@ export function libraryLocation(search: Search) {
   const descriptionOperation = search.get('descriptionOperation')
   const organizationOperation = search.get('organizationOperation')
   const organizationWork = search.get('organization_work')
+  const verification = search.get('verification')
   const correction = search.get('correction')
   const holding = search.get('holding_id')
   const kind = search.get('method_kind')
@@ -66,6 +68,9 @@ export function libraryLocation(search: Search) {
     (organizationWork !== null &&
       (!uuidPattern.test(organizationWork) ||
         fields.library.some((k) => k !== 'organization_work' && search.get(k) !== null))) ||
+    (verification !== null &&
+      (!verificationReference.test(verification) ||
+        fields.library.some((k) => k !== 'verification' && search.get(k) !== null))) ||
     (correction !== null &&
       (!uuidPattern.test(correction) ||
         fields.library.some((key) => key !== 'correction' && search.get(key) !== null))) ||
@@ -106,6 +111,7 @@ export function libraryLocation(search: Search) {
     kind,
     method,
     correction,
+    verification,
     category,
     folder,
     folderOperation,

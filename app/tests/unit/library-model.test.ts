@@ -84,6 +84,14 @@ describe('分栏与筛选', () => {
       expect(location('correction=' + pin + suffix)).toBeNull()
     }
     expect(location('correction=unknown')).toBeNull()
+    const address = 'verification=' + pin + '.1.0'
+    expect(location(address)?.verification).toBe(pin + '.1.0')
+    for (const suffix of ['&material=m', '&' + address, '&correction=' + pin, '.0', '00']) {
+      expect(location(address + suffix)).toBeNull()
+    }
+    for (const code of ['0.0', '1.200', '1.', '1.-1']) {
+      expect(location('verification=' + pin + '.' + code)).toBeNull()
+    }
     expect(location('category=purchased')?.category).toBe('purchased')
     expect(location('category=a b')).toBeNull()
     expect(location('material=1c1b81a8-433c-4e89-9917-98a0630af48e')?.material).toBeTruthy()

@@ -1541,6 +1541,134 @@
         "approved": "Approved · awaiting display",
         "withdrawn": "Withdrawn"
       }
+    },
+    "verification": {
+      "title": "Verification details",
+      "empty": "No verification records are available for this version.",
+      "knowbench": "Workbench assignment",
+      "knowlab": "Studio trial",
+      "revision": "List revision {n}",
+      "loading": "Loading verification records…",
+      "unavailable": "These details are unavailable. Check your account and permissions or look up the same reference again.",
+      "previous": "Previous",
+      "next": "Next",
+      "retry": "Check the same reference again",
+      "back": "Back to my materials",
+      "invalid": "This link is incomplete or conflicting. Reopen it from the request or material version.",
+      "originalRef": "Verification reference",
+      "classification": "Classification revision {n}",
+      "initial": "First publication",
+      "subsequent": "Later revision",
+      "wanted": "Requested maximum delay of {n} seconds",
+      "permitted": "Requested sources",
+      "round": "Subscription {subscription} · Original round {round} · Delivery revision {n} · Member {member}",
+      "request": "Original request",
+      "prior": "Evidence at the time of selection",
+      "hashes": "Check material and rendition hashes",
+      "material": "View material version {version}",
+      "notice": "This view shows recorded evidence. Return to the original request to approve further checks, processing or charges.",
+      "edition": "Publication and revision",
+      "at": "Valuation time",
+      "through": "Verified through",
+      "rule": "Freshness rule revision {n}",
+      "lag": "Effective tolerance of {n} seconds",
+      "expires": "Requires verification after",
+      "record": "Source record",
+      "changes": "Changes checked",
+      "gap": "Gap",
+      "noThrough": "Coverage unknown",
+      "mode": {
+        "fixed": "Specified version",
+        "as_of": "Effective at cutoff",
+        "latest": "Latest required",
+        "subscription": "Requested subscription round"
+      },
+      "reading": {
+        "original": "Original",
+        "pages": "Page text",
+        "text": "Full text",
+        "table": "Tables"
+      },
+      "time": {
+        "checked": "Checked",
+        "since": "Coverage start",
+        "through": "Coverage end",
+        "disclosed": "Disclosed",
+        "effective": "Effective",
+        "discovered": "Discovered",
+        "obtained": "Received",
+        "withdrawn": "Withdrawn",
+        "expires": "Valid until"
+      },
+      "status": {
+        "resolved": "Meets this request",
+        "unverified": "Not yet verified",
+        "ambiguous": "Multiple matches. Choose in the original request",
+        "to_confirm": "Needs confirmation",
+        "not_collectable": "Collection unavailable",
+        "unusable": "Unavailable",
+        "waiting": "Checking for updates",
+        "awaiting_reading": "Material received, rendition pending"
+      },
+      "state": {
+        "satisfied": "Verified",
+        "unverified": "Unverified",
+        "other": "Different edition"
+      },
+      "proof": {
+        "snapshot": "Point observation",
+        "history": "History",
+        "manifest": "Manifest",
+        "sequence": "Continuous sequence"
+      },
+      "change": {
+        "release": "Publication",
+        "effective": "Effective date",
+        "correction": "Correction",
+        "withdrawal": "Withdrawal",
+        "expiry": "Expiry"
+      },
+      "reason": {
+        "display": "Exact version shared by the owner",
+        "fixed": "Version and digest match",
+        "subscription": "Matches the original delivery",
+        "response": "Original query receipt",
+        "coverage_missing": "Coverage is incomplete or too old.",
+        "evidence_missing": "Original evidence is missing.",
+        "different_edition": "This edition does not meet this request.",
+        "source_unknown": "The requested source could not be established.",
+        "initial_unknown": "The initial edition is unknown.",
+        "conflict": "The evidence conflicts and needs review.",
+        "rule_missing": "No applicable rule has been published.",
+        "time_unknown": "Disclosure or effective time is unknown.",
+        "future": "The verification time is in the future.",
+        "incomplete_history": "The edition history is incomplete.",
+        "not_released": "Not yet published at the requested time.",
+        "withdrawn_or_expired": "No edition was valid at the requested time. Check withdrawal and expiry dates.",
+        "verified": "Evidence meets this request",
+        "cutoff_missing": "Specify a cutoff with a time zone.",
+        "delivery_missing": "The original round has no matching delivery.",
+        "edition_unknown": "This edition could not be verified.",
+        "evidence_changed": "Evidence has changed. Review the original request again.",
+        "reading_missing": "The original is available. Only the requested rendition is missing."
+      },
+      "progress": {
+        "missing": "Not yet processed",
+        "checking": "Checking the original processing request",
+        "ready": "Rendition ready. Review the original request again",
+        "review": "Quality checks pending",
+        "failed": "Processing failed",
+        "withdrawn": "Processing permission withdrawn",
+        "unsupported": "Rendition unavailable for this format"
+      },
+      "issue": {
+        "evidence": "Quality evidence is missing",
+        "balance": "Consistency check failed",
+        "mapping": "Mapping needs review",
+        "fields": "Required fields are missing",
+        "source": "Original needs review"
+      },
+      "assignment": "Review this request in the original task"
     }
   },
   "supply": {

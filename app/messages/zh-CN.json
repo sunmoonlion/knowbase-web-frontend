@@ -1541,6 +1541,134 @@
         "approved": "已通过，待展示",
         "withdrawn": "已撤回"
       }
+    },
+    "verification": {
+      "title": "核验依据",
+      "empty": "这一版尚无可查看的核验记录。",
+      "knowbench": "工作台委托",
+      "knowlab": "工坊试跑",
+      "revision": "清单修订 {n}",
+      "loading": "正在读取核验记录…",
+      "unavailable": "这份依据暂时无法查看。请确认当前身份和使用权限，或再按原号查看。",
+      "previous": "上一页",
+      "next": "下一页",
+      "retry": "重新查看核验依据",
+      "back": "返回我的资料",
+      "invalid": "核验地址不完整或有冲突，请从原需求或资料版本重新打开。",
+      "originalRef": "核验记录号",
+      "classification": "分类修订 {n}",
+      "initial": "首次发布",
+      "subsequent": "后续修订",
+      "wanted": "原要求允许滞后 {n} 秒",
+      "permitted": "限定来源",
+      "round": "订阅 {subscription} · 原轮 {round} · 交接修订 {n} · 成员 {member}",
+      "request": "原事项",
+      "prior": "查看当时的选版依据",
+      "hashes": "核对原件和读法摘要",
+      "material": "查看资料第 {version} 版",
+      "notice": "这里只查看现有证据。补查、加工和费用确认请回原需求办理。",
+      "edition": "发布标识和修订",
+      "at": "取值时点",
+      "through": "已核至",
+      "rule": "时效规则修订 {n}",
+      "lag": "本次允许滞后 {n} 秒",
+      "expires": "超过此时需重新核验",
+      "record": "来源记录",
+      "changes": "查过的变化",
+      "gap": "未核范围",
+      "noThrough": "核至时间不明",
+      "mode": {
+        "fixed": "指定版本",
+        "as_of": "截止时有效",
+        "latest": "要求最新",
+        "subscription": "指定订阅轮次"
+      },
+      "reading": {
+        "original": "原件",
+        "pages": "按页文字",
+        "text": "正文",
+        "table": "表格"
+      },
+      "time": {
+        "checked": "检查时间",
+        "since": "核查起点",
+        "through": "覆盖终点",
+        "disclosed": "披露",
+        "effective": "生效",
+        "discovered": "发现",
+        "obtained": "取得",
+        "withdrawn": "撤回",
+        "expires": "有效期止"
+      },
+      "status": {
+        "resolved": "满足本次要求",
+        "unverified": "暂时无法证实",
+        "ambiguous": "有多份符合，请回原需求选择",
+        "to_confirm": "待本人确认",
+        "not_collectable": "无法补采",
+        "unusable": "暂不可用",
+        "waiting": "正在核实更新",
+        "awaiting_reading": "已有资料等待加工"
+      },
+      "state": {
+        "satisfied": "符合",
+        "unverified": "待核",
+        "other": "与本次要求的版本不同"
+      },
+      "proof": {
+        "snapshot": "瞬时观测",
+        "history": "历史记录",
+        "manifest": "范围清单",
+        "sequence": "连续序列"
+      },
+      "change": {
+        "release": "发布",
+        "effective": "生效",
+        "correction": "更正",
+        "withdrawal": "撤回",
+        "expiry": "过期"
+      },
+      "reason": {
+        "display": "按本人展示的确切版本选用",
+        "fixed": "版次和摘要相符",
+        "subscription": "与原轮实交相符",
+        "response": "对应原查询回执",
+        "coverage_missing": "部分对象或时间段尚未核实。",
+        "evidence_missing": "缺少原始证据，暂不能证明适用。",
+        "different_edition": "该版与本次要求不同。",
+        "source_unknown": "无法证明来自要求的来源。",
+        "initial_unknown": "无法确认首次发布版。",
+        "conflict": "原始证据互相冲突，需复核。",
+        "rule_missing": "尚无适用的已发布时效规则。",
+        "time_unknown": "披露或生效时间不明。",
+        "future": "核验时点晚于当前时间。",
+        "incomplete_history": "版本沿革不完整。",
+        "not_released": "在指定时点尚未发布。",
+        "withdrawn_or_expired": "指定时点没有有效版本，请查看撤回或失效时间。",
+        "verified": "符合本次证据要求",
+        "cutoff_missing": "缺少带时区的截止时点。",
+        "delivery_missing": "尚未查到指定轮次的实交。",
+        "edition_unknown": "尚未证明指定版本可用。",
+        "evidence_changed": "原判定依据已变化，请回原需求重新核对。",
+        "reading_missing": "已有原件，仍缺指定读法。无需重复购买。"
+      },
+      "progress": {
+        "missing": "还未加工",
+        "checking": "正在核对原加工单",
+        "ready": "读法已就绪，请回原需求重新核对",
+        "review": "质检尚未通过",
+        "failed": "加工未成功",
+        "withdrawn": "加工授权已撤回",
+        "unsupported": "此格式不支持该读法"
+      },
+      "issue": {
+        "evidence": "缺少可核的质检记录",
+        "balance": "校验未通过",
+        "mapping": "映射待核",
+        "fields": "缺少所需字段",
+        "source": "原件待核"
+      },
+      "assignment": "回原任务核对这项需求"
     }
   },
   "supply": {

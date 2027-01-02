@@ -12,6 +12,11 @@ describe('where knowledge takes people', () => {
         params: ['section', 'currency', 'usage_ref'],
       },
       'knowservice.center': { target: 'knowservice', segments: ['dashboard'], params: ['section'] },
+      'knowbench.verification': {
+        target: 'knowbench',
+        segments: ['dashboard'],
+        params: ['verification'],
+      },
       'knowbench.materialUse': {
         target: 'knowbench',
         segments: ['dashboard'],
