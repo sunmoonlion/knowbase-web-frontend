@@ -11,6 +11,7 @@ import { libraryLocation } from '@/lib/library-location'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Link } from '@/i18n/navigation'
+import { PersonalLinks } from './personal-objects'
 import { OrganizationButton } from './organization'
 import { VerificationHistory } from './verification'
 import { VersionReader } from './version-reader'
@@ -198,6 +199,10 @@ export function MaterialDetail({
       </header>
       <VersionReader key={holding} entry={entry} holding={holding} csrfToken={csrfToken}>
         <OrganizationButton />
+        <PersonalLinks
+          csrfToken={csrfToken}
+          pin={{ material: id, version: entry.version.version_no }}
+        />
         <DeliverySource entry={entry} />
         <AskAbout
           place={{

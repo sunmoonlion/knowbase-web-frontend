@@ -76,9 +76,9 @@ function subscribe(listener: () => void) {
   return () => window.removeEventListener('storage', listener)
 }
 
-function useGraphRequest<I extends object, R extends { operation: string }>(
+export function useGraphRequest<I extends object, R extends { operation: string }>(
   actor: string,
-  kind: 'read' | 'feedback',
+  kind: 'read' | 'feedback' | 'association',
   exchange: (operation: string, target?: I) => Promise<R>,
   tag?: (input: I) => string,
 ) {
@@ -152,11 +152,7 @@ function useGraphRequest<I extends object, R extends { operation: string }>(
         ) {
           if (target && error.problem.code !== 'read_already_recorded') clear()
           report(
-            !target
-              ? 'missing'
-              : kind === 'feedback' && error.status === 409
-                ? 'conflict'
-                : 'closed',
+            !target ? 'missing' : kind !== 'read' && error.status === 409 ? 'conflict' : 'closed',
           )
           if (target) await client.invalidateQueries({ queryKey: ['object'] })
         } else report(target || pending ? 'unknown' : 'missing')

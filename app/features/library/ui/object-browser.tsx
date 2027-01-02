@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { graphOptions } from '@/lib/object-queries'
 import { useLocale } from 'next-intl'
 import { FeedbackList, FeedbackResult } from '@/components/common/object-feedback'
+import { PersonalLinks } from './personal-objects'
 import { ReportProblem } from './object-report'
 import { MenuOwner } from '@/components/platform/owner-boundary'
 import { ObjectBrowser, GraphFailure, type Selection } from '@/components/common/object-view'
@@ -212,6 +213,7 @@ function Browser({
   const area = domain ? scope.data?.find((d) => d.domain === domain) : scope.data?.[0]
   return (
     <div className="mt-3 min-w-0 space-y-4">
+      <PersonalLinks csrfToken={csrfToken} />
       <Receipt zh={zh} reader={reader} />
       <div tabIndex={-1} ref={inbox} className="scroll-mt-24 space-y-2">
         <button
@@ -281,6 +283,9 @@ function Browser({
               zh={zh}
               area={area}
               api={graph(actor, area.domain)}
+              related={(identity, at) => (
+                <PersonalLinks csrfToken={csrfToken} identity={identity} at={at} />
+              )}
               detail={(s) => (
                 <Evidence
                   {...s}

@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { MenuOwner } from '@/components/platform/owner-boundary'
 import { GraphPanel } from '@/features/library/ui/object-browser'
 
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }))
+
 const id = () => crypto.randomUUID()
 const root = '/api/web/v1/library/objects'
 const base = root + '/transport'
@@ -341,4 +343,177 @@ it('本人从反馈号补充，写回一次并更新原进度，收件不代替�
       disclose: true,
     },
   ])
+})
+
+function pendingAssociation() {
+  const path = root + '/personal'
+  const sheet = {
+    material,
+    version: 1,
+    edition,
+    holding: id(),
+    title: '独立核对.csv',
+    disclosed: '2026-12-15',
+    updated: now,
+    digest: hash,
+  }
+  const candidate = id()
+  const item = {
+    sheet,
+    candidate,
+    digest: hash,
+    revision: 0,
+    state: 'pending',
+    clue: {
+      field: 'subject',
+      value: '运输试验',
+      period_start: null,
+      period_end: null,
+      rule: null,
+      suggestion: null,
+      term: null,
+    },
+    target: null,
+    term: null,
+    role: null,
+    last: null,
+  }
+  return { path, item, candidate }
+}
+
+it('本人暂缓断线只查原号，随后刷新失败仍保留本人的回执，换人不带出', async () => {
+  const { path, item, candidate } = pendingAssociation()
+  let operation = ''
+  let submitted = 0
+  let lookups = 0
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    if (url === path && init.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      operation = body.operation
+      expect(body).toEqual({
+        operation,
+        candidate,
+        material,
+        version: 1,
+        digest: hash,
+        expected: 0,
+        action: 'defer',
+      })
+      submitted++
+      throw Error('lost after send')
+    }
+    if (operation && url === path + '/operations/' + operation) {
+      lookups++
+      return Response.json({ operation, candidate, action: 'defer', revision: 1, recorded: now })
+    }
+    if (url === path + '?pending=true' && !lookups)
+      return Response.json({ sheet: null, items: [item], next_cursor: null })
+    return Response.json({ code: 'closed' }, { status: 503 })
+  })
+  const ui = mount()
+  await click('图谱')
+  await click('本人待核对')
+  expect(await screen.findByText(/运输试验/)).toBeVisible()
+  await click('暂缓')
+  expect(await screen.findByText(/关联决定结果待核/)).toBeVisible()
+  await click('图谱')
+  await click('图谱')
+  await click('本人待核对')
+  await click('查回关联决定')
+  expect(await screen.findByText(/已查到关联回执，最新状态暂时不可用/)).toBeVisible()
+  expect(screen.getByText(new RegExp(operation))).toBeVisible()
+  expect(screen.queryByText(/运输试验/)).not.toBeInTheDocument()
+  expect([submitted, lookups]).toEqual([1, 1])
+  ui.switchAccount()
+  expect(screen.queryByText(new RegExp(operation))).not.toBeInTheDocument()
+})
+
+it('同一项决定过期后显示修订差异，再查时已撤权则不留原件信息', async () => {
+  const { item, path } = pendingAssociation()
+  const log = { writes: 0, removed: false }
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    if (url === path && init.method === 'POST') {
+      log.writes++
+      return Response.json({ code: 'evidence_changed' }, { status: 409 })
+    }
+    if (!log.removed && url === path + '?pending=true') {
+      const fresh = {
+        ...item,
+        revision: 1,
+        digest: 'f'.repeat(64),
+        clue: { ...item.clue, value: '已更正的名称' },
+      }
+      return Response.json({ sheet: null, items: [log.writes ? fresh : item], next_cursor: null })
+    }
+    return Response.json({ code: 'unavailable' }, { status: 403 })
+  })
+  const ui = mount()
+  await click('图谱')
+  await click('本人待核对')
+  await click('排除这一组合')
+  expect(await screen.findByText(/提交时本人修订 0.*当前修订 1.*证据已变化/)).toBeVisible()
+  expect(screen.queryByText(/运输试验/)).not.toBeInTheDocument()
+  expect(screen.getByText(/已更正的名称/)).toBeVisible()
+  log.removed = true
+  await ui.client.refetchQueries({ queryKey: ['object'] })
+  await waitFor(() => expect(screen.queryByText(/已更正的名称/)).not.toBeInTheDocument())
+  expect(screen.queryByText(/提交时本人修订/)).not.toBeInTheDocument()
+  expect(log.writes).toBe(1)
+})
+
+it('只有本人确认才新建私人对象，保存后不连带提交其他候选', async () => {
+  const { item, path, candidate } = pendingAssociation()
+  const other = { ...item, candidate: id(), clue: { ...item.clue, value: '第二件' } }
+  const writes: unknown[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    if (url === path + '/objects') return Response.json({ items: [], next_cursor: null })
+    if (url === path + '?pending=true')
+      return Response.json({
+        sheet: null,
+        items: writes.length ? [other] : [item, other],
+        next_cursor: null,
+      })
+    if (url === path && init.method === 'POST') {
+      const request = JSON.parse(String(init.body))
+      writes.push(request)
+      return Response.json({
+        operation: request.operation,
+        candidate,
+        revision: 1,
+        action: 'create',
+        recorded: now,
+      })
+    }
+    return Response.json({ code: 'closed' }, { status: 403 })
+  })
+  mount()
+  await click('图谱')
+  await click('本人待核对')
+  fireEvent.click((await screen.findAllByRole('button', { name: '核对并关联' }))[0])
+  await click('新建私人对象')
+  fireEvent.change(screen.getByLabelText('私人对象名称'), { target: { value: '河畔馆' } })
+  fireEvent.change(screen.getByLabelText('对象类型'), { target: { value: '展馆' } })
+  expect(writes).toHaveLength(0)
+  await click('确认关联')
+  expect(await screen.findByText(/已新建并关联/)).toBeVisible()
+  expect(writes).toEqual([
+    {
+      operation: expect.any(String),
+      candidate,
+      material,
+      version: 1,
+      expected: 0,
+      digest: hash,
+      action: 'create',
+      role: 'about',
+      label: '河畔馆',
+      entity: '展馆',
+      term: { since: '2026-12-15T00:00:00Z', until: null, precision: 'day', ending: 'unknown' },
+    },
+  ])
+  expect(await screen.findByText(/第二件/)).toBeVisible()
+  expect(screen.queryByText(/运输试验/)).not.toBeInTheDocument()
 })
