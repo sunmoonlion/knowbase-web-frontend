@@ -4,6 +4,14 @@ import { loginPath, nextPath } from '@/lib/auth/next-path'
 
 describe('登录之后回到哪', () => {
   const fallback = '/zh-CN/library'
+  it('只按唯一反馈号返回，不夹带正文或其他原事项', () => {
+    const key = crypto.randomUUID()
+    const location = fallback + '?feedback=' + key
+    expect(nextPath('zh-CN', location + '&message=private')).toBe(location)
+    for (const other of ['verification', 'feedback', 'material', 'correction'])
+      expect(nextPath('zh-CN', location + '&' + other + '=' + key)).toBe(fallback)
+    expect(nextPath('zh-CN', fallback + '?feedback=invalid')).toBe(fallback)
+  })
   it('本站、本语言下的路径：原样回去，参数还在', () => {
     expect(nextPath('zh-CN', '/zh-CN/consents?view=received&days=30')).toBe(
       '/zh-CN/consents?view=received&days=30',

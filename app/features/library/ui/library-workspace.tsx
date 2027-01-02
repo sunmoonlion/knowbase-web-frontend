@@ -390,7 +390,11 @@ function KnowledgeShelf({
 
   const shelf = (
     <DisplaySession csrfToken={csrfToken} rows={shown.map(targetOf)} setChecked={setChecked}>
-      <GraphPanel csrfToken={csrfToken} />
+      <GraphPanel
+        csrfToken={csrfToken}
+        key={location?.feedback}
+        initial={location?.feedback ?? undefined}
+      />
       <FavoritePanel csrfToken={csrfToken} initial={location?.favoriteOperation ?? null} />
       {usage.data ? (
         <section aria-label={t('space')} className="space-y-1">

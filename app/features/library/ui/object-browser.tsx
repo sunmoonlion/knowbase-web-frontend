@@ -1,9 +1,11 @@
 'use client'
 
-import { useState, useContext } from 'react'
+import { useState, useContext, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { graphOptions } from '@/lib/object-queries'
 import { useLocale } from 'next-intl'
+import { FeedbackList, FeedbackResult } from '@/components/common/object-feedback'
+import { ReportProblem } from './object-report'
 import { MenuOwner } from '@/components/platform/owner-boundary'
 import { ObjectBrowser, GraphFailure, type Selection } from '@/components/common/object-view'
 import {
@@ -17,10 +19,12 @@ import {
 } from '@/components/common/object-evidence'
 import {
   areas,
-  explain,
+  useExplanation,
   graph,
   useEvidenceReader,
   type EvidenceReader,
+  type Feedback,
+  useFeedback,
 } from '../api/object-browser'
 
 const messages = {
@@ -100,17 +104,19 @@ function Evidence({
   zh,
   actor,
   reader,
+  feedback,
+  showHistory,
+  focusResult,
 }: Selection & {
   domain: string
   zh: boolean
   actor: string
   reader: EvidenceReader
+  feedback: Feedback
+  showHistory: () => void
+  focusResult: () => void
 }): React.JSX.Element {
-  const query = useQuery({
-    ...graphOptions,
-    queryKey: ['object', actor, domain, item.assertion, item.revision, item.basis, at],
-    queryFn: () => explain(domain, item.assertion, at),
-  })
+  const query = useExplanation(actor, domain, item, at)
   if (query.isError) return <GraphFailure zh={zh} reload={() => void query.refetch()} />
   const result = query.data
   if (!result) return <p role="status">{zh ? '正在核对出处…' : 'Checking evidence…'}</p>
@@ -145,26 +151,103 @@ function Evidence({
           </li>
         ))}
       </ol>
+      <div className="flex flex-wrap gap-2">
+        <button
+          className={button}
+          disabled={!!feedback.work.outstanding || feedback.work.busy}
+          type="button"
+          onClick={() => {
+            if (!feedback.draft)
+              feedback.edit({
+                domain,
+                at,
+                assertion: item.assertion,
+                revision: item.revision,
+                basis: item.basis,
+                support: result.evidence[0].id,
+              })
+            focusResult()
+          }}
+        >
+          {feedback.draft
+            ? zh
+              ? '继续填写反馈'
+              : 'Resume feedback'
+            : zh
+              ? '反馈问题'
+              : 'Report an issue'}
+        </button>
+        <button className={button} type="button" onClick={showHistory}>
+          {zh ? '查看本关系反馈' : 'My reports on this relation'}
+        </button>
+      </div>
     </div>
   )
 }
 
 function Browser({
   actor,
+  initial,
   csrfToken,
   zh,
 }: {
   actor: string
+  initial?: string
   csrfToken: string
   zh: boolean
 }): React.JSX.Element {
   const reader = useEvidenceReader(actor, csrfToken)
+  const feedback = useFeedback(actor, csrfToken)
+  const [target, view] = useState(initial)
+  const [filter, by] = useState<string>()
+  const inbox = useRef<HTMLDivElement>(null)
+  const focusResult = () => inbox.current?.focus()
+  const history = (key: string, assertion?: string) => {
+    by(assertion)
+    view(key)
+    focusResult()
+  }
   const [domain, setDomain] = useState('')
   const scope = useQuery({ ...graphOptions, queryKey: ['object', actor, 'areas'], queryFn: areas })
   const area = domain ? scope.data?.find((d) => d.domain === domain) : scope.data?.[0]
   return (
     <div className="mt-3 min-w-0 space-y-4">
       <Receipt zh={zh} reader={reader} />
+      <div tabIndex={-1} ref={inbox} className="scroll-mt-24 space-y-2">
+        <button
+          type="button"
+          className={button}
+          aria-expanded={target !== undefined}
+          onClick={() => {
+            by(undefined)
+            view(target === undefined ? '' : undefined)
+          }}
+        >
+          {zh ? '我的关系反馈' : 'My graph feedback'}
+        </button>
+        <FeedbackResult work={feedback.work} zh={zh} open={(id) => history(id)} />
+        {feedback.draft && (
+          <ReportProblem {...{ zh, actor, feedback, focusResult }} target={feedback.draft} />
+        )}
+        {target !== undefined && (
+          <section className="space-y-2 rounded-xl border p-3">
+            {filter && (
+              <button type="button" className={button} onClick={() => history('')}>
+                {zh ? '全部反馈' : 'All reports'}
+              </button>
+            )}
+            <FeedbackList
+              key={filter ?? 'all'}
+              zh={zh}
+              work={feedback.work}
+              api={feedback.api}
+              selected={target}
+              select={view}
+              assertion={filter}
+            />
+          </section>
+        )}
+      </div>
       {scope.isError ? (
         <GraphFailure zh={zh} reload={() => void scope.refetch()} />
       ) : !scope.data ? (
@@ -206,6 +289,9 @@ function Browser({
                   domain={area.domain}
                   zh={zh}
                   reader={reader}
+                  feedback={feedback}
+                  showHistory={() => history('', s.item.assertion)}
+                  focusResult={focusResult}
                 />
               )}
             />
@@ -216,14 +302,20 @@ function Browser({
   )
 }
 
-export function GraphPanel({ csrfToken }: { csrfToken: string }): React.JSX.Element {
+export function GraphPanel({
+  csrfToken,
+  initial,
+}: {
+  csrfToken: string
+  initial?: string
+}): React.JSX.Element {
   const current = useContext(MenuOwner)
   const [actor, identify] = useState(current)
   // A session check temporarily locks this part of the library. Keep the
   // selection for the same owner, discard it on an actual account change.
   if (current && current !== actor) identify(current)
   const zh = useLocale() === 'zh-CN'
-  const [open, toggle] = useState(false)
+  const [open, toggle] = useState(!!initial)
   return (
     <section className="min-w-0">
       <button type="button" className={button} aria-expanded={open} onClick={() => toggle(!open)}>
@@ -231,7 +323,7 @@ export function GraphPanel({ csrfToken }: { csrfToken: string }): React.JSX.Elem
       </button>
       {open && actor && (
         <div hidden={current !== actor}>
-          <Browser key={actor} actor={actor} csrfToken={csrfToken} zh={zh} />
+          <Browser key={actor} initial={initial} actor={actor} csrfToken={csrfToken} zh={zh} />
         </div>
       )}
     </section>

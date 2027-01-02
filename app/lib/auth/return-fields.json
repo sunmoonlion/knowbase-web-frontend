@@ -15,6 +15,7 @@
     "organizationOperation",
     "organization_work",
     "correction",
+    "feedback",
     "verification",
     "method_kind",
     "method_holding"

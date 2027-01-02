@@ -60,6 +60,7 @@ export function libraryLocation(search: Search) {
   const organizationWork = search.get('organization_work')
   const verification = search.get('verification')
   const correction = search.get('correction')
+  const feedback = search.get('feedback')
   const holding = search.get('holding_id')
   const kind = search.get('method_kind')
   const method = search.get('method_holding')
@@ -71,9 +72,14 @@ export function libraryLocation(search: Search) {
     (verification !== null &&
       (!verificationReference.test(verification) ||
         fields.library.some((k) => k !== 'verification' && search.get(k) !== null))) ||
-    (correction !== null &&
-      (!uuidPattern.test(correction) ||
-        fields.library.some((key) => key !== 'correction' && search.get(key) !== null))) ||
+    (['feedback', 'correction'] as const).some((field) => {
+      const value = search.get(field)
+      return (
+        value !== null &&
+        (!uuidPattern.test(value) ||
+          fields.library.some((key) => key !== field && search.get(key) !== null))
+      )
+    }) ||
     (kind !== null && kind !== 'tool' && kind !== 'expert') ||
     (method !== null && (!kind || !uuidPattern.test(method))) ||
     (kind !== null &&
@@ -111,6 +117,7 @@ export function libraryLocation(search: Search) {
     kind,
     method,
     correction,
+    feedback,
     verification,
     category,
     folder,
