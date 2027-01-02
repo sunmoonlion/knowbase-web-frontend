@@ -645,7 +645,7 @@
       "conditions": "适用范围和限制",
       "absent": "原记录未说明",
       "digest": "版本摘要",
-      "rights": "这份记录只证明你持有此版本。编排或执行还需另行核实权限。",
+      "rights": "这份记录只证明你持有此版本。直接委托、编排和公开组合的资格须分别核实。",
       "clearSearch": "清空搜索",
       "failedGroup": "暂时无法核对这一组。",
       "none": "没有找到符合条件的内容。",
@@ -662,7 +662,8 @@
       "pendingTags": "另有 {count} 个方法版本的分类待核。",
       "editTags": "回工坊维护本版分类",
       "noStudio": "工坊入口暂不可用，已保留原版本。",
-      "original": "保存时的路径 · 第 {revision} 版"
+      "original": "保存时的路径 · 第 {revision} 版",
+      "origins": "核对本版取得依据"
     },
     "shelf": {
       "space": "空间",
@@ -842,7 +843,7 @@
       "limited": "当前仅查",
       "clear": "查看全部",
       "invalid": "无法识别这条授权或版本链接。",
-      "search": "搜索资料、应用、用途或原单号",
+      "search": "搜索资料、方法、应用、用途或原单号",
       "kind": "用途",
       "state": "状态",
       "days": "到期时间",
@@ -854,7 +855,7 @@
       "loading": "正在核实授权…",
       "offline": "暂时无法核实，已暂停办理。请重查。",
       "noMatch": "未找到匹配项，请重查原记录或调整条件。",
-      "noReceived": "还没有取得记录。上传、购买或引用资料后可在此查看。",
+      "noReceived": "暂无取得记录。持有资料或收录方法后，可在这里核对来源。",
       "noIssued": "暂无授出记录。你可以从资料详情设置展示，或在原工作中确认需要的授权。",
       "noDeadline": "依据未规定到期时间",
       "endedAt": "已于 {date} 结束",
@@ -886,7 +887,9 @@
         "run": "运行授权",
         "method": "方法读取",
         "holding": "取得依据",
-        "sharing": "指定分享"
+        "sharing": "指定分享",
+        "held_tool": "工具方法持有",
+        "held_expert": "专家方法持有"
       },
       "states": {
         "active": "有效",
@@ -941,7 +944,9 @@
       "reviewShare": "核对分享",
       "openTask": "回原委托核对授权",
       "openSession": "回原会话核对授权",
-      "workUnavailable": "暂时无法打开工作台"
+      "workUnavailable": "暂时无法打开工作台",
+      "methodDetail": "查看所持版本说明",
+      "holdingNumber": "持有号"
     },
     "folders": {
       "tree": "知识目录",

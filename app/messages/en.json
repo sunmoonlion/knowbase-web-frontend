@@ -645,7 +645,7 @@
       "conditions": "Scope and limits",
       "absent": "Not specified in the record",
       "digest": "Version digest",
-      "rights": "This records ownership. Planning and execution permissions are checked separately.",
+      "rights": "This receipt confirms that you hold this version. Direct use, planning and inclusion in a public method each require a separate check.",
       "clearSearch": "Clear search",
       "failedGroup": "This group is unavailable.",
       "none": "No results for this search.",
@@ -662,7 +662,8 @@
       "pendingTags": "Classification pending for {count} other method versions.",
       "editTags": "Edit this version’s classification in the studio",
       "noStudio": "The studio is unavailable. Your original version is unchanged.",
-      "original": "Paths as saved · revision {revision}"
+      "original": "Paths as saved · revision {revision}",
+      "origins": "Check how I acquired this version"
     },
     "shelf": {
       "space": "Space",
@@ -842,7 +843,7 @@
       "limited": "Filtered to",
       "clear": "Show all",
       "invalid": "This link does not identify a valid scope.",
-      "search": "Search for a material, app, purpose or reference",
+      "search": "Search materials, methods, apps, purposes or references",
       "kind": "Purpose",
       "state": "Status",
       "days": "Expires within",
@@ -854,7 +855,7 @@
       "loading": "Checking permissions…",
       "offline": "Verification is unavailable. Check again before taking action.",
       "noMatch": "No matches. Check the original record or adjust the filters.",
-      "noReceived": "Upload, purchase or reference a material to see its source here.",
+      "noReceived": "You can check sources here once you hold materials or methods.",
       "noIssued": "You can set visibility in material details and approve access in the original task.",
       "noDeadline": "No end date specified",
       "endedAt": "Ended on {date}",
@@ -886,7 +887,9 @@
         "run": "Run permission",
         "method": "Method read",
         "holding": "Acquisition",
-        "sharing": "Named share"
+        "sharing": "Named share",
+        "held_tool": "Tool method held",
+        "held_expert": "Expert method held"
       },
       "states": {
         "active": "Active",
@@ -938,10 +941,12 @@
       "starts": "Effective from {date}",
       "renditions": "Pinned readings",
       "openShare": "Check access and read",
-      "reviewShare": "Manage this share",
+      "reviewShare": "Review this share",
       "openTask": "Open original commission",
       "openSession": "Open original conversation",
-      "workUnavailable": "Workbench link unavailable"
+      "workUnavailable": "Workbench link unavailable",
+      "methodDetail": "View the held version",
+      "holdingNumber": "Holding ID"
     },
     "folders": {
       "tree": "Knowledge folders",

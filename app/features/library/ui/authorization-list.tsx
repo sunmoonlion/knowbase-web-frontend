@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MaterialUseLink } from './material-use-link'
 import { Link } from '@/i18n/navigation'
+import { methodLink } from '@/lib/library-location'
 import {
   authorizationKinds,
   availableKind,
@@ -31,15 +32,16 @@ export function AuthorizationList({
   renderProcess: (process: PlatformConsent, key: string) => ReactNode
 }): React.JSX.Element {
   const t = useTranslations('library.authorizations')
+  const tm = useTranslations('library.methods')
   const tc = useTranslations('library.consents')
   const format = useFormatter()
-  const when = (iso: string) =>
+  const when = (iso: string): string =>
     format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' })
   const rows = result.data?.pages
     .flatMap((p) => p.items)
-    .filter((r) => !result.isError || r.kind !== 'sharing')
+    .filter((r) => !result.isError || (r.kind !== 'sharing' && !r.held))
   const checked = result.data?.pages[0]?.checked_at
-  const filter = (name: string, choices: readonly string[], group: string) => (
+  const filter = (name: string, choices: readonly string[], group: string): React.JSX.Element => (
     <label className="grid gap-1 text-sm">
       {t(name)}
       <select
@@ -157,13 +159,15 @@ export function AuthorizationList({
             {row.method && <p>{row.method.purpose}</p>}
             <p className="text-muted-foreground text-xs">
               {tc('since', { date: when(row.created_at) })} ·{' '}
-              {row.ended_at
-                ? t('endedAt', { date: when(row.ended_at) })
-                : row.expires_at
-                  ? tc('until', { date: when(row.expires_at) })
-                  : row.kind === 'platform'
-                    ? tc('untilProcess')
-                    : t('noDeadline')}
+              {row.held && row.basis
+                ? tm(row.basis)
+                : row.ended_at
+                  ? t('endedAt', { date: when(row.ended_at) })
+                  : row.expires_at
+                    ? tc('until', { date: when(row.expires_at) })
+                    : row.kind === 'platform'
+                      ? tc('untilProcess')
+                      : t('noDeadline')}
             </p>
             {row.starts_at && <p>{t('starts', { date: when(row.starts_at) })}</p>}
             {row.operator_reads !== null && (
@@ -172,6 +176,17 @@ export function AuthorizationList({
             <Scope row={row} />
             {!result.isError && (
               <div className="space-y-2">
+                {row.held &&
+                  (row.name ? (
+                    <Link
+                      className="inline-flex min-h-11 items-center underline"
+                      href={methodLink(row.held, row.authorization_id)}
+                    >
+                      {t('methodDetail')}
+                    </Link>
+                  ) : (
+                    <p>{tm('conflict')}</p>
+                  ))}
                 {row.state !== 'unverified' &&
                   (row.kind === 'run' ||
                     (row.kind === 'method' &&
@@ -218,7 +233,7 @@ export function AuthorizationList({
                       row.authorization_id
                     }
                   >
-                    {t(received ? 'openShare' : 'reviewShare')}
+                    {t(received && row.state === 'active' ? 'openShare' : 'reviewShare')}
                   </Link>
                 )}
                 {row.kind !== 'sharing' && row.material_id && row.name && (
@@ -264,14 +279,15 @@ function Entry({
   )
 }
 
-function Scope({ row: r }: { row: AuthorizationRow }) {
+function Scope({ row: r }: { row: AuthorizationRow }): React.JSX.Element {
+  const tm = useTranslations('library.methods')
   const t = useTranslations('library.authorizations')
-  const term = (v: string) => (t.has('terms.' + v) ? t('terms.' + v) : v)
+  const term = (v: string): string => (t.has('terms.' + v) ? t('terms.' + v) : v)
   return (
     <details>
       <summary className="w-fit cursor-pointer py-2 font-medium">{t('details')}</summary>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
-        <dt>{t('number')}</dt>
+        <dt>{t(r.held ? 'holdingNumber' : 'number')}</dt>
         <dd>{r.authorization_id}</dd>
         {r.revision !== null && (
           <>
@@ -285,7 +301,7 @@ function Scope({ row: r }: { row: AuthorizationRow }) {
             <dd>{r.reference}</dd>
           </>
         )}
-        {r.basis && (
+        {r.basis && !r.held && (
           <>
             <dt>{t('basis')}</dt>
             <dd>{term(r.basis)}</dd>
@@ -329,15 +345,17 @@ function Scope({ row: r }: { row: AuthorizationRow }) {
         )}
       </dl>
       <p className="text-muted-foreground mt-2 text-xs">
-        {t(
-          r.kind === 'run' || r.kind === 'method'
-            ? 'original'
-            : r.kind === 'display'
-              ? 'displayHint'
-              : r.kind === 'holding'
-                ? 'holdingHint'
-                : 'scopeHint',
-        )}
+        {r.held
+          ? tm('rights')
+          : t(
+              r.kind === 'run' || r.kind === 'method'
+                ? 'original'
+                : r.kind === 'display'
+                  ? 'displayHint'
+                  : r.kind === 'holding'
+                    ? 'holdingHint'
+                    : 'scopeHint',
+            )}
       </p>
     </details>
   )

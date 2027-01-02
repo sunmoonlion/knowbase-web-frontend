@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { useState, useImperativeHandle, type Ref } from 'react'
-import type { ShelfView } from '../model/library'
+import { paths, type ShelfView } from '../model/library'
 
 import { CrossAppLink } from '@/components/common/cross-app-link'
 import { Button } from '@/components/ui/button'
@@ -71,7 +71,7 @@ function Assignment({ value }: { value: MethodAssignment | null }) {
   )
 }
 
-function MethodDetail({ kind, selected }: Props) {
+function MethodDetail({ kind, selected }: Props): React.JSX.Element {
   const [show, setShow] = useState(false)
   const t = useTranslations('library.methods')
   const result = useHeldMethod(kind, selected)
@@ -115,6 +115,12 @@ function MethodDetail({ kind, selected }: Props) {
             {t('source')} · {item.sources.map((s) => t(s)).join(' / ')}
           </p>
           <p className="bg-muted rounded-lg p-3">{t('rights')}</p>
+          <Link
+            className="inline-flex min-h-11 items-center underline"
+            href={paths.consents + '?view=received&authorization_id=' + item.id}
+          >
+            {t('origins')}
+          </Link>
           <dl className="space-y-3">
             {(['inputs', 'outputs', 'conditions'] as const).map((key) => (
               <div key={key}>

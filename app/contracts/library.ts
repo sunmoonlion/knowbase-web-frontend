@@ -693,13 +693,18 @@ export const authorizationKinds = [
   'run',
   'method',
   'holding',
+  'held_tool',
+  'held_expert',
   'sharing',
 ] as const
+function heldKind(kind: (typeof authorizationKinds)[number]): MethodKind | null {
+  return kind === 'held_tool' ? 'tool' : kind === 'held_expert' ? 'expert' : null
+}
 export function availableKind(
   kind: (typeof authorizationKinds)[number],
   received: boolean,
 ): boolean {
-  return kind === 'sharing' || (kind === 'holding') === received
+  return kind === 'sharing' || (kind === 'holding' || heldKind(kind) !== null) === received
 }
 export const authorizationStates = [
   'active',
@@ -710,7 +715,7 @@ export const authorizationStates = [
 ] as const
 const optionalText = z.string().nullable()
 const ordinal = z.number().int().positive()
-const authorizationSchema = z.object({
+const authorizationEntry = z.object({
   key: z.string().min(1),
   authorization_id: z.string().uuid(),
   kind: z.enum(authorizationKinds),
@@ -750,6 +755,25 @@ const authorizationSchema = z.object({
     })
     .nullable(),
 })
+const authorizationSchema = authorizationEntry
+  .refine(
+    (r) =>
+      !heldKind(r.kind) ||
+      (r.state === 'unverified' &&
+        r.version_no !== null &&
+        !r.material_id &&
+        !r.method &&
+        !r.purpose &&
+        !r.scope &&
+        !r.reader_role &&
+        !r.renditions.length &&
+        !r.expires_at &&
+        !r.ended_at &&
+        z.uuid().safeParse(r.reference).success &&
+        ((r.app === 'knowlab' && r.basis === 'author') ||
+          (r.app === 'knowmart' && r.basis === 'market'))),
+  )
+  .transform((r) => ({ ...r, held: heldKind(r.kind) }))
 export const authorizationPageSchema = z.object({
   items: z.array(authorizationSchema),
   checked_at: isoDateTime,

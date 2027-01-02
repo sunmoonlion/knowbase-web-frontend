@@ -452,6 +452,67 @@ describe('授权清单', () => {
     starts_at: null,
     renditions: [],
   }
+  it.each(['tool', 'expert'])(
+    '只从已核实的 %s 持有依据返回原版，重查不沿用旧说明',
+    async (kind) => {
+      const held = {
+        ...row,
+        material_id: null,
+        name: '校对装箱单',
+        kind: 'held_' + kind,
+        app: kind === 'tool' ? 'knowlab' : 'knowmart',
+        reference: crypto.randomUUID(),
+        basis: kind === 'tool' ? 'author' : 'market',
+        purpose: null,
+        scope: null,
+        state: 'unverified',
+      }
+      let mode = 'ready'
+      search = new URLSearchParams({ view: 'received', authorization_id: row.authorization_id })
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          expect(init?.method ?? 'GET').toBe('GET')
+          expect(url).toContain(
+            '/authorizations?view=received&authorization_id=' + row.authorization_id,
+          )
+          if (mode === 'lost') return json({}, 503)
+          const items =
+            mode === 'conflict'
+              ? [{ ...held, name: null }]
+              : mode === 'grant'
+                ? [{ ...held, state: 'active', scope: 'run' }]
+                : [held]
+          return json({ items, checked_at: at, next_after: null })
+        }),
+      )
+      page(<ConsentsPanel csrfToken="test" />)
+      const match = { name: '查看所持版本说明' }
+      expect(await screen.findByRole('link', match)).toHaveAttribute(
+        'href',
+        '/library?method_kind=' + kind + '&method_holding=' + row.authorization_id,
+      )
+      fireEvent.click(screen.getByText(t.details))
+      expect(screen.getByText(held.reference)).toBeVisible()
+      expect(screen.getByText(messages.library.methods.rights)).toBeVisible()
+      expect(screen.queryByRole('link', { name: t.material })).toBeNull()
+      mode = 'lost'
+      fireEvent.click(screen.getByRole('button', { name: t.refresh }))
+      await screen.findByText(t.offline)
+      expect(screen.queryByRole('link', match)).toBeNull()
+      expect(screen.queryByText(held.reference)).toBeNull()
+      mode = 'conflict'
+      fireEvent.click(screen.getByRole('button', { name: t.refresh }))
+      expect(await screen.findByText(messages.library.methods.conflict)).toBeVisible()
+      expect(screen.queryByRole('link', match)).toBeNull()
+      expect(screen.queryByText(/校对装箱单/)).toBeNull()
+      mode = 'grant'
+      fireEvent.click(screen.getByRole('button', { name: t.refresh }))
+      await screen.findByText(t.offline)
+      expect(screen.queryByRole('link', match)).toBeNull()
+      expect(screen.queryByText(held.reference)).toBeNull()
+    },
+  )
   it('授权清单只传准确版本与方法末次调用，查回失败便不再提供链接', async () => {
     const call = crypto.randomUUID()
     const candidate = {
@@ -506,6 +567,40 @@ describe('授权清单', () => {
     await screen.findByText(t.offline)
     expect(screen.queryByRole('link', { name: t.openTask })).toBeNull()
   })
+  it.each(['active', 'unverified', 'expired', 'ended'])(
+    '指定分享 %s 只在有效时提示阅读，其余保留查证',
+    async (state) => {
+      const active = state === 'active'
+      const entry = {
+        ...row,
+        state,
+        kind: 'sharing',
+        app: 'knowbase',
+        basis: 'sharing',
+        name: active ? row.name : null,
+        material_id: active ? id : null,
+        purpose: active ? 'read' : null,
+        scope: active ? 'read' : null,
+        expires_at: new Date(Date.now() + (state === 'expired' ? -60000 : 60000)).toISOString(),
+      }
+      search = new URLSearchParams({ view: 'received' })
+      vi.stubGlobal(
+        'fetch',
+        routes((url, init) => {
+          expect(init?.method ?? 'GET').toBe('GET')
+          expect(url).toContain('/authorizations?view=received')
+          return json({ items: [entry], checked_at: at, next_after: null })
+        }),
+      )
+      page(<ConsentsPanel csrfToken="test" />)
+      const label = active ? t.openShare : t.reviewShare
+      expect(await screen.findByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        '/consents?view=received&kind=sharing&authorization_id=' + row.authorization_id,
+      )
+      expect(screen.queryByRole('link', { name: active ? t.reviewShare : t.openShare })).toBeNull()
+    },
+  )
   it('从本人取得依据按版本续查，翻页只取下一组，异常时不提供原页操作', async () => {
     search = new URLSearchParams({ view: 'received', material_id: id, version_no: '1' })
     const urls: string[] = []
@@ -599,7 +694,7 @@ describe('授权清单', () => {
     expect(screen.getByText(t.terms.text + ' v2')).toBeVisible()
     fireEvent.click(reset)
     await waitFor(() => expect(urls).toHaveLength(2))
-    expect(screen.getByRole('searchbox', { name: '搜索资料、应用、用途或原单号' })).toHaveValue('')
+    expect(screen.getByRole('searchbox', { name: t.search })).toHaveValue('')
     const params = urls[1].searchParams
     expect(params.get('authorization_id')).toBe(row.authorization_id)
     expect(params.get('material_id')).toBe(id)
@@ -2159,6 +2254,10 @@ describe('LibraryWorkspace', () => {
       page(<LibraryWorkspace csrfToken={'c'.repeat(32)} />)
       if (mode === 'exact') {
         expect(await screen.findByText('分仓库存明细')).toBeVisible()
+        expect(screen.getByRole('link', { name: '核对本版取得依据' })).toHaveAttribute(
+          'href',
+          '/consents?view=received&authorization_id=' + id,
+        )
         fireEvent.click(screen.getByRole('button', { name: '查看所持版本' }))
         await waitFor(() =>
           expect(req.mock.calls.some(([url]) => url.includes('method_id=' + item.method_id))).toBe(
@@ -2177,6 +2276,7 @@ describe('LibraryWorkspace', () => {
       } else {
         expect(await screen.findByRole('alert')).toBeVisible()
         expect(screen.queryByText('分仓库存明细')).toBeNull()
+        expect(screen.queryByRole('link', { name: '核对本版取得依据' })).toBeNull()
       }
       expect(screen.queryByRole('button', { name: /执行|使用此版/ })).toBeNull()
       expect(req.mock.calls.every(([url]) => url.includes('/library/methods'))).toBe(true)
