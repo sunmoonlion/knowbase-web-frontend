@@ -517,3 +517,64 @@ it('只有本人确认才新建私人对象，保存后不连带提交其他候�
   expect(await screen.findByText(/第二件/)).toBeVisible()
   expect(screen.queryByText(/运输试验/)).not.toBeInTheDocument()
 })
+
+it('本人核对只引用已获准的那一行，理由随决定提交，失效后只保留回执', async () => {
+  const { item, candidate, path } = pendingAssociation()
+  const citation = {
+    work: id(),
+    position: 0,
+    read: id(),
+    reading: id(),
+    edition: 2,
+    line: 5,
+    text: '第五行的试验场',
+  }
+  const proposal = { ...item, clue: { ...item.clue, field: 'entity', citation } }
+  const posts: unknown[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    if (url === path && init.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      posts.push(body)
+      return Response.json({
+        operation: body.operation,
+        candidate,
+        action: 'exclude',
+        revision: 1,
+        recorded: now,
+      })
+    }
+    if (url === path + '?pending=true')
+      return Response.json({
+        sheet: null,
+        items: posts.length ? [] : [proposal],
+        next_cursor: null,
+      })
+    return Response.json({}, { status: 404 })
+  })
+  mount()
+  await click('图谱')
+  await click('本人待核对')
+  expect(await screen.findByText(citation.text)).toBeVisible()
+  expect(screen.getByRole('link', { name: /回到整理/ })).toHaveAttribute(
+    'href',
+    '/library?organization_work=' + citation.work,
+  )
+  expect(screen.getByRole('button', { name: '排除这一组合' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('核对理由'), { target: { value: '  不同机构  ' } })
+  await click('排除这一组合')
+  expect(await screen.findByText(/已排除/)).toBeVisible()
+  expect(posts).toEqual([
+    {
+      operation: expect.any(String),
+      material,
+      version: 1,
+      candidate,
+      digest: hash,
+      expected: 0,
+      action: 'exclude',
+      reason: '不同机构',
+    },
+  ])
+  expect(screen.queryByText(citation.text)).toBeNull()
+})

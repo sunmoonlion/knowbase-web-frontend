@@ -4,7 +4,10 @@ import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, expect, it, vi } from 'vitest'
 import { OrganizationDesk } from '@/features/library/ui/organization'
 import { organizationDecision, previewOrganization } from '@/features/library/api/organization'
+import { MenuOwner } from '@/components/platform/owner-boundary'
 import messages from '@/messages/zh-CN.json'
+
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }))
 
 const id = crypto.randomUUID(),
   original = 'a'.repeat(64),
@@ -45,7 +48,9 @@ function page(initial: string | null = null) {
   return render(
     <NextIntlClientProvider locale="zh-CN" messages={messages} timeZone="Asia/Shanghai">
       <QueryClientProvider client={cache}>
-        <OrganizationDesk initial={initial} current={current} csrfToken="token" />
+        <MenuOwner.Provider value={id}>
+          <OrganizationDesk initial={initial} current={current} csrfToken="token" />
+        </MenuOwner.Provider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
   )
@@ -152,10 +157,14 @@ it('撤权后不显示缓存的片段或候选', async () => {
       tokens: { total: 6 },
     },
     candidates: {
-      items: [{ kind: 'topic', line: 1, value: 'market', left: null, right: null }],
+      items: [
+        { kind: 'topic', line: 1, value: 'market', left: null, right: null },
+        { kind: 'entity', line: 1, value: '试验场', left: null, right: null },
+      ],
       missing: [],
     },
   }
+  const checks: string[] = []
   let allowed = true
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.includes('/receipts/'))
@@ -167,16 +176,31 @@ it('撤权后不显示缓存的片段或候选', async () => {
         revision: 0,
         at: iso,
       })
+    if (url.includes('/objects/personal')) {
+      checks.push(url)
+      return json({}, 404)
+    }
     return allowed ? json({ ...empty, orders: [work] }) : json({}, 403)
   })
   page(op)
   await screen.findByText('market')
   expect(screen.getByText(t.billPending)).toBeInTheDocument()
   expect(screen.getByText(t.noSummary)).toBeInTheDocument()
+  expect(checks).toHaveLength(0)
+  await click('核对图谱对象')
+  await waitFor(() => expect(checks).toHaveLength(1))
+  const params = new URL(checks[0], location.origin).searchParams
+  expect(Object.fromEntries(params)).toEqual({
+    material: id,
+    version: '1',
+    work: op,
+    position: '1',
+  })
   allowed = false
   await click(t.refresh)
   await screen.findByText(t.refreshFailed)
   expect(screen.queryByText('market')).toBeNull()
+  expect(screen.queryByText('核对图谱对象')).toBeNull()
   expect(screen.queryByText(t.noSummary)).toBeNull()
   expect(screen.queryByText('price A', { exact: false })).toBeNull()
   expect(screen.queryByText(t.adopt)).toBeNull()

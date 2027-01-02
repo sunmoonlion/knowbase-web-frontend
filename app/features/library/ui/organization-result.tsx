@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Proposal, Work } from '@/contracts/organization'
 import { Quote, type Decide } from './organization-release'
+import { PersonalLinks } from './personal-objects'
 
 function Suggestion({ item }: { item: Proposal }) {
   return (
@@ -16,11 +17,13 @@ function Suggestion({ item }: { item: Proposal }) {
   )
 }
 function Candidate({
+  csrfToken,
   job,
   position,
   item,
   decide,
 }: {
+  csrfToken: string
   job: Work
   position: number
   item: Proposal
@@ -113,15 +116,39 @@ function Candidate({
           </div>
         ))
       )}
+      {!editing &&
+        job.state === 'ready' &&
+        job.current &&
+        job.pin &&
+        job.read_id &&
+        item.kind === 'entity' &&
+        (!prior || prior.adopted) && (
+          <PersonalLinks
+            csrfToken={csrfToken}
+            pin={{ material: job.material, version: job.version }}
+            proposal={{
+              work: job.id,
+              position,
+              read: job.read_id,
+              reading: job.pin.reading,
+              edition: job.pin.edition,
+              line: item.line,
+              text: job.evidence[item.line],
+              value: prior?.adopted?.value ?? item.value,
+            }}
+          />
+        )}
     </li>
   )
 }
 
 export function OrganizationResult({
+  csrfToken,
   job,
   decide,
   open,
 }: {
+  csrfToken: string
   job: Work
   decide: Decide
   open?: (id: string) => void
@@ -189,6 +216,7 @@ export function OrganizationResult({
               <ol className="space-y-3">
                 {candidates.items.map((item, position) => (
                   <Candidate
+                    csrfToken={csrfToken}
                     key={position}
                     job={job}
                     item={item}

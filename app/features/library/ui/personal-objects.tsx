@@ -82,12 +82,14 @@ const fields: Record<string, [string, string]> = {
   title: ['资料名称', 'Title'],
   issuer: ['来源主体', 'Issuer'],
   subject: ['资料主体', 'Subject'],
+  entity: ['智能整理候选', 'Suggested by AI'],
 }
 function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Element {
   const { clue, sheet, target, term, role, last } = row
   const n = zh ? 0 : 1
   const object = target ?? clue.suggestion
   const span = term ?? clue.term
+  const citation = clue.citation
   return (
     <>
       <header className="flex flex-wrap items-baseline justify-between gap-1">
@@ -125,6 +127,38 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
               {zh ? '披露日期' : 'Disclosed'} · {sheet.disclosed}
             </p>
           )}
+          {citation && (
+            <div className="space-y-1">
+              <p>
+                {zh
+                  ? '正文第 ' + citation.edition + ' 版 · 第 ' + citation.line + ' 行'
+                  : 'Text v' + citation.edition + ' · Line ' + citation.line}
+              </p>
+              <blockquote className="border-l-2 pl-3 whitespace-pre-wrap">
+                {citation.text}
+              </blockquote>
+              <details className="text-xs">
+                <summary className="min-h-11 cursor-pointer py-2">
+                  {zh ? '核对出处' : 'Verify source'}
+                </summary>
+                <p>
+                  {zh ? '读法' : 'Reading'} · {citation.reading}
+                </p>
+                <p>
+                  {zh ? '读取回执' : 'Read receipt'} · {citation.read}
+                </p>
+                <p>
+                  {zh ? '整理作业' : 'Organization run'} · {citation.work}
+                </p>
+              </details>
+              <Link
+                className="inline-block min-h-11 py-2 underline"
+                href={'/library' + suffix({ organization_work: citation.work })}
+              >
+                {zh ? '回到整理候选' : 'Return to suggestions'}
+              </Link>
+            </div>
+          )}
           {clue.rule && (
             <p className="text-xs opacity-80">
               {zh ? '规则修订' : 'Rule'} · {clue.rule}
@@ -144,6 +178,11 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
           <PeriodText zh={zh} value={{ ...span, zone: object?.zone ?? 'UTC' }} />
         </p>
       )}
+      {row.reason && (
+        <p>
+          {zh ? '本人理由' : 'Your reason'} · {row.reason}
+        </p>
+      )}
       {last && (
         <p className="text-sm">
           {actions[last.action][n]} · {last.operation}
@@ -153,19 +192,54 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
   )
 }
 
+function Explain({ zh, children }: { zh: boolean; children: (reason: string) => React.ReactNode }) {
+  const [reason, change] = useState('')
+  return (
+    <>
+      <label className="block">
+        {zh ? '核对理由' : 'Reason for decision'}
+        <textarea
+          required
+          rows={2}
+          maxLength={500}
+          className={input}
+          value={reason}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      <fieldset className="min-w-0" disabled={!reason.trim()}>
+        {children(reason.trim())}
+      </fieldset>
+    </>
+  )
+}
+
 type Props = { csrfToken: string } & Focus
 type Context = { actor: string; zh: boolean } & Props
-function PersonalList({ actor, zh, csrfToken, pin, identity, at }: Context): React.JSX.Element {
+function PersonalList({
+  actor,
+  zh,
+  csrfToken,
+  pin,
+  proposal,
+  identity,
+  at,
+}: Context): React.JSX.Element {
   const [pending, filter] = useState(!pin && !identity)
   const [pages, page] = useState<string[]>([])
   const [draft, edit] = useState('')
   const [prior, remember] = useState<Pick<Association, 'candidate' | 'revision' | 'digest'>>()
-  const view = useAssociations(actor, { pin, identity, at }, pending, pages.at(-1))
+  const view = useAssociations(actor, { pin, proposal, identity, at }, pending, pages.at(-1))
   const work = useDecision(actor, csrfToken)
   const current = view.data?.items.find((r) => r.candidate === prior?.candidate)
   const result = useRef<HTMLDivElement>(null)
   const blocked = !!work.outstanding || work.busy
-  async function send(sheet: Sheet, choice: Choice, row?: Association): Promise<void> {
+  async function send(
+    sheet: Sheet,
+    choice: Choice,
+    row?: Association,
+    reason?: string,
+  ): Promise<void> {
     remember(row && { candidate: row.candidate, digest: row.digest, revision: row.revision })
     await work.send({
       material: sheet.material,
@@ -173,21 +247,28 @@ function PersonalList({ actor, zh, csrfToken, pin, identity, at }: Context): Rea
       candidate: row?.candidate ?? null,
       digest: row?.digest ?? sheet.digest,
       expected: row?.revision ?? 0,
+      ...(reason ? { reason } : {}),
       ...choice,
     })
     edit('')
     if (pages.length) page([])
     result.current?.focus()
   }
-  function controls(sheet: Sheet, row?: Association): React.JSX.Element | null {
+  function controls(sheet: Sheet, row?: Association, reason?: string): React.JSX.Element | null {
     if (blocked) return null
     const key = row ? row.candidate + row.digest + row.revision : sheet.digest
+    if (row?.clue.citation && reason === undefined)
+      return (
+        <Explain key={key} zh={zh}>
+          {(text) => controls(sheet, row, text)}
+        </Explain>
+      )
     if (draft === key)
       return (
         <AssociationEditor
           key={key}
           {...{ zh, actor, row, sheet }}
-          send={(choice) => void send(sheet, choice, row)}
+          send={(choice) => void send(sheet, choice, row, reason)}
           cancel={() => edit('')}
         />
       )
@@ -214,7 +295,7 @@ function PersonalList({ actor, zh, csrfToken, pin, identity, at }: Context): Rea
           <button
             type="button"
             className={button}
-            onClick={() => void send(sheet, { action: 'unlink' }, row)}
+            onClick={() => void send(sheet, { action: 'unlink' }, row, reason)}
           >
             {zh ? '解除关联' : 'Unlink'}
           </button>
@@ -224,14 +305,14 @@ function PersonalList({ actor, zh, csrfToken, pin, identity, at }: Context): Rea
             <button
               type="button"
               className={button}
-              onClick={() => void send(sheet, { action: 'exclude' }, row)}
+              onClick={() => void send(sheet, { action: 'exclude' }, row, reason)}
             >
               {zh ? '排除这一组合' : 'Exclude this pair'}
             </button>
             <button
               type="button"
               className={button}
-              onClick={() => void send(sheet, { action: 'defer' }, row)}
+              onClick={() => void send(sheet, { action: 'defer' }, row, reason)}
             >
               {zh ? '暂缓' : 'Defer'}
             </button>
@@ -303,7 +384,7 @@ function PersonalList({ actor, zh, csrfToken, pin, identity, at }: Context): Rea
                   : 'No personal links.'}
             </p>
           )}
-          {view.data.sheet && controls(view.data.sheet)}
+          {!proposal && view.data.sheet && controls(view.data.sheet)}
           {view.data.items.map((row) => (
             <article key={row.candidate} className="min-w-0 space-y-2 border-t pt-3 break-all">
               <Evidence row={row} zh={zh} />
@@ -374,30 +455,42 @@ export function PersonalLinks(props: Props): React.JSX.Element | null {
   const zh = useLocale() === 'zh-CN'
   const [open, toggle] = useState(false)
   if (!actor) return null
-  const text = props.pin
+  const text = props.proposal
     ? zh
-      ? '资料关联'
-      : 'Material links'
-    : props.identity
+      ? '核对图谱对象'
+      : 'Review graph object'
+    : props.pin
       ? zh
-        ? '我的相关资料'
-        : 'My related materials'
-      : zh
-        ? '本人待核对'
-        : 'For my review'
+        ? '资料关联'
+        : 'Material links'
+      : props.identity
+        ? zh
+          ? '我的相关资料'
+          : 'My related materials'
+        : zh
+          ? '本人待核对'
+          : 'For my review'
   return (
     <div className="min-w-0">
       <button className={button} type="button" aria-expanded={open} onClick={() => toggle(!open)}>
         {text}
       </button>
-      {!open && props.pin && (
+      {!open && props.pin && !props.proposal && (
         <div>
           <Progress actor={actor} zh={zh} pin={props.pin} />
         </div>
       )}
       {open && (
         <PersonalList
-          key={[actor, props.identity, props.at, props.pin?.material, props.pin?.version].join('/')}
+          key={[
+            actor,
+            props.identity,
+            props.at,
+            props.pin?.material,
+            props.pin?.version,
+            props.proposal?.work,
+            props.proposal?.position,
+          ].join('/')}
           {...props}
           actor={actor}
           zh={zh}

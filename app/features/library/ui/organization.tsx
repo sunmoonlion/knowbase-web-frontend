@@ -1,7 +1,7 @@
 'use client'
 
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useFormatter, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import type { Decision, Receipt } from '@/contracts/organization'
@@ -61,6 +61,10 @@ export function OrganizationDesk({ current, csrfToken, initial, requested, child
     staleTime: Infinity,
   })
   const receipt = saved ?? recovered.data
+  const client = useQueryClient()
+  useEffect(() => {
+    if (receipt || lookup) void client.invalidateQueries({ queryKey: ['object'] })
+  }, [client, receipt, lookup])
   const blocked = !!sending || (!!lookup && !receipt)
   const work = view === undefined ? (receipt?.work ?? null) : view
   const history = useOrganization(open && !blocked, work, after, receipt?.operation ?? null)
@@ -94,6 +98,7 @@ export function OrganizationDesk({ current, csrfToken, initial, requested, child
       if (e instanceof ApiClientError && [400, 401, 403, 404, 409, 422].includes(e.status)) {
         remember('organizationOperation', null)
         fail(e)
+        void client.invalidateQueries({ queryKey: ['object'] })
         select(work)
         void history.refetch()
       } else {
@@ -195,6 +200,7 @@ export function OrganizationDesk({ current, csrfToken, initial, requested, child
                     )}
                     {info.orders.map((job) => (
                       <OrganizationResult
+                        csrfToken={csrfToken}
                         key={job.id}
                         job={job}
                         decide={decide}

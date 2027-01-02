@@ -32,13 +32,25 @@ export const receipt = z.strictObject({
   revision: count.positive(),
   recorded: date,
 })
+const citation = z.strictObject({
+  work: id,
+  position: count.max(23),
+  read: id,
+  reading: id,
+  edition: count.positive(),
+  line: count.positive().max(100000),
+  text: z.string().min(1).max(16000),
+})
+export type Citation = z.infer<typeof citation>
 const entry = z.strictObject({
+  reason: z.string().min(1).max(500).optional(),
   sheet,
   candidate: id,
   digest,
   revision: count,
   state: z.enum(['automatic', 'pending', 'linked', 'excluded', 'removed', 'changed']),
   clue: z.strictObject({
+    citation: citation.optional(),
     field: label,
     value: label,
     rule: id.nullable(),
@@ -68,6 +80,7 @@ export type Choice =
   | ({ action: 'create'; label: string; entity: string } & Description)
   | { action: 'defer' | 'exclude' | 'unlink' }
 export type Decision = Pick<Sheet, 'material' | 'version' | 'digest'> & {
+  reason?: string
   expected: number
   candidate: string | null
 } & Choice
