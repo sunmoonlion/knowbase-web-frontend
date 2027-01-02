@@ -9,7 +9,7 @@ import { button, dateAt, input, PeriodText, Title, describe } from './object-evi
 export type Selection = { item: Link; at: string }
 type Props = {
   related?: (id: string, at: string) => ReactNode
-  area: Area
+  area?: Area
   api: GraphAPI
   zh: boolean
   detail: (props: Selection) => ReactNode
@@ -108,35 +108,37 @@ function Names({
       <p className="text-sm">
         {zh ? '更新于' : 'Updated'} {dateAt(item.updated, zh)}
       </p>
-      <details open>
-        <summary className="cursor-pointer py-2 font-medium">
-          {zh ? '名称和标识沿革' : 'Names and identifiers'}
-        </summary>
-        <p className="text-xs">{item.identity}</p>
-        <ol className="divide-y">
-          {item.names.map((n) => (
-            <li className="space-y-1 py-3" key={[n.edition, n.identifier, n.recorded].join('/')}>
-              <p>
-                {n.label} · {n.namespace} · {n.identifier}
-              </p>
-              <PeriodText zh={zh} value={n} />
-              <p className="text-sm">
-                {n.reliable
-                  ? zh
-                    ? '可靠标识'
-                    : 'Reliable identifier'
-                  : zh
-                    ? '已人工核对'
-                    : 'Manually reviewed'}{' '}
-                · {zh ? '第 ' + n.version + ' 版' : 'Version ' + n.version}
-              </p>
-              <p className="text-xs opacity-80">
-                {n.edition} · {n.field}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </details>
+      {item.names.length > 0 && (
+        <details open>
+          <summary className="cursor-pointer py-2 font-medium">
+            {zh ? '名称和标识沿革' : 'Names and identifiers'}
+          </summary>
+          <p className="text-xs">{item.identity}</p>
+          <ol className="divide-y">
+            {item.names.map((n) => (
+              <li className="space-y-1 py-3" key={[n.edition, n.identifier, n.recorded].join('/')}>
+                <p>
+                  {n.label} · {n.namespace} · {n.identifier}
+                </p>
+                <PeriodText zh={zh} value={n} />
+                <p className="text-sm">
+                  {n.reliable
+                    ? zh
+                      ? '可靠标识'
+                      : 'Reliable identifier'
+                    : zh
+                      ? '已人工核对'
+                      : 'Manually reviewed'}{' '}
+                  · {zh ? '第 ' + n.version + ' 版' : 'Version ' + n.version}
+                </p>
+                <p className="text-xs opacity-80">
+                  {n.edition} · {n.field}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </div>
   )
 }
@@ -156,6 +158,10 @@ export function Status({ zh, item }: { zh: boolean; item: Link }): React.JSX.Ele
       {zh ? '依据' : 'Sources'} {item.basis}
     </span>
   )
+}
+
+function selection(row: Link): string {
+  return row.assertion + '/' + row.revision
 }
 
 function Groups({
@@ -193,9 +199,9 @@ function Groups({
                 <li key={row.assertion} className="space-y-1">
                   <button
                     type="button"
-                    aria-pressed={frame.selected === row.assertion}
+                    aria-pressed={frame.selected === selection(row)}
                     className="block w-full space-y-2 rounded-lg border p-3 text-left hover:bg-slate-500/10 aria-pressed:border-current"
-                    onClick={() => change({ selected: row.assertion })}
+                    onClick={() => change({ selected: selection(row) })}
                   >
                     <Title zh={zh} item={row} />
                     <PeriodText zh={zh} value={row} />
@@ -270,7 +276,7 @@ function Inspector({
     },
   })
   const value = who.data
-  const item = rows.data?.items.find((row) => row.assertion === selected)
+  const item = rows.data?.items.find((row) => selection(row) === selected)
   const close = () => change({ selected: '' })
   const goBack = selected ? close : back
   const actions = (
@@ -415,6 +421,15 @@ export function ObjectBrowser({ zh, area, api, detail, related }: Props): React.
     if (frame) setTrail([...trail.slice(0, -1), { ...frame, ...patch }])
   }
   const blocked = list.isError || !list.data
+  const entities =
+    area?.entities ??
+    (!blocked && list.data.entities ? list.data.entities.map((code) => ({ code, name: code })) : [])
+  const missing = !!entity && !entities.some((e) => e.code === entity)
+  if (
+    trail.length &&
+    (list.isError || (list.data && !list.data.items.some((hit) => hit.identity === trail[0].id)))
+  )
+    setTrail([])
   const listPanel = (
     <section className="min-w-0 space-y-3">
       <form
@@ -461,7 +476,7 @@ export function ObjectBrowser({ zh, area, api, detail, related }: Props): React.
                 >
                   <strong>{hit.label}</strong>
                   <span className="block text-sm">
-                    {area.entities.find((e) => e.code === hit.entity)?.name ?? hit.entity} ·{' '}
+                    {entities.find((e) => e.code === hit.entity)?.name ?? hit.entity} ·{' '}
                     {hit.namespace} · {hit.identifier}
                   </span>
                   <span className="block text-sm">
@@ -498,7 +513,12 @@ export function ObjectBrowser({ zh, area, api, detail, related }: Props): React.
             }}
           >
             <option value="">{zh ? '全部类型' : 'All types'}</option>
-            {area.entities.map((e) => (
+            {missing && (
+              <option value={entity} disabled>
+                {zh ? '请重新选择类型' : 'Choose a type'}
+              </option>
+            )}
+            {entities.map((e) => (
               <option key={e.code} value={e.code}>
                 {e.name}
               </option>

@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { graphOptions } from '@/lib/object-queries'
 import { useLocale } from 'next-intl'
 import { FeedbackList, FeedbackResult } from '@/components/common/object-feedback'
-import { PersonalLinks } from './personal-objects'
+import { PersonalLinks, PersonalEvidence } from './personal-objects'
+import { personalGraph } from '../api/personal-objects'
 import { ReportProblem } from './object-report'
 import { MenuOwner } from '@/components/platform/owner-boundary'
 import { ObjectBrowser, GraphFailure, type Selection } from '@/components/common/object-view'
@@ -209,6 +210,10 @@ function Browser({
     focusResult()
   }
   const [domain, setDomain] = useState('')
+  const [personal, mine] = useState(false)
+  const related = (identity: string, at: string) => (
+    <PersonalLinks csrfToken={csrfToken} identity={identity} at={at} />
+  )
   const scope = useQuery({ ...graphOptions, queryKey: ['object', actor, 'areas'], queryFn: areas })
   const area = domain ? scope.data?.find((d) => d.domain === domain) : scope.data?.[0]
   return (
@@ -250,7 +255,27 @@ function Browser({
           </section>
         )}
       </div>
-      {scope.isError ? (
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={button}
+          aria-pressed={!personal}
+          onClick={() => mine(false)}
+        >
+          {zh ? '公共对象' : 'Public objects'}
+        </button>
+        <button type="button" className={button} aria-pressed={personal} onClick={() => mine(true)}>
+          {zh ? '我的关联对象' : 'My linked objects'}
+        </button>
+      </div>
+      {personal ? (
+        <ObjectBrowser
+          zh={zh}
+          api={personalGraph(actor)}
+          related={related}
+          detail={(selection) => <PersonalEvidence {...selection} actor={actor} zh={zh} />}
+        />
+      ) : scope.isError ? (
         <GraphFailure zh={zh} reload={() => void scope.refetch()} />
       ) : !scope.data ? (
         <p role="status">{zh ? '正在读取图谱…' : 'Loading graph…'}</p>
@@ -283,9 +308,7 @@ function Browser({
               zh={zh}
               area={area}
               api={graph(actor, area.domain)}
-              related={(identity, at) => (
-                <PersonalLinks csrfToken={csrfToken} identity={identity} at={at} />
-              )}
+              related={related}
               detail={(s) => (
                 <Evidence
                   {...s}

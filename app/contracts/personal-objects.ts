@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { code, count, date, digest, id, interval, label } from './object-view'
+import { code, count, date, digest, id, interval, label, records, name } from './object-view'
 
 const object = z.strictObject({
   identity: id,
@@ -13,6 +13,15 @@ const object = z.strictObject({
   term: interval.nullable(),
 })
 const next_cursor = z.string().max(80).nullable()
+const node = records.shape.items.element.extend({ entity: label, domain: code.nullable() })
+export const directory = records.extend({ items: node.array(), entities: label.array() })
+export const personalProfile = node
+  .extend({ names: name.array() })
+  .refine((n) =>
+    n.domain
+      ? n.names.length > 0
+      : n.names.length === 0 && n.namespace === 'personal' && n.identifier === n.identity,
+  )
 export const choices = z.strictObject({ items: object.array(), next_cursor })
 const sheet = z.strictObject({
   material: id,

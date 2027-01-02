@@ -16,7 +16,7 @@ export type Link = Published & {
 }
 export type GraphAPI = {
   scope: string
-  list: (suffix: string) => Promise<Page<Hit>>
+  list: (suffix: string) => Promise<Page<Hit> & { entities?: string[] }>
   profile: (suffix: string) => Promise<Profile & { pending?: number }>
   links: (suffix: string) => Promise<Page<Link>>
 }

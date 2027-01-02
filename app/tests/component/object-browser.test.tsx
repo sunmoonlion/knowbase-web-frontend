@@ -695,3 +695,137 @@ it('关系候选由本人选定方向、双方和生效日期，断线只查同�
     },
   ])
 })
+
+it('我的关联对象按原修订取证、返回和展开相邻项，撤权及换人关闭旧详情', async () => {
+  const { path, item } = pendingAssociation()
+  const graph = path + '/graph'
+  const current = {
+    ...hit,
+    domain: null,
+    entity: '承运商',
+    label: '班线',
+    identifier: hit.identity,
+    namespace: 'personal',
+  }
+  const neighbor = {
+    ...current,
+    label: '北线',
+    identity: link.target,
+    identifier: link.target,
+    entity: '路线',
+  }
+  const arc = {
+    ...link,
+    subject_name: { label: current.label, identifier: current.identifier, namespace: 'personal' },
+    target_name: { label: neighbor.label, identifier: neighbor.identifier, namespace: 'personal' },
+  }
+  const asObject = (node: typeof current) => ({
+    identity: node.identity,
+    authority: node.identity,
+    domain: null,
+    zone: 'UTC',
+    label: node.label,
+    identifier: null,
+    namespace: null,
+    term: null,
+    entity: node.entity,
+  })
+  const evidence = {
+    ...item,
+    candidate: arc.assertion,
+    revision: arc.revision,
+    state: 'linked',
+    connection: {
+      rule: arc.rule,
+      domain: 'transport',
+      predicate: arc.predicate,
+      label: arc.caption,
+      zone: arc.zone,
+      source: 'carrier',
+      target: 'line',
+      source_label: '承运商',
+      target_label: '路线',
+      exclusive: false,
+      since: now,
+      until: null,
+      origin: asObject(current),
+    },
+    target: asObject(neighbor),
+    term: { since: now, precision: 'day', until: null, ending: 'ongoing' },
+    clue: {
+      ...item.clue,
+      field: 'relation',
+      citation: {
+        work: id(),
+        position: 3,
+        read: id(),
+        reading: id(),
+        edition: 2,
+        line: 8,
+        text: '第八行核对',
+        pair: { left: '甲', right: '乙' },
+      },
+    },
+  }
+  let hidden = false
+  let stale = true
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === root) return Response.json([])
+    calls.push(init?.method ?? 'GET')
+    if (hidden) return Response.json({}, { status: 403 })
+    const request = new URL(url, location.origin)
+    if (request.pathname === graph + '/records') {
+      return Response.json({ items: [current], entities: ['承运商', '路线'], next_cursor: null })
+    }
+    if (request.pathname.startsWith(graph + '/records/')) {
+      const node = request.pathname.endsWith(current.identity) ? current : neighbor
+      return Response.json({ ...node, names: [] })
+    }
+    if (request.pathname === graph + '/assertions')
+      return Response.json({ items: [arc], next_cursor: null })
+    const params = request.searchParams
+    if (
+      request.pathname === path &&
+      params.get('identity') === current.identity &&
+      params.get('candidate') === arc.assertion &&
+      params.get('revision') === '2'
+    )
+      return Response.json({
+        items: [stale ? { ...evidence, revision: 3 } : evidence],
+        sheet: null,
+        next_cursor: null,
+      })
+    return Response.json({}, { status: 404 })
+  })
+  const app = mount()
+  await click('图谱')
+  await click('我的关联对象')
+  await click(/班线.*承运商/)
+  await click('时间轴')
+  await click(/受托承运/)
+  await screen.findByText(/无法读取当前范围/)
+  expect(screen.queryByText('第八行核对')).toBeNull()
+  stale = false
+  await click('重新查询')
+  expect(await screen.findByText('第八行核对')).toBeVisible()
+  const backs = screen.getAllByRole('button', { name: /返回关系/ })
+  expect(backs).toHaveLength(2)
+  fireEvent.click(backs[1])
+  await click(/展开相邻对象.*北线/)
+  await screen.findByText('北线', { selector: 'h3' })
+  await click(/收起对象/)
+  expect(await screen.findByRole('button', { name: '时间轴' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await click(/受托承运/)
+  await screen.findByText('第八行核对')
+  hidden = true
+  await app.client.refetchQueries({ queryKey: ['object'] })
+  await waitFor(() => expect(screen.queryByText('第八行核对')).toBeNull())
+  expect(screen.queryByText('承运商')).toBeNull()
+  app.switchAccount()
+  expect(screen.queryByText('班线')).toBeNull()
+  expect(new Set(calls)).toEqual(new Set(['GET']))
+})

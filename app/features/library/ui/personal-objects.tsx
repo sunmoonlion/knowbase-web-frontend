@@ -4,7 +4,7 @@ import { useLocale } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { MenuOwner } from '@/components/platform/owner-boundary'
 import { button, input, dateAt, PeriodText } from '@/components/common/object-evidence'
-import { GraphFailure, Paging } from '@/components/common/object-view'
+import { GraphFailure, Paging, type Selection } from '@/components/common/object-view'
 import type { Association, Choice, Sheet } from '@/contracts/personal-objects'
 import { suffix } from '@/lib/object-queries'
 import { type Focus, useAssociations, useDecision } from '../api/personal-objects'
@@ -217,6 +217,22 @@ function Evidence({ row, zh }: { row: Association; zh: boolean }): React.JSX.Ele
         </p>
       )}
     </>
+  )
+}
+
+export function PersonalEvidence({
+  actor,
+  zh,
+  item,
+  at,
+}: Selection & { actor: string; zh: boolean }): React.JSX.Element {
+  const view = useAssociations(actor, { identity: item.subject, link: item, at }, false)
+  if (view.isError) return <GraphFailure zh={zh} reload={() => void view.refetch()} />
+  if (!view.data) return <p role="status">{zh ? '正在核对资料…' : 'Checking materials…'}</p>
+  return (
+    <article className="min-w-0 space-y-2 break-all">
+      <Evidence row={view.data.items[0]} zh={zh} />
+    </article>
   )
 }
 

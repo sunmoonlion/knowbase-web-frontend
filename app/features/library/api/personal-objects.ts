@@ -2,6 +2,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   choices,
+  directory,
+  personalProfile,
   predicates,
   type Direction,
   personal,
@@ -11,26 +13,39 @@ import {
   type Resolution,
   type Sheet,
 } from '@/contracts/personal-objects'
-import { graphOptions, suffix } from '@/lib/object-queries'
+import { graphOptions, suffix, type GraphAPI } from '@/lib/object-queries'
+import { connections, type Published } from '@/contracts/object-view'
 import { requestJson } from '@/lib/common/api-client'
 import { BASE, get, parse } from './library'
 import { useGraphRequest } from './object-browser'
 
 const path = BASE + '/objects/personal'
+export function personalGraph(actor: string): GraphAPI {
+  const base = path + '/graph'
+  return {
+    scope: actor + '/personal/graph',
+    list: (url) => get(directory, base + url),
+    profile: (url) => get(personalProfile, base + url),
+    links: (url) => get(connections, base + url),
+  }
+}
 export type Focus = {
+  link?: Published
   pin?: Pick<Sheet, 'material' | 'version'>
   proposal?: Citation & { value: string }
   identity?: string
   at?: string
 }
 export function useAssociations(actor: string, focus: Focus, pending: boolean, cursor?: string) {
-  const { pin, identity, at, proposal } = focus
+  const { pin, identity, at, proposal, link } = focus
   const params = suffix({
     material: pin?.material,
     version: pin?.version.toString(),
     work: proposal?.work,
     position: proposal?.position.toString(),
     identity,
+    candidate: link?.assertion,
+    revision: link?.revision.toString(),
     at,
     pending: pending ? 'true' : undefined,
     cursor,
@@ -44,7 +59,20 @@ export function useAssociations(actor: string, focus: Focus, pending: boolean, c
       if (pin ? !result.sheet || !same(result.sheet) : result.sheet)
         throw Error('Different edition')
       if (proposal && !result.items.length) throw Error('Unknown proposal')
+      if (link && (result.items.length !== 1 || result.next_cursor))
+        throw Error('Unknown personal relation')
       for (const row of result.items) {
+        if (
+          link &&
+          (row.state !== 'linked' ||
+            row.candidate !== link.assertion ||
+            row.revision !== link.revision ||
+            row.connection?.origin.identity !== link.subject ||
+            row.target?.identity !== link.target ||
+            row.connection?.rule !== link.rule ||
+            row.connection?.predicate !== link.predicate)
+        )
+          throw Error('Changed personal relation')
         const cite = row.clue.citation
         if (
           proposal &&
